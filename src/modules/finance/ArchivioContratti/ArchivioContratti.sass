@@ -39,6 +39,28 @@ $bg-zebra: #f3f8fb
     .archivio__contact-btn
       opacity: 0.4
 
+  // ── Tipo contratto: pallino + testo colorato ─────────────────────
+  &__tipo
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    font-weight: 600
+
+    &--vendita
+      color: $success
+
+    &--acquisto
+      color: $primary
+
+  &__tipo-dot
+    width: 8px
+    height: 8px
+    border-radius: 50%
+    background: currentColor
+
+  &__row--inactive &__tipo
+    opacity: .45
+
   // ── Contatti (icone documento + busta) ───────────────────────────
   &__contacts
     display: inline-flex
@@ -118,13 +140,16 @@ $bg-zebra: #f3f8fb
     gap: 8px
 
   // ── Pagination ────────────────────────────────────────────────────
+  // Paginazione centrata (standard); il conteggio resta a sinistra
   &__pagination
-    display: flex
-    justify-content: space-between
+    display: grid
+    grid-template-columns: 1fr auto 1fr
     align-items: center
-    flex-wrap: wrap
     gap: 12px
     margin-top: 4px
+
+    > :last-child
+      justify-self: center
 
   &__pagination-info
     font-size: 12px

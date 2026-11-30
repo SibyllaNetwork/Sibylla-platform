@@ -23,6 +23,9 @@ const TIPO_LABEL: Record<TipoContratto, string> = {
   acquisto: 'Contratto di Acquisto',
 }
 
+/** Etichetta breve in tabella: pallino + testo colorato (niente pillole). */
+const TIPO_BREVE: Record<TipoContratto, string> = { vendita: 'Vendita', acquisto: 'Acquisto' }
+
 const PAGE_SIZE = 8
 
 const CONTRATTI_BASE: Contratto[] = [
@@ -148,7 +151,11 @@ export default function ArchivioContratti({ navigate }: { navigate: (p: string) 
               <React.Fragment key={c.id}>
               <tr className={c.scaduto ? 'archivio__row--inactive' : ''}>
                 <td><strong>{c.ragioneSociale}</strong></td>
-                <td>{TIPO_LABEL[c.tipo]}</td>
+                <td>
+                  <span className={`archivio__tipo archivio__tipo--${c.tipo}`}>
+                    <span className="archivio__tipo-dot" aria-hidden="true" />{TIPO_BREVE[c.tipo]}
+                  </span>
+                </td>
                 <td className="archivio__td-center">
                   <span className="archivio__contacts">
                     {c.hasDoc && (
