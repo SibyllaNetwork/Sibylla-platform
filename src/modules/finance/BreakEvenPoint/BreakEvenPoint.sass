@@ -168,6 +168,12 @@
     height: 3px
     border-radius: 2px
 
+    &--mrg
+      height: 10px
+      border-radius: 2px
+      background: var(--chart-good)
+      opacity: 0.35
+
     &--ric
       background: var(--chart-1)
 
@@ -217,3 +223,12 @@
 
   .bep__main
     grid-column: 1 / -1
+
+// Stellina del pareggio (Q*) nella legenda
+.bep__sw-stella
+  font-size: 12px
+  color: var(--chart-forecast)
+
+// La stellina resta sopra i pallini attivi del tooltip; il testo Q* è nel tooltip del grafico
+.bep__stella
+  pointer-events: none

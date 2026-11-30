@@ -19,6 +19,13 @@ import SimulaBepModal from './SimulaBepModal'
 import { Obiettivi, mesiScenario, simula } from './bepScenario'
 import './BreakEvenPoint.sass'
 
+/** Stella a 5 punte centrata in (0,0), raggio esterno 9: il punto di pareggio Q*. */
+const STELLA = Array.from({ length: 10 }, (_, i) => {
+  const r = i % 2 ? 3.9 : 9
+  const a = (Math.PI / 5) * i - Math.PI / 2
+  return `${i ? 'L' : 'M'}${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`
+}).join(' ') + ' Z'
+
 // ─── BEP ANALYSIS ───────────────────────────────────────────────────────────────
 //  Pagina integrata (non più BI) dal disegno del CEO:
 //    • "Simula" in alto a sinistra → pop-up Ricavi obiettivo / Margine obiettivo;
@@ -88,19 +95,31 @@ export default function BreakEvenPoint({ navigate }: { navigate: (p: string) => 
   }
 
   // ── Curva ricavi/costi al variare delle camere vendute ──────────────────────
+  //  Il punto di pareggio è inserito fra i passi, così l'area del margine
+  //  (fra ricavi e costi totali, oltre il pareggio) parte esattamente da Q*.
   const curva = useMemo(() => {
     const max = Math.max(bep.camereVendute, bep.camereBep, scenario?.camere ?? 0, scenario?.camereBep ?? 0) * 1.15
     const passi = 24
-    return Array.from({ length: passi + 1 }, (_, i) => {
-      const camere = (max / passi) * i
+    const q = Math.round(bep.camereBep)
+    const xs = Array.from({ length: passi + 1 }, (_, i) => Math.round((max / passi) * i))
+    if (q > 0 && q < max && !xs.includes(q)) xs.push(q)
+    return xs.sort((a, b) => a - b).map(camere => {
+      const ricavi = camere * bep.ricavoPerCamera
+      const costi = bep.costiFissi + camere * bep.cvu
       return {
-        camere: Math.round(camere),
-        ricavi: camere * bep.ricavoPerCamera,
-        costi: bep.costiFissi + camere * bep.cvu,
+        camere,
+        ricavi,
+        costi,
         fissi: bep.costiFissi,
+        margine: camere >= q && ricavi >= costi ? [costi, ricavi] : null,
       }
     })
   }, [bep, scenario])
+  const qStar = Math.round(bep.camereBep)
+  // Pallino attivo del tooltip: sul pareggio niente pallino, resta visibile la stellina
+  const puntoAttivo = (colore: string) => (p: any) => (p.payload?.camere === qStar
+    ? <g key={`${colore}-q`} />
+    : <circle key={`${colore}-${p.index}`} cx={p.cx} cy={p.cy} r={4} fill={colore} stroke={CHART.surface} strokeWidth={2} />)
 
   const still = reducedMotion()
 
@@ -226,12 +245,20 @@ export default function BreakEvenPoint({ navigate }: { navigate: (p: string) => 
             <li><i className="bep__sw bep__sw--cos" aria-hidden="true" />Costi totali</li>
             {scenario && <li><i className="bep__sw bep__sw--scen" aria-hidden="true" />Obiettivo dello scenario</li>}
             <li><i className="bep__sw bep__sw--cf" aria-hidden="true" />Costi fissi</li>
+            <li><i className="bep__sw bep__sw--mrg" aria-hidden="true" />Margine</li>
+            <li><i className="fa-solid fa-star bep__sw-stella" aria-hidden="true" />Q* · pareggio</li>
           </ul>
 
           <div className="bep__chart">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={curva} margin={{ top: 16, right: 16, left: 0, bottom: 0 }}>
                 <defs>
+                  {/* Area del margine: onde che scorrono (ferme con riduzione del movimento) */}
+                  <pattern id="bep-onde" width="28" height="10" patternUnits="userSpaceOnUse">
+                    <rect width="28" height="10" fill={CHART.good} fillOpacity={0.1} />
+                    <path d="M0 5 Q7 0 14 5 T28 5" fill="none" stroke={CHART.good} strokeOpacity={0.55} strokeWidth={1.4} />
+                    {!still && <animateTransform attributeName="patternTransform" type="translate" from="0 0" to="28 0" dur="2.4s" repeatCount="indefinite" />}
+                  </pattern>
                   <linearGradient id="bep-ric" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor={series(0)} stopOpacity={0.18} />
                     <stop offset="100%" stopColor={series(0)} stopOpacity={0.02} />
@@ -245,22 +272,24 @@ export default function BreakEvenPoint({ navigate }: { navigate: (p: string) => 
                   content={(props: any) => (
                     <ChartTooltip
                       {...props}
-                      title={`${fmtInt(Number(props.label))} camere vendute`}
+                      title={Number(props.label) === qStar
+                        ? `Q* · punto di pareggio · ${fmtInt(qStar)} camere`
+                        : `${fmtInt(Number(props.label))} camere vendute`}
                       names={{ ricavi: 'Ricavi', costi: 'Costi totali', fissi: 'Costi fissi' }}
                       format={(v: number) => fmtEur(v, 0)}
                     />
                   )}
                 />
-                <ReferenceLine
-                  x={Math.round(bep.camereBep)} stroke={CHART.forecast} strokeDasharray="4 3"
-                  label={{ value: `pareggio ${fmtInt(Math.round(bep.camereBep))}`, position: 'insideTopRight', fill: CHART.inkMuted, fontSize: 11 }}
-                />
-                <ReferenceDot x={Math.round(bep.camereBep)} y={bep.ricaviBep} r={4} fill={CHART.forecast} stroke={CHART.surface} strokeWidth={2} />
-                <Area type="monotone" dataKey="ricavi" stroke={series(0)} strokeWidth={2.4} fill="url(#bep-ric)" dot={false}
+                {/* Proiezioni del pareggio sugli assi */}
+                <ReferenceLine segment={[{ x: qStar, y: 0 }, { x: qStar, y: bep.ricaviBep }]} stroke={CHART.forecast} strokeDasharray="4 3" />
+                <ReferenceLine segment={[{ x: 0, y: bep.ricaviBep }, { x: qStar, y: bep.ricaviBep }]} stroke={CHART.forecast} strokeDasharray="4 3" />
+                <Area type="linear" dataKey="margine" stroke="none" fill="url(#bep-onde)" tooltipType="none" activeDot={false}
+                  isAnimationActive={!still} animationBegin={ANIM.begin(3)} animationDuration={ANIM.duration} animationEasing={ANIM.easing} />
+                <Area type="monotone" dataKey="ricavi" stroke={series(0)} strokeWidth={2.4} fill="url(#bep-ric)" dot={false} activeDot={puntoAttivo(series(0))}
                   isAnimationActive={!still} animationBegin={ANIM.begin(0)} animationDuration={ANIM.duration} animationEasing={ANIM.easing} />
-                <Line type="monotone" dataKey="costi" stroke={series(5)} strokeWidth={2.4} dot={false}
+                <Line type="monotone" dataKey="costi" stroke={series(5)} strokeWidth={2.4} dot={false} activeDot={puntoAttivo(series(5))}
                   isAnimationActive={!still} animationBegin={ANIM.begin(1)} animationDuration={ANIM.duration} animationEasing={ANIM.easing} />
-                <Line type="monotone" dataKey="fissi" stroke={CHART.ly} strokeWidth={1.5} strokeDasharray="5 3" dot={false}
+                <Line type="monotone" dataKey="fissi" stroke={CHART.ly} strokeWidth={1.5} strokeDasharray="5 3" dot={false} activeDot={puntoAttivo(CHART.ly)}
                   isAnimationActive={!still} animationBegin={ANIM.begin(2)} animationDuration={ANIM.duration} animationEasing={ANIM.easing} />
                 {scenario && (
                   <>
@@ -277,6 +306,14 @@ export default function BreakEvenPoint({ navigate }: { navigate: (p: string) => 
                     />
                   </>
                 )}
+                <ReferenceDot
+                  x={qStar} y={bep.ricaviBep} ifOverflow="visible"
+                  shape={(p: any) => (
+                    <g className="bep__stella" transform={`translate(${p.cx}, ${p.cy})`}>
+                      <path d={STELLA} fill={CHART.forecast} stroke={CHART.surface} strokeWidth={1.5} strokeLinejoin="round" />
+                    </g>
+                  )}
+                />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
