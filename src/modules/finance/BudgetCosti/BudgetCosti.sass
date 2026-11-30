@@ -586,11 +586,48 @@
       background: #14A0DE
 
 
-// Azioni in fondo alla stima: Applica a budget
+// Azioni in fondo alla stima: Modifica · Utilizza
 .stima-cv__azioni
   display: flex
+  align-items: center
   justify-content: flex-end
   gap: 8px
+
+.stima-cv__ritocchi
+  display: inline-flex
+  align-items: center
+  gap: 8px
+  margin-right: auto
+  font-size: 13px
+  font-weight: 600
+  color: $primary
+
+// Mese ritoccato a mano: evidenziato
+.stima-cv__row--ritocco td
+  background: $primary-50
+  font-weight: 600
+  color: $primary
+
+.stima-cv__campo
+  display: inline-flex
+  align-items: center
+  gap: 4px
+
+  input
+    width: 96px
+    height: 28px
+    text-align: right
+    border: 1px solid $primary-200
+    border-radius: 6px
+    padding: 2px 6px
+    font-size: 13px
+    font-weight: 600
+    color: $text-active
+    background: var(--color-surface)
+
+  em
+    font-style: normal
+    color: $text-inactive
 
 .stima-cv__aside
   gap: 10px

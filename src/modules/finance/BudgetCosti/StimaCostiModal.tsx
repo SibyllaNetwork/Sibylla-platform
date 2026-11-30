@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react'
 import { CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import Modal from '../../../core/components/Modal'
-import { InputField } from '../../../core/components/form'
+import { InputField, NumCell } from '../../../core/components/form'
 import { CHART } from '../../../core/bi'
 import { MESI, fmtEur, occupate } from './costiModello'
 
 /**
  * Pop-up «Stima dei costi variabili / diretti»: i costi seguono l'occupazione,
  * quindi la stima è il CostPor (costo per camera occupata) applicato alle
- * camere occupate di ogni mese. Il CostPor si può ritoccare qui; «Applica a
- * budget» porta la stima mese per mese nel budget della vista.
+ * camere occupate di ogni mese. Il CostPor si può ritoccare qui; «Modifica»
+ * rende editabili i singoli mesi della stima (per correggere alcuni
+ * suggerimenti) e «Utilizza» porta i valori mese per mese nel budget.
  */
 
 export type TipoStima = 'variabili' | 'diretti'
@@ -32,13 +33,20 @@ const eurK = (n: number) => `${Math.round(n / 1000).toLocaleString('it-IT')}k`
 
 export default function StimaCostiModal({ open, onClose, tipo, anno, struttura, occupancy, costPor, onApplica }: Props) {
   const [cp, setCp] = useState(String(costPor))
-  useEffect(() => { if (open) setCp(String(Math.round(costPor * 100) / 100)) }, [open, costPor])
+  // Mesi ritoccati a mano (Modifica): prevalgono sulla stima del CostPor
+  const [ritocchi, setRitocchi] = useState<Record<number, number>>({})
+  const [modifica, setModifica] = useState(false)
+  useEffect(() => {
+    if (open) { setCp(String(Math.round(costPor * 100) / 100)); setRitocchi({}); setModifica(false) }
+  }, [open, costPor])
   const n = Number(cp.replace(',', '.'))
   const ok = isFinite(n) && n > 0
   const mesi = MESI.map((m, i) => {
     const occ = occupate(occupancy[i], i)
-    return { mese: m, occupancy: occupancy[i], occupate: occ, stima: ok ? Math.round(occ * n) : 0 }
+    const calcolata = ok ? Math.round(occ * n) : 0
+    return { mese: m, i, occupancy: occupancy[i], occupate: occ, calcolata, stima: ritocchi[i] ?? calcolata, ritoccato: i in ritocchi }
   })
+  const nRitocchi = Object.keys(ritocchi).length
   const totale = mesi.reduce((s, m) => s + m.stima, 0)
   const occMedia = occupancy.reduce((a, b) => a + b, 0) / 12
   const nome = tipo === 'variabili' ? 'costi variabili' : 'costi diretti'
@@ -82,7 +90,23 @@ export default function StimaCostiModal({ open, onClose, tipo, anno, struttura, 
               <thead><tr><th>Mese</th><th>Occ.</th><th>Stima</th></tr></thead>
               <tbody>
                 {mesi.map(m => (
-                  <tr key={m.mese}><td>{m.mese}</td><td>{pct(m.occupancy)}</td><td>{fmtEur(m.stima)}</td></tr>
+                  <tr key={m.mese} className={m.ritoccato ? 'stima-cv__row--ritocco' : ''}>
+                    <td>{m.mese}</td>
+                    <td>{pct(m.occupancy)}</td>
+                    <td>
+                      {modifica ? (
+                        <span className="stima-cv__campo">
+                          <NumCell value={m.stima} min={0} step={1000} aria-label={`Stima ${m.mese}`}
+                            onChange={v => setRitocchi(r => {
+                              const x = { ...r }
+                              if (v === m.calcolata) delete x[m.i]; else x[m.i] = v
+                              return x
+                            })} />
+                          <em>€</em>
+                        </span>
+                      ) : fmtEur(m.stima)}
+                    </td>
+                  </tr>
                 ))}
               </tbody>
               <tfoot>
@@ -93,9 +117,22 @@ export default function StimaCostiModal({ open, onClose, tipo, anno, struttura, 
         </div>
 
         <div className="stima-cv__azioni">
+          {nRitocchi > 0 && (
+            <span className="stima-cv__ritocchi">
+              <i className="fa-solid fa-pen" aria-hidden="true" />
+              {nRitocchi === 1 ? '1 mese modificato' : `${nRitocchi} mesi modificati`} rispetto al suggerimento
+              <button type="button" className="sib-btn sib-btn--ghost sib-btn--sm" onClick={() => setRitocchi({})}>
+                <i className="fa-solid fa-rotate-left" aria-hidden="true" /> Torna al suggerimento
+              </button>
+            </span>
+          )}
           <button type="button" className="sib-btn sib-btn--ghost" onClick={onClose}>Chiudi</button>
+          <button type="button" className={`sib-btn ${modifica ? 'sib-btn--secondary is-active' : 'sib-btn--secondary'}`} aria-pressed={modifica}
+            onClick={() => setModifica(v => !v)}>
+            <i className={`fa-solid ${modifica ? 'fa-check' : 'fa-pen'}`} aria-hidden="true" /> {modifica ? 'Fine modifica' : 'Modifica'}
+          </button>
           <button type="button" className="sib-btn sib-btn--primary" disabled={!ok} onClick={() => onApplica(mesi.map(m => m.stima))}>
-            <i className="fa-solid fa-check" aria-hidden="true" /> Applica a budget
+            <i className="fa-solid fa-file-import" aria-hidden="true" /> Utilizza
           </button>
         </div>
       </div>

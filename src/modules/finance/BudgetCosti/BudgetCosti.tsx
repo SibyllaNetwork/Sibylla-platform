@@ -26,7 +26,8 @@ import './BudgetCosti.sass'
  *     non aggregata; la % del mese è la media pesata e, se la scrivi, vale
  *     per tutte le voci del mese.
  *   • Suggerimento budget per costi variabili e diretti (seguono
- *     l'occupazione): pop-up con stima mensile e «Applica a budget».
+ *     l'occupazione): pop-up con stima mensile, «Modifica» per ritoccare i mesi e «Utilizza»
+ *     per portarli nel budget.
  * La ripartizione delle voci nei quattro quadranti viene dalla Matrice costi
  * (Imposta centro di costo › Matrice costi).
  */
@@ -121,7 +122,7 @@ export default function BudgetCosti({ navigate }: { navigate: (p: string) => voi
       return { ...s, [vista]: nuovi }
     })
     setShowStima(false)
-    toast.success(`Il budget dei ${nome.toLowerCase()} ora segue la stima del sistema (${fmtEur(stima.reduce((x, y) => x + y, 0))}).`, 'Suggerimento applicato')
+    toast.success(`Il budget dei ${nome.toLowerCase()} ora usa i valori della stima (${fmtEur(stima.reduce((x, y) => x + y, 0))}).`, 'Stima utilizzata nel budget')
   }
 
   const scost = (act: number | null, bdg: number) => (act === null || !bdg ? null : (act / bdg - 1) * 100)
