@@ -9,7 +9,7 @@ import Tooltip from '../../../core/components/Tooltip'
 import Modal from '../../../core/components/Modal'
 import FormGrid from '../../../core/components/FormGrid'
 import FormActions from '../../../core/components/FormActions'
-import { InputField, SelectField, ToggleSwitch } from '../../../core/components/form'
+import { InputField, SelectField, SplitRange, ToggleSwitch } from '../../../core/components/form'
 import { useConfirmStore } from '../../../store/useConfirmStore'
 import MatriceCosti from './MatriceCosti'
 import './ImpostaCentroDiCosto.sass'
@@ -73,8 +73,8 @@ const MAX_LIVELLO = 4
 interface Nodo {
   id: string
   nome: string
-  /** Solo sulle foglie (ultimo livello del ramo). */
-  tipo?: Tipo
+  /** Solo sulle foglie (ultimo livello del ramo): quota fissa in % (il resto è variabile). */
+  fisso?: number
   figli?: Nodo[]
 }
 
@@ -85,76 +85,76 @@ const LIV_META: Record<Livello, { label: string; variant: 'neutral' | 'info' | '
   4: { label: 'L4', variant: 'warning' },
 }
 
-const F = (id: string, nome: string, tipo: Tipo): Nodo => ({ id, nome, tipo })
+const F = (id: string, nome: string, fisso: number): Nodo => ({ id, nome, fisso })
 const N = (id: string, nome: string, figli: Nodo[]): Nodo => ({ id, nome, figli })
 
 const GERARCHIA: Nodo[] = [
   N('n-pers', 'Costi del personale', [
     N('n-rec', 'Reception / Front Office', [
-      F('n-stip-rec', 'Stipendi receptionist', 'fisso'),
-      F('n-contr', 'Contributi e oneri', 'fisso'),
-      F('n-form', 'Formazione del personale', 'fisso'),
+      F('n-stip-rec', 'Stipendi receptionist', 100),
+      F('n-contr', 'Contributi e oneri', 100),
+      F('n-form', 'Formazione del personale', 80),
     ]),
-    N('n-hk-p', 'Housekeeping', [F('n-stip-hk', 'Stipendi cameriere ai piani', 'fisso')]),
+    N('n-hk-p', 'Housekeeping', [F('n-stip-hk', 'Stipendi cameriere ai piani', 85)]),
     N('n-stag', 'Personale extra & stagionale', [
-      F('n-stag-p', 'Personale stagionale', 'variabile'),
-      F('n-extra', 'Straordinari', 'variabile'),
+      F('n-stag-p', 'Personale stagionale', 10),
+      F('n-extra', 'Straordinari', 0),
     ]),
   ]),
   N('n-ut', 'Utenze', [
     N('n-str', 'Struttura', [
       N('n-en', 'Energia', [
-        F('n-en-quota', 'Quota fissa e potenza impegnata', 'fisso'),
-        F('n-en-cons', 'Consumi elettrici', 'variabile'),
+        F('n-en-quota', 'Quota fissa e potenza impegnata', 100),
+        F('n-en-cons', 'Consumi elettrici', 20),
       ]),
-      F('n-acq', 'Acqua', 'variabile'),
-      F('n-gas', 'Gas / Riscaldamento', 'variabile'),
-      F('n-net', 'Connettività / Internet', 'fisso'),
+      F('n-acq', 'Acqua', 30),
+      F('n-gas', 'Gas / Riscaldamento', 40),
+      F('n-net', 'Connettività / Internet', 100),
     ]),
   ]),
   N('n-mn', 'Manutenzioni', [
     N('n-cam', 'Camere', [
       N('n-arredi', 'Arredi', [
-        F('n-mat', 'Materassi', 'variabile'),
-        F('n-tende', 'Tende e tessili', 'variabile'),
+        F('n-mat', 'Materassi', 20),
+        F('n-tende', 'Tende e tessili', 30),
       ]),
-      F('n-lamp', 'Lampadine', 'variabile'),
+      F('n-lamp', 'Lampadine', 15),
     ]),
     N('n-aree', 'Aree comuni', [
-      F('n-asc', 'Ascensore (contratto)', 'fisso'),
-      F('n-clima', 'Impianto di climatizzazione', 'fisso'),
-      F('n-pisc', 'Piscina e giardino', 'fisso'),
+      F('n-asc', 'Ascensore (contratto)', 100),
+      F('n-clima', 'Impianto di climatizzazione', 70),
+      F('n-pisc', 'Piscina e giardino', 60),
     ]),
   ]),
   N('n-op', 'Spese operative', [
     N('n-rist', 'Ristorante & Bar', [
-      F('n-mp', 'Materie prime alimentari', 'variabile'),
-      F('n-bev', 'Bevande', 'variabile'),
-      F('n-stov', 'Stoviglie e monouso', 'variabile'),
+      F('n-mp', 'Materie prime alimentari', 0),
+      F('n-bev', 'Bevande', 0),
+      F('n-stov', 'Stoviglie e monouso', 10),
     ]),
     N('n-hk-v', 'Housekeeping', [
-      F('n-pul', 'Prodotti per la pulizia', 'variabile'),
-      F('n-bianc', 'Biancheria', 'variabile'),
-      F('n-amen', 'Cortesia camera (amenities)', 'variabile'),
+      F('n-pul', 'Prodotti per la pulizia', 10),
+      F('n-bianc', 'Biancheria', 20),
+      F('n-amen', 'Cortesia camera (amenities)', 0),
     ]),
     N('n-spa', 'SPA & Wellness', [
-      F('n-tratt', 'Prodotti per trattamenti', 'variabile'),
-      F('n-teli', 'Teli e accappatoi', 'variabile'),
+      F('n-tratt', 'Prodotti per trattamenti', 0),
+      F('n-teli', 'Teli e accappatoi', 25),
     ]),
   ]),
   N('n-comm', 'Commerciale & Marketing', [
     N('n-dist', 'Distribuzione', [
-      F('n-ota', 'Commissioni OTA', 'variabile'),
-      F('n-cc', 'Commissioni carte di credito', 'variabile'),
+      F('n-ota', 'Commissioni OTA', 0),
+      F('n-cc', 'Commissioni carte di credito', 0),
     ]),
-    F('n-mkt', 'Marketing e advertising', 'fisso'),
+    F('n-mkt', 'Marketing e advertising', 60),
   ]),
   N('n-amm', 'Amministrazione & generali', [
-    F('n-assic', 'Assicurazioni', 'fisso'),
-    F('n-commerc', 'Commercialista', 'fisso'),
-    F('n-pms', 'Software gestionale (PMS)', 'fisso'),
+    F('n-assic', 'Assicurazioni', 100),
+    F('n-commerc', 'Commercialista', 100),
+    F('n-pms', 'Software gestionale (PMS)', 90),
   ]),
-  F('n-ammort', 'Ammortamenti', 'fisso'),
+  F('n-ammort', 'Ammortamenti', 100),
 ]
 
 const isFoglia = (n: Nodo) => !n.figli?.length
@@ -189,22 +189,25 @@ function mappa(nodi: Nodo[], f: (n: Nodo) => Nodo | null): Nodo[] {
   return nodi.map(f).filter(Boolean).map(n => (n!.figli ? { ...n!, figli: mappa(n!.figli, f) } : n!)) as Nodo[]
 }
 const rinominaNodo = (nodi: Nodo[], id: string, nome: string) => mappa(nodi, n => (n.id === id ? { ...n, nome } : n))
-const impostaTipo = (nodi: Nodo[], id: string, tipo: Tipo) => mappa(nodi, n => (n.id === id ? { ...n, tipo } : n))
-/** Elimina il nodo; se il padre resta senza figli torna foglia (eredita il tipo dell'eliminato). */
+const impostaFisso = (nodi: Nodo[], id: string, fisso: number) => mappa(nodi, n => (n.id === id ? { ...n, fisso } : n))
+/** Classificazione prevalente dell'ultimo livello (per i centri configurati). */
+const prevalente = (n: Nodo): Tipo => ((n.fisso ?? 100) >= 50 ? 'fisso' : 'variabile')
+const testoQuota = (f: number) => `${f}% fisso · ${100 - f}% variabile`
+/** Elimina il nodo; se il padre resta senza figli torna foglia (eredita la quota dell'eliminato). */
 function eliminaNodo(nodi: Nodo[], id: string): Nodo[] {
   const via = (lista: Nodo[]): Nodo[] => lista.filter(n => n.id !== id).map(n => {
     if (!n.figli) return n
     const rimosso = n.figli.find(x => x.id === id)
     const figli = via(n.figli)
     if (figli.length) return { ...n, figli }
-    return { id: n.id, nome: n.nome, tipo: rimosso?.tipo ?? n.tipo ?? 'fisso' }
+    return { id: n.id, nome: n.nome, fisso: rimosso?.fisso ?? n.fisso ?? 100 }
   })
   return via(nodi)
 }
-/** Aggiunge un figlio: il padre smette di essere foglia e perde fisso/variabile, che passa al figlio. */
+/** Aggiunge un figlio: il padre smette di essere foglia e la sua quota fisso/variabile passa al figlio. */
 function aggiungiFiglio(nodi: Nodo[], parentId: string, figlio: Nodo): Nodo[] {
   return mappa(nodi, n => (n.id === parentId
-    ? { id: n.id, nome: n.nome, figli: [...(n.figli ?? []), { ...figlio, tipo: figlio.tipo ?? n.tipo ?? 'fisso' }] }
+    ? { id: n.id, nome: n.nome, figli: [...(n.figli ?? []), { ...figlio, fisso: figlio.fisso ?? n.fisso ?? 100 }] }
     : n))
 }
 const unici = (a: string[]) => Array.from(new Set(a))
@@ -307,7 +310,7 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
   function aggiungi(livello: Livello, padre?: Nodo) {
     const id = `u${livello}-${Date.now()}`
     const nome = livello === 1 ? 'Nuova macro-categoria' : 'Nuovo elemento'
-    if (livello === 1) setAlbero(a => [...a, { id, nome, tipo: 'fisso' }])
+    if (livello === 1) setAlbero(a => [...a, { id, nome, fisso: 100 }])
     else if (padre) setAlbero(a => aggiungiFiglio(a, padre.id, { id, nome }))
     else return
     setInModifica({ id, nome })
@@ -342,7 +345,7 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
     let importedVoci = 0
     // Ogni foglia selezionata: macro-categoria = radice, centro di costo = il
     // suo padre (o la foglia stessa se il ramo ha un solo livello), voce = la
-    // foglia (dal secondo livello in giù), fisso/variabile = quello della foglia.
+    // foglia (dal secondo livello in giù), fisso/variabile = la quota prevalente della foglia.
     for (const path of percorsiFoglie(albero)) {
       const foglia = path[path.length - 1]
       if (!selected.has(foglia.id)) continue
@@ -350,7 +353,7 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
       const macro = path[0].nome
       const centro = path.length >= 2 ? path[path.length - 2].nome : foglia.nome
       const voce = path.length >= 2 ? [foglia.nome] : []
-      const tipo = foglia.tipo ?? 'fisso'
+      const tipo = prevalente(foglia)
       const existing = updated.find(c => c.denominazione === centro && c.macroCategoria === macro && c.tipo === tipo)
       if (existing) {
         const idx = updated.indexOf(existing)
@@ -401,14 +404,10 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
           </button>
         )}
         {foglia && !editing && (
-          <span className="icc-col__fv" role="group" aria-label={`${n.nome}: fisso o variabile`}>
-            {(['fisso', 'variabile'] as Tipo[]).map(t => (
-              <button key={t} type="button" className={`icc-col__fv-btn icc-col__fv-btn--${t} ${n.tipo === t ? 'is-on' : ''}`}
-                aria-pressed={n.tipo === t} onClick={() => setAlbero(a => impostaTipo(a, n.id, t))}>
-                {t === 'fisso' ? 'Fisso' : 'Variabile'}
-              </button>
-            ))}
-          </span>
+          // Potenziometro: tutto a sinistra = 100% fisso, tutto a destra = 100% variabile
+          <SplitRange name={`fv-${n.id}`} className="icc-col__fv" value={n.fisso ?? 100}
+            sinistra={{ breve: 'F', nome: 'Fisso' }} destra={{ breve: 'V', nome: 'Variabile' }}
+            onChange={v => setAlbero(a => impostaFisso(a, n.id, v))} />
         )}
         {!editing && (
           <span className="icc-col__acts">
@@ -445,7 +444,7 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
             <ul>
               <li><StatusBadge variant="neutral">L1</StatusBadge> Radice, es. Utenze, Manutenzioni, Costi del personale.</li>
               <li><StatusBadge variant="info">L2 · L3 · L4</StatusBadge> Dettagli successivi, es. Manutenzioni › Camere › Arredi › Materassi. Un ramo può fermarsi a qualsiasi livello.</li>
-              <li><StatusBadge variant="warning">Ultimo livello</StatusBadge> Solo l'ultimo livello di ogni ramo è classificato <strong>fisso</strong> o <strong>variabile</strong>.</li>
+              <li><StatusBadge variant="warning">Ultimo livello</StatusBadge> Solo l'ultimo livello di ogni ramo ha la quota <strong>fisso / variabile</strong> in percentuale (es. utenze 40% fisso · 60% variabile).</li>
             </ul>
           </div>
         )}
@@ -545,7 +544,7 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
         <div className="icc-liste">
           <p className="icc-liste__intro">
             Suggerimenti di classificazione per le strutture ricettive, da 1 a 4 livelli collegati a radice: clicca un elemento per
-            vederne i figli nella colonna accanto. Solo l'ultimo livello di ogni ramo è fisso o variabile. Seleziona con la casella
+            vederne i figli nella colonna accanto. Solo l'ultimo livello di ogni ramo ha la quota fisso/variabile, regolabile in percentuale. Seleziona con la casella
             ciò che vuoi importare nei centri configurati; ogni lista si può arricchire, rinominare o ripulire.
           </p>
 
@@ -601,11 +600,11 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
                   </header>
                   {ultimo ? (
                     <div className="icc-col__foglia">
-                      <p><strong>{col.padre!.nome}</strong> è l'ultimo livello del ramo: è classificato <strong>{col.padre!.tipo === 'variabile' ? 'variabile' : 'fisso'}</strong>.</p>
+                      <p><strong>{col.padre!.nome}</strong> è l'ultimo livello del ramo: <strong>{testoQuota(col.padre!.fisso ?? 100)}</strong>.</p>
                       <button type="button" className="sib-btn sib-btn--secondary sib-btn--sm" onClick={() => aggiungi(col.livello, col.padre)}>
                         <i className="fa-solid fa-plus" aria-hidden="true" /> Aggiungi sottolivello
                       </button>
-                      <span className="icc-col__foglia-nota">Il sottolivello diventa l'ultimo livello ed eredita fisso/variabile.</span>
+                      <span className="icc-col__foglia-nota">Il sottolivello diventa l'ultimo livello ed eredita la quota fisso/variabile.</span>
                     </div>
                   ) : (
                     <ul className="icc-col__list">
@@ -685,7 +684,7 @@ function CentroCostoModal({
   const sotto = (n?: Nodo): Nodo[] => (n?.figli ?? []).flatMap(x => [x, ...sotto(x)])
   const l3Sugg = unici((radice ? sotto(radice).filter(n => !isFoglia(n)) : diLivello(albero, 2)).map(n => n.nome)).filter(n => n !== denominazione)
   const l3 = (radice ? sotto(radice) : sotto({ id: '', nome: '', figli: albero })).find(n => n.nome === denominazione)
-  const l4Sugg = unici(tuttiFoglie(l3?.figli ?? []).filter(n => n.tipo === tipo).map(n => n.nome)).filter(v => !voci.includes(v))
+  const l4Sugg = unici(tuttiFoglie(l3?.figli ?? []).filter(n => prevalente(n) === tipo).map(n => n.nome)).filter(v => !voci.includes(v))
 
   function addVoce() {
     const v = voceDraft.trim()

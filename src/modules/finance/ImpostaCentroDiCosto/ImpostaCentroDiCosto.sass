@@ -489,8 +489,8 @@
     font-weight: 700
     color: $text-inactive
 
-// Interruttore Fisso | Variabile (solo sull'ultimo livello del ramo): su una
-// riga sua sotto il nome, così il nome resta leggibile per intero
+// Quota fisso/variabile (solo sull'ultimo livello del ramo): cursore in % su
+// una riga sua sotto il nome, così il nome resta leggibile per intero
 .icc-col__row:has(.icc-col__fv)
   flex-wrap: wrap
   row-gap: 2px
@@ -498,7 +498,7 @@
   .icc-col__name
     flex: 1 1 0
 
-  // a capo forzato: nome e azioni sulla prima riga, l'interruttore sotto
+  // a capo forzato: nome e azioni sulla prima riga, il cursore sotto
   &::after
     content: ''
     order: 4
@@ -506,35 +506,8 @@
 
 .icc-col__fv
   order: 5
-  flex: none
-  margin-left: 26px
-  margin-bottom: 4px
-  display: inline-flex
-  border: 1px solid $primary-200
-  border-radius: 6px
-  overflow: hidden
-
-.icc-col__fv-btn
-  padding: 2px 7px
-  border: 0
-  background: var(--color-surface)
-  font: inherit
-  font-size: 11px
-  font-weight: 600
-  color: $text-inactive
-  cursor: pointer
-
-  & + &
-    border-left: 1px solid $primary-200
-
-  &.is-on
-    color: $white
-
-  &--fisso.is-on
-    background: $primary
-
-  &--variabile.is-on
-    background: var(--chart-2)
+  flex: 1 1 100%
+  margin: 0 6px 4px 26px
 
 // Colonna dopo una foglia: è l'ultimo livello, si può scendere di un livello
 .icc-col__foglia
