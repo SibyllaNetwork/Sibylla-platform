@@ -26,7 +26,7 @@
 // Quattro colonne collegate: L1 → L2 → L3 → L4
 .icc-cols
   display: grid
-  grid-template-columns: minmax(0, .8fr) repeat(3, minmax(0, 1fr))
+  grid-template-columns: repeat(4, minmax(0, 1fr))
   border: 1px solid $border
   border-radius: 12px
   overflow: hidden
@@ -454,3 +454,102 @@
     margin: 0
     font-size: 12px
     color: $text-inactive
+
+// ─── Albero a radice: percorso, fisso/variabile sulle foglie, ultimo livello ──
+.icc-path
+  display: flex
+  align-items: center
+  flex-wrap: wrap
+  gap: 6px
+  margin-bottom: 10px
+
+  &__sep
+    font-size: 10px
+    color: $text-inactive
+
+  &__item
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    padding: 3px 8px
+    border: 1px solid $primary-200
+    border-radius: 6px
+    background: var(--color-surface)
+    font: inherit
+    font-size: 13px
+    font-weight: 600
+    color: $primary
+    cursor: pointer
+
+    &:hover
+      border-color: $primary
+
+  &__lv
+    font-size: 10px
+    font-weight: 700
+    color: $text-inactive
+
+// Interruttore Fisso | Variabile (solo sull'ultimo livello del ramo): su una
+// riga sua sotto il nome, così il nome resta leggibile per intero
+.icc-col__row:has(.icc-col__fv)
+  flex-wrap: wrap
+  row-gap: 2px
+
+  .icc-col__name
+    flex: 1 1 0
+
+  // a capo forzato: nome e azioni sulla prima riga, l'interruttore sotto
+  &::after
+    content: ''
+    order: 4
+    flex-basis: 100%
+
+.icc-col__fv
+  order: 5
+  flex: none
+  margin-left: 26px
+  margin-bottom: 4px
+  display: inline-flex
+  border: 1px solid $primary-200
+  border-radius: 6px
+  overflow: hidden
+
+.icc-col__fv-btn
+  padding: 2px 7px
+  border: 0
+  background: var(--color-surface)
+  font: inherit
+  font-size: 11px
+  font-weight: 600
+  color: $text-inactive
+  cursor: pointer
+
+  & + &
+    border-left: 1px solid $primary-200
+
+  &.is-on
+    color: $white
+
+  &--fisso.is-on
+    background: $primary
+
+  &--variabile.is-on
+    background: var(--chart-2)
+
+// Colonna dopo una foglia: è l'ultimo livello, si può scendere di un livello
+.icc-col__foglia
+  display: flex
+  flex-direction: column
+  align-items: flex-start
+  gap: 10px
+  padding: 14px 12px
+
+  p
+    margin: 0
+    font-size: 13px
+    line-height: 1.45
+    color: $text-active
+
+.icc-col__foglia-nota
+  font-size: 11px
+  color: $text-inactive

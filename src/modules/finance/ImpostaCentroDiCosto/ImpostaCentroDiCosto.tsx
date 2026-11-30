@@ -64,110 +64,113 @@ const FALLBACK: CentroCosto[] = [
   { id: 5, codice: 'CC-0126', denominazione: 'SPA & Wellness', area: 'SPA & Wellness', macroCategoria: 'Spese operative', tipo: 'variabile', voci: ['Prodotti per trattamenti', 'Teli e accappatoi'], budget_mensile: 3000, utilizzo_percentuale: 35, attivo: false },
 ]
 
-// ─── Liste precompilate: gerarchia a 4 livelli (suggerimenti hôtellerie) ──
+// ─── Liste precompilate: albero dinamico da 1 a 4 livelli ──────────────
+// Struttura a radice: ogni livello è concatenato al precedente (padre) e al
+// successivo (figli). Un ramo può fermarsi a qualsiasi livello fra L1 e L4:
+// SOLO l'ultimo livello del ramo (la foglia) è classificato fisso/variabile.
 type Livello = 1 | 2 | 3 | 4
+const MAX_LIVELLO = 4
 interface Nodo {
   id: string
   nome: string
-  livello: Livello
+  /** Solo sulle foglie (ultimo livello del ramo). */
   tipo?: Tipo
   figli?: Nodo[]
 }
 
 const LIV_META: Record<Livello, { label: string; variant: 'neutral' | 'info' | 'success' | 'warning' }> = {
-  1: { label: 'L1 · Macro',           variant: 'neutral' },
-  2: { label: 'L2 · Categoria',       variant: 'info' },
-  3: { label: 'L3 · Centro di costo', variant: 'success' },
-  4: { label: 'L4 · Voce di costo',   variant: 'warning' },
+  1: { label: 'L1', variant: 'neutral' },
+  2: { label: 'L2', variant: 'info' },
+  3: { label: 'L3', variant: 'success' },
+  4: { label: 'L4', variant: 'warning' },
 }
+
+const F = (id: string, nome: string, tipo: Tipo): Nodo => ({ id, nome, tipo })
+const N = (id: string, nome: string, figli: Nodo[]): Nodo => ({ id, nome, figli })
 
 const GERARCHIA: Nodo[] = [
-  {
-    id: 'l1-f', nome: 'Costi fissi', livello: 1, tipo: 'fisso',
-    figli: [
-      { id: 'l2-pers', nome: 'Costi del personale', livello: 2, figli: [
-        { id: 'l3-rec', nome: 'Reception / Front Office', livello: 3, figli: [
-          { id: 'l4-stip-rec', nome: 'Stipendi receptionist', livello: 4 },
-          { id: 'l4-contr',    nome: 'Contributi e oneri',    livello: 4 },
-          { id: 'l4-form',     nome: 'Formazione del personale', livello: 4 },
-        ] },
-        { id: 'l3-hk-f', nome: 'Housekeeping', livello: 3, figli: [
-          { id: 'l4-stip-hk', nome: 'Stipendi cameriere ai piani', livello: 4 },
-        ] },
-      ] },
-      { id: 'l2-ut', nome: 'Utenze', livello: 2, figli: [
-        { id: 'l3-str', nome: 'Struttura', livello: 3, figli: [
-          { id: 'l4-en',  nome: 'Energia elettrica',     livello: 4 },
-          { id: 'l4-acq', nome: 'Acqua',                 livello: 4 },
-          { id: 'l4-gas', nome: 'Gas / Riscaldamento',   livello: 4 },
-          { id: 'l4-net', nome: 'Connettività / Internet', livello: 4 },
-        ] },
-      ] },
-      { id: 'l2-mn', nome: 'Manutenzioni', livello: 2, figli: [
-        { id: 'l3-cam', nome: 'Camere', livello: 3, figli: [
-          { id: 'l4-mat',   nome: 'Materassi',  livello: 4 },
-          { id: 'l4-lamp',  nome: 'Lampadine',  livello: 4 },
-          { id: 'l4-tende', nome: 'Tende e arredi', livello: 4 },
-        ] },
-        { id: 'l3-aree', nome: 'Aree comuni', livello: 3, figli: [
-          { id: 'l4-asc',   nome: 'Ascensore',                livello: 4 },
-          { id: 'l4-clima', nome: 'Impianto di climatizzazione', livello: 4 },
-          { id: 'l4-pisc',  nome: 'Piscina e giardino',       livello: 4 },
-        ] },
-      ] },
-      { id: 'l2-amm', nome: 'Amministrazione & generali', livello: 2, figli: [
-        { id: 'l3-amm', nome: 'Amministrazione', livello: 3, figli: [
-          { id: 'l4-assic', nome: 'Assicurazioni',           livello: 4 },
-          { id: 'l4-comm',  nome: 'Commercialista',          livello: 4 },
-          { id: 'l4-pms',   nome: 'Software gestionale (PMS)', livello: 4 },
-          { id: 'l4-lic',   nome: 'Licenze e canoni',        livello: 4 },
-        ] },
-      ] },
-    ],
-  },
-  {
-    id: 'l1-v', nome: 'Costi variabili', livello: 1, tipo: 'variabile',
-    figli: [
-      { id: 'l2-op', nome: 'Spese operative', livello: 2, figli: [
-        { id: 'l3-rist', nome: 'Ristorante & Bar', livello: 3, figli: [
-          { id: 'l4-mp',   nome: 'Materie prime alimentari', livello: 4 },
-          { id: 'l4-bev',  nome: 'Bevande',                  livello: 4 },
-          { id: 'l4-stov', nome: 'Stoviglie e monouso',      livello: 4 },
-        ] },
-        { id: 'l3-hk-v', nome: 'Housekeeping', livello: 3, figli: [
-          { id: 'l4-pul',   nome: 'Prodotti per la pulizia',  livello: 4 },
-          { id: 'l4-bianc', nome: 'Biancheria',               livello: 4 },
-          { id: 'l4-amen',  nome: 'Cortesia camera (amenities)', livello: 4 },
-        ] },
-        { id: 'l3-spa', nome: 'SPA & Wellness', livello: 3, figli: [
-          { id: 'l4-tratt', nome: 'Prodotti per trattamenti', livello: 4 },
-          { id: 'l4-teli',  nome: 'Teli e accappatoi',        livello: 4 },
-        ] },
-      ] },
-      { id: 'l2-comm', nome: 'Commerciale & Marketing', livello: 2, figli: [
-        { id: 'l3-dist', nome: 'Distribuzione', livello: 3, figli: [
-          { id: 'l4-ota', nome: 'Commissioni OTA',            livello: 4 },
-          { id: 'l4-cc',  nome: 'Commissioni carte di credito', livello: 4 },
-        ] },
-        { id: 'l3-mkt', nome: 'Marketing', livello: 3, figli: [
-          { id: 'l4-adv', nome: 'Advertising online',     livello: 4 },
-          { id: 'l4-promo', nome: 'Materiale promozionale', livello: 4 },
-        ] },
-      ] },
-      { id: 'l2-pers-v', nome: 'Costi del personale', livello: 2, figli: [
-        { id: 'l3-stag', nome: 'Personale extra & stagionale', livello: 3, figli: [
-          { id: 'l4-stag', nome: 'Personale stagionale', livello: 4 },
-          { id: 'l4-extra', nome: 'Straordinari',        livello: 4 },
-        ] },
-      ] },
-    ],
-  },
+  N('n-pers', 'Costi del personale', [
+    N('n-rec', 'Reception / Front Office', [
+      F('n-stip-rec', 'Stipendi receptionist', 'fisso'),
+      F('n-contr', 'Contributi e oneri', 'fisso'),
+      F('n-form', 'Formazione del personale', 'fisso'),
+    ]),
+    N('n-hk-p', 'Housekeeping', [F('n-stip-hk', 'Stipendi cameriere ai piani', 'fisso')]),
+    N('n-stag', 'Personale extra & stagionale', [
+      F('n-stag-p', 'Personale stagionale', 'variabile'),
+      F('n-extra', 'Straordinari', 'variabile'),
+    ]),
+  ]),
+  N('n-ut', 'Utenze', [
+    N('n-str', 'Struttura', [
+      N('n-en', 'Energia', [
+        F('n-en-quota', 'Quota fissa e potenza impegnata', 'fisso'),
+        F('n-en-cons', 'Consumi elettrici', 'variabile'),
+      ]),
+      F('n-acq', 'Acqua', 'variabile'),
+      F('n-gas', 'Gas / Riscaldamento', 'variabile'),
+      F('n-net', 'Connettività / Internet', 'fisso'),
+    ]),
+  ]),
+  N('n-mn', 'Manutenzioni', [
+    N('n-cam', 'Camere', [
+      N('n-arredi', 'Arredi', [
+        F('n-mat', 'Materassi', 'variabile'),
+        F('n-tende', 'Tende e tessili', 'variabile'),
+      ]),
+      F('n-lamp', 'Lampadine', 'variabile'),
+    ]),
+    N('n-aree', 'Aree comuni', [
+      F('n-asc', 'Ascensore (contratto)', 'fisso'),
+      F('n-clima', 'Impianto di climatizzazione', 'fisso'),
+      F('n-pisc', 'Piscina e giardino', 'fisso'),
+    ]),
+  ]),
+  N('n-op', 'Spese operative', [
+    N('n-rist', 'Ristorante & Bar', [
+      F('n-mp', 'Materie prime alimentari', 'variabile'),
+      F('n-bev', 'Bevande', 'variabile'),
+      F('n-stov', 'Stoviglie e monouso', 'variabile'),
+    ]),
+    N('n-hk-v', 'Housekeeping', [
+      F('n-pul', 'Prodotti per la pulizia', 'variabile'),
+      F('n-bianc', 'Biancheria', 'variabile'),
+      F('n-amen', 'Cortesia camera (amenities)', 'variabile'),
+    ]),
+    N('n-spa', 'SPA & Wellness', [
+      F('n-tratt', 'Prodotti per trattamenti', 'variabile'),
+      F('n-teli', 'Teli e accappatoi', 'variabile'),
+    ]),
+  ]),
+  N('n-comm', 'Commerciale & Marketing', [
+    N('n-dist', 'Distribuzione', [
+      F('n-ota', 'Commissioni OTA', 'variabile'),
+      F('n-cc', 'Commissioni carte di credito', 'variabile'),
+    ]),
+    F('n-mkt', 'Marketing e advertising', 'fisso'),
+  ]),
+  N('n-amm', 'Amministrazione & generali', [
+    F('n-assic', 'Assicurazioni', 'fisso'),
+    F('n-commerc', 'Commercialista', 'fisso'),
+    F('n-pms', 'Software gestionale (PMS)', 'fisso'),
+  ]),
+  F('n-ammort', 'Ammortamenti', 'fisso'),
 ]
 
+const isFoglia = (n: Nodo) => !n.figli?.length
 function foglie(n: Nodo): string[] {
-  if (!n.figli?.length) return [n.id]
-  return n.figli.flatMap(foglie)
+  if (isFoglia(n)) return [n.id]
+  return n.figli!.flatMap(foglie)
 }
+/** Percorsi radice → foglia (per l'import nei centri configurati). */
+function percorsiFoglie(nodi: Nodo[], su: Nodo[] = []): Nodo[][] {
+  return nodi.flatMap(n => (isFoglia(n) ? [[...su, n]] : percorsiFoglie(n.figli!, [...su, n])))
+}
+/** Tutti i nodi a una data profondità (1 = radici). */
+function diLivello(nodi: Nodo[], livello: number, d = 1): Nodo[] {
+  return nodi.flatMap(n => (d === livello ? [n] : diLivello(n.figli ?? [], livello, d + 1)))
+}
+const tuttiFoglie = (nodi: Nodo[]): Nodo[] => nodi.flatMap(n => (isFoglia(n) ? [n] : tuttiFoglie(n.figli!)))
 
 function filtraNodi(nodi: Nodo[], q: string): Nodo[] {
   if (!q) return nodi
@@ -186,12 +189,23 @@ function mappa(nodi: Nodo[], f: (n: Nodo) => Nodo | null): Nodo[] {
   return nodi.map(f).filter(Boolean).map(n => (n!.figli ? { ...n!, figli: mappa(n!.figli, f) } : n!)) as Nodo[]
 }
 const rinominaNodo = (nodi: Nodo[], id: string, nome: string) => mappa(nodi, n => (n.id === id ? { ...n, nome } : n))
-const eliminaNodo = (nodi: Nodo[], id: string) => mappa(nodi, n => (n.id === id ? null : n))
-const aggiungiFiglio = (nodi: Nodo[], parentId: string, figlio: Nodo) =>
-  mappa(nodi, n => (n.id === parentId ? { ...n, figli: [...(n.figli ?? []), figlio] } : n))
-/** Nodi di un livello, opzionalmente dentro un antenato. */
-function diLivello(nodi: Nodo[], livello: Livello): Nodo[] {
-  return nodi.flatMap(n => (n.livello === livello ? [n] : diLivello(n.figli ?? [], livello)))
+const impostaTipo = (nodi: Nodo[], id: string, tipo: Tipo) => mappa(nodi, n => (n.id === id ? { ...n, tipo } : n))
+/** Elimina il nodo; se il padre resta senza figli torna foglia (eredita il tipo dell'eliminato). */
+function eliminaNodo(nodi: Nodo[], id: string): Nodo[] {
+  const via = (lista: Nodo[]): Nodo[] => lista.filter(n => n.id !== id).map(n => {
+    if (!n.figli) return n
+    const rimosso = n.figli.find(x => x.id === id)
+    const figli = via(n.figli)
+    if (figli.length) return { ...n, figli }
+    return { id: n.id, nome: n.nome, tipo: rimosso?.tipo ?? n.tipo ?? 'fisso' }
+  })
+  return via(nodi)
+}
+/** Aggiunge un figlio: il padre smette di essere foglia e perde fisso/variabile, che passa al figlio. */
+function aggiungiFiglio(nodi: Nodo[], parentId: string, figlio: Nodo): Nodo[] {
+  return mappa(nodi, n => (n.id === parentId
+    ? { id: n.id, nome: n.nome, figli: [...(n.figli ?? []), { ...figlio, tipo: figlio.tipo ?? n.tipo ?? 'fisso' }] }
+    : n))
 }
 const unici = (a: string[]) => Array.from(new Set(a))
 
@@ -215,7 +229,7 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
   // Liste precompilate (suggerimenti, modificabili) e percorso aperto nelle colonne
   const [albero, setAlbero] = useState<Nodo[]>(GERARCHIA)
   const [listSearch, setListSearch] = useState('')
-  const [percorso, setPercorso] = useState<string[]>(['l1-f', 'l2-mn', 'l3-cam'])
+  const [percorso, setPercorso] = useState<string[]>(['n-mn', 'n-cam', 'n-arredi'])
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [importate, setImportate] = useState(0)
   const confirm = useConfirmStore(st => st.confirm)
@@ -275,22 +289,29 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
       return next
     })
 
-  // Colonne: L1 sempre; L2/L3/L4 sono i figli del nodo aperto nella colonna precedente
-  const colonne: { livello: Livello; padre?: Nodo; nodi: Nodo[] }[] = []
-  colonne.push({ livello: 1, nodi: alberoVisibile })
-  for (let l = 0; l < 3; l++) {
-    const padre = colonne[l].nodi.find(n => n.id === percorso[l]) ?? colonne[l].nodi[0]
-    colonne.push({ livello: (l + 2) as Livello, padre, nodi: padre?.figli ?? [] })
+  // Colonne a radice: L1 sono le radici; ogni colonna successiva mostra i figli
+  // del nodo aperto nella precedente. Se il nodo aperto è una foglia, la colonna
+  // dopo offre di aggiungere un sottolivello (fino a L4) e l'albero si ferma lì.
+  const colonne: { livello: Livello; padre?: Nodo; nodi: Nodo[] }[] = [{ livello: 1, nodi: alberoVisibile }]
+  for (let l = 1; l < MAX_LIVELLO; l++) {
+    const col = colonne[l - 1]
+    const padre = col.nodi.find(n => n.id === percorso[l - 1]) ?? col.nodi.find(n => !isFoglia(n))
+    if (!padre) break
+    colonne.push({ livello: (l + 1) as Livello, padre, nodi: padre.figli ?? [] })
+    if (isFoglia(padre)) break
   }
   const apri = (livello: Livello, id: string) => setPercorso(p => [...p.slice(0, livello - 1), id])
+  const aperto = (livello: Livello, n: Nodo) => colonne[livello]?.padre?.id === n.id
+  const percorsoVisibile = colonne.slice(1).map(c => c.padre!).filter(Boolean)
 
   function aggiungi(livello: Livello, padre?: Nodo) {
-    if (!padre) return
     const id = `u${livello}-${Date.now()}`
-    const nuovo: Nodo = { id, nome: livello === 4 ? 'Nuova voce di costo' : livello === 3 ? 'Nuovo centro di costo' : 'Nuova macro-categoria', livello, ...(livello < 4 ? { figli: [] } : {}) }
-    setAlbero(a => aggiungiFiglio(a, padre.id, nuovo))
-    setInModifica({ id, nome: nuovo.nome })
-    if (livello < 4) apri(livello, id)
+    const nome = livello === 1 ? 'Nuova macro-categoria' : 'Nuovo elemento'
+    if (livello === 1) setAlbero(a => [...a, { id, nome, tipo: 'fisso' }])
+    else if (padre) setAlbero(a => aggiungiFiglio(a, padre.id, { id, nome }))
+    else return
+    setInModifica({ id, nome })
+    apri(livello, id)
   }
   function confermaNome() {
     if (!inModifica) return
@@ -319,30 +340,27 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
       return nums.length ? Math.max(...nums) : 121
     })()
     let importedVoci = 0
-    // Un centro di costo (L3) per ogni nodo con voci L4 (o sé stesso, se senza voci) selezionate,
-    // classificato con il suo L2 e L1.
-    for (const l1 of albero) for (const l2 of l1.figli ?? []) for (const l3 of l2.figli ?? []) {
-      const vociSel = (l3.figli ?? []).filter(l4 => selected.has(l4.id)).map(l4 => l4.nome)
-      const l3Sel = !(l3.figli?.length) && selected.has(l3.id)
-      if (!vociSel.length && !l3Sel) continue
-      importedVoci += Math.max(vociSel.length, 1)
-      const existing = updated.find(c => c.denominazione === l3.nome && c.macroCategoria === l2.nome && c.tipo === l1.tipo)
+    // Ogni foglia selezionata: macro-categoria = radice, centro di costo = il
+    // suo padre (o la foglia stessa se il ramo ha un solo livello), voce = la
+    // foglia (dal secondo livello in giù), fisso/variabile = quello della foglia.
+    for (const path of percorsiFoglie(albero)) {
+      const foglia = path[path.length - 1]
+      if (!selected.has(foglia.id)) continue
+      importedVoci += 1
+      const macro = path[0].nome
+      const centro = path.length >= 2 ? path[path.length - 2].nome : foglia.nome
+      const voce = path.length >= 2 ? [foglia.nome] : []
+      const tipo = foglia.tipo ?? 'fisso'
+      const existing = updated.find(c => c.denominazione === centro && c.macroCategoria === macro && c.tipo === tipo)
       if (existing) {
         const idx = updated.indexOf(existing)
-        updated[idx] = { ...existing, voci: unici([...existing.voci, ...vociSel]) }
+        updated[idx] = { ...existing, voci: unici([...existing.voci, ...voce]) }
       } else {
         max += 1
         updated.unshift({
-          id: Date.now() + max,
-          codice: `CC-${String(max).padStart(4, '0')}`,
-          denominazione: l3.nome,
-          area: l3.nome,
-          macroCategoria: l2.nome,
-          tipo: l1.tipo as Tipo,
-          voci: vociSel,
-          budget_mensile: 0,
-          utilizzo_percentuale: 0,
-          attivo: true,
+          id: Date.now() + max, codice: `CC-${String(max).padStart(4, '0')}`,
+          denominazione: centro, area: centro, macroCategoria: macro, tipo, voci: voce,
+          budget_mensile: 0, utilizzo_percentuale: 0, attivo: true,
         })
       }
     }
@@ -352,22 +370,16 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
     setTab('centri')
   }
 
-  const TITOLI: Record<Livello, { tit: string; sub: string; vuoto: string }> = {
-    1: { tit: 'Macro', sub: 'Costi fissi o variabili', vuoto: '' },
-    2: { tit: 'Macro-categorie', sub: 'Es. Spese operative, Manutenzioni', vuoto: 'Nessuna macro-categoria' },
-    3: { tit: 'Centri di costo', sub: 'Area operativa: es. Ristorante, Camere', vuoto: 'Nessun centro di costo' },
-    4: { tit: 'Voci di costo', sub: 'Dettaglio analitico: es. Lampadine, Materassi', vuoto: 'Nessuna voce di costo' },
-  }
-
   const rigaNodo = (n: Nodo, livello: Livello) => {
     const leaves = foglie(n)
     const selCount = leaves.filter(id => selected.has(id)).length
     const checked = selCount > 0 && selCount === leaves.length
     const indeterminate = selCount > 0 && selCount < leaves.length
-    const aperto = livello < 4 && (percorso[livello - 1] === n.id || (!colonne[livello - 1].nodi.some(x => x.id === percorso[livello - 1]) && colonne[livello - 1].nodi[0]?.id === n.id))
+    const foglia = isFoglia(n)
+    const apribile = livello < MAX_LIVELLO
     const editing = inModifica?.id === n.id
     return (
-      <li key={n.id} className={`icc-col__row ${aperto ? 'icc-col__row--open' : ''}`}>
+      <li key={n.id} className={`icc-col__row ${aperto(livello, n) ? 'icc-col__row--open' : ''}`}>
         <input
           type="checkbox" className="sib-checkbox" checked={checked}
           ref={el => { if (el) el.indeterminate = indeterminate }}
@@ -375,21 +387,30 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
         />
         {editing ? (
           <input
-            className="sib-input icc-col__edit" autoFocus value={inModifica!.nome}
+            className="sib-input icc-col__edit" autoFocus value={inModifica!.nome} onFocus={e => e.target.select()}
             onChange={e => setInModifica({ id: n.id, nome: e.target.value })}
             onBlur={confermaNome}
             onKeyDown={e => { if (e.key === 'Enter') confermaNome(); if (e.key === 'Escape') setInModifica(null) }}
             aria-label="Nome"
           />
         ) : (
-          <button type="button" className="icc-col__name" onClick={() => livello < 4 && apri(livello, n.id)} disabled={livello === 4}>
-            {n.tipo && <i className={`fa-solid ${n.tipo === 'fisso' ? 'fa-lock' : 'fa-wave-square'} icc-col__tipo icc-col__tipo--${n.tipo}`} aria-hidden="true" />}
+          <button type="button" className="icc-col__name" onClick={() => apribile && apri(livello, n.id)} disabled={!apribile}>
             <span className="icc-col__txt">{n.nome}</span>
-            {livello < 4 && <span className="icc-col__count">{n.figli?.length ?? 0}</span>}
-            {livello < 4 && <i className="fa-solid fa-chevron-right icc-col__chev" aria-hidden="true" />}
+            {!foglia && <span className="icc-col__count">{n.figli!.length}</span>}
+            {apribile && <i className="fa-solid fa-chevron-right icc-col__chev" aria-hidden="true" />}
           </button>
         )}
-        {livello > 1 && !editing && (
+        {foglia && !editing && (
+          <span className="icc-col__fv" role="group" aria-label={`${n.nome}: fisso o variabile`}>
+            {(['fisso', 'variabile'] as Tipo[]).map(t => (
+              <button key={t} type="button" className={`icc-col__fv-btn icc-col__fv-btn--${t} ${n.tipo === t ? 'is-on' : ''}`}
+                aria-pressed={n.tipo === t} onClick={() => setAlbero(a => impostaTipo(a, n.id, t))}>
+                {t === 'fisso' ? 'Fisso' : 'Variabile'}
+              </button>
+            ))}
+          </span>
+        )}
+        {!editing && (
           <span className="icc-col__acts">
             <Tooltip text="Rinomina">
               <button type="button" className="sib-btn sib-btn--icon" aria-label={`Rinomina ${n.nome}`} onClick={() => setInModifica({ id: n.id, nome: n.nome })}>
@@ -409,7 +430,7 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
 
   return (
     <div>
-      <PageHead title="Imposta centro di costo" subtitle="Crea e gestisci i centri di costo della struttura ricettiva, su 4 livelli dal macro all'analitico" />
+      <PageHead title="Imposta centro di costo" subtitle="Crea e gestisci i centri di costo della struttura ricettiva, da 1 a 4 livelli, dal macro all'analitico" />
 
       {/* Box esplicativo */}
       <div className="icc-info">
@@ -420,12 +441,11 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
         </button>
         {infoOpen && (
           <div className="icc-info__body">
-            <p>Un <strong>centro di costo</strong> è un'area o unità della struttura a cui attribuire le spese, per capire dove vengono generati i costi e tenerli sotto controllo. La classificazione è su 4 livelli:</p>
+            <p>Un <strong>centro di costo</strong> è un'area o unità della struttura a cui attribuire le spese, per capire dove vengono generati i costi e tenerli sotto controllo. I centri sono <strong>dinamici</strong>: da <strong>1 fino a 4 livelli</strong>, strutturati a radice (ogni livello è collegato al precedente e al successivo).</p>
             <ul>
-              <li><StatusBadge variant="neutral">L1 · Macro</StatusBadge> Costi <strong>fissi</strong> o <strong>variabili</strong>.</li>
-              <li><StatusBadge variant="info">L2 · Categoria</StatusBadge> Macro-categoria (es. Spese operative, Manutenzioni, Personale, Utenze).</li>
-              <li><StatusBadge variant="success">L3 · Centro di costo</StatusBadge> Area operativa (es. Camere/Housekeeping, Ristorante & Bar, Reception, SPA).</li>
-              <li><StatusBadge variant="warning">L4 · Voce di costo</StatusBadge> Dettaglio analitico (es. Materie prime, Biancheria, Energia elettrica, Commissioni OTA).</li>
+              <li><StatusBadge variant="neutral">L1</StatusBadge> Radice, es. Utenze, Manutenzioni, Costi del personale.</li>
+              <li><StatusBadge variant="info">L2 · L3 · L4</StatusBadge> Dettagli successivi, es. Manutenzioni › Camere › Arredi › Materassi. Un ramo può fermarsi a qualsiasi livello.</li>
+              <li><StatusBadge variant="warning">Ultimo livello</StatusBadge> Solo l'ultimo livello di ogni ramo è classificato <strong>fisso</strong> o <strong>variabile</strong>.</li>
             </ul>
           </div>
         )}
@@ -524,9 +544,9 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
       {tab === 'liste' && (
         <div className="icc-liste">
           <p className="icc-liste__intro">
-            Suggerimenti di classificazione per le strutture ricettive su tutti e 4 i livelli del modello costi.
-            Clicca un elemento per vederne i figli nella colonna accanto; seleziona con la casella ciò che vuoi importare nei centri configurati.
-            Ogni lista si può arricchire, rinominare o ripulire.
+            Suggerimenti di classificazione per le strutture ricettive, da 1 a 4 livelli collegati a radice: clicca un elemento per
+            vederne i figli nella colonna accanto. Solo l'ultimo livello di ogni ramo è fisso o variabile. Seleziona con la casella
+            ciò che vuoi importare nei centri configurati; ogni lista si può arricchire, rinominare o ripulire.
           </p>
 
           <div className="icc-liste__bar">
@@ -544,34 +564,57 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
             </span>
           </div>
 
+          {/* Percorso aperto: radice › … › ultimo livello aperto */}
+          {percorsoVisibile.length > 0 && (
+            <nav className="icc-path" aria-label="Percorso">
+              {percorsoVisibile.map((n, i) => (
+                <React.Fragment key={n.id}>
+                  {i > 0 && <i className="fa-solid fa-chevron-right icc-path__sep" aria-hidden="true" />}
+                  <button type="button" className="icc-path__item" onClick={() => setPercorso(p => p.slice(0, i + 1))}>
+                    <span className="icc-path__lv">L{i + 1}</span>{n.nome}
+                  </button>
+                </React.Fragment>
+              ))}
+            </nav>
+          )}
+
           <div className="icc-cols">
             {colonne.map(col => {
-              const t = TITOLI[col.livello]
               const meta = LIV_META[col.livello]
+              const ultimo = !!col.padre && isFoglia(col.padre)
               return (
-                <section key={col.livello} className={`icc-col icc-col--l${col.livello}`} aria-label={`Livello ${col.livello}: ${t.tit}`}>
+                <section key={col.livello} className={`icc-col icc-col--l${col.livello}`} aria-label={`Livello ${col.livello}`}>
                   <header className="icc-col__head">
-                    <span className="icc-col__lv">L{col.livello}</span>
+                    <span className="icc-col__lv">{meta.label}</span>
                     <span className="icc-col__tit">
-                      <strong>{t.tit}</strong>
-                      <span>{col.padre ? <>in <em>{col.padre.nome}</em></> : t.sub}</span>
+                      <strong>Livello {col.livello}</strong>
+                      <span>{col.padre ? <>in <em>{col.padre.nome}</em></> : 'Radici, es. Utenze, Manutenzioni'}</span>
                     </span>
-                    {col.livello > 1 && (
-                      <Tooltip text={`Aggiungi a ${col.padre?.nome ?? ''}`}>
-                        <button type="button" className="sib-btn sib-btn--icon icc-col__add" aria-label={`Aggiungi ${meta.label}`}
-                          disabled={!col.padre} onClick={() => aggiungi(col.livello, col.padre)}>
+                    {!ultimo && (
+                      <Tooltip text={col.padre ? `Aggiungi a ${col.padre.nome}` : 'Aggiungi una radice'}>
+                        <button type="button" className="sib-btn sib-btn--icon icc-col__add" aria-label={`Aggiungi al livello ${col.livello}`}
+                          onClick={() => aggiungi(col.livello, col.padre)}>
                           <i className="fa-solid fa-plus" />
                         </button>
                       </Tooltip>
                     )}
                   </header>
-                  <ul className="icc-col__list">
-                    {col.nodi.length
-                      ? col.nodi.map(n => rigaNodo(n, col.livello))
-                      : <li className="icc-col__empty">{listSearch ? 'Nessun risultato' : t.vuoto}</li>}
-                  </ul>
-                  {col.livello === 1 && <p className="icc-col__nota"><i className="fa-solid fa-circle-info" aria-hidden="true" /> Livello fisso del modello: da qui derivano perimetri e sotto-perimetri.</p>}
-                  {col.livello === 4 && <p className="icc-col__nota"><i className="fa-solid fa-circle-info" aria-hidden="true" /> Le voci di costo sono definite e gestite nel Configuratore › Mapping costi.</p>}
+                  {ultimo ? (
+                    <div className="icc-col__foglia">
+                      <p><strong>{col.padre!.nome}</strong> è l'ultimo livello del ramo: è classificato <strong>{col.padre!.tipo === 'variabile' ? 'variabile' : 'fisso'}</strong>.</p>
+                      <button type="button" className="sib-btn sib-btn--secondary sib-btn--sm" onClick={() => aggiungi(col.livello, col.padre)}>
+                        <i className="fa-solid fa-plus" aria-hidden="true" /> Aggiungi sottolivello
+                      </button>
+                      <span className="icc-col__foglia-nota">Il sottolivello diventa l'ultimo livello ed eredita fisso/variabile.</span>
+                    </div>
+                  ) : (
+                    <ul className="icc-col__list">
+                      {col.nodi.length
+                        ? col.nodi.map(n => rigaNodo(n, col.livello))
+                        : <li className="icc-col__empty">{listSearch ? 'Nessun risultato' : 'Nessun elemento'}</li>}
+                    </ul>
+                  )}
+                  {col.livello === MAX_LIVELLO && !ultimo && <p className="icc-col__nota"><i className="fa-solid fa-circle-info" aria-hidden="true" /> Livello 4: è sempre l'ultimo livello del ramo.</p>}
                 </section>
               )
             })}
@@ -635,12 +678,14 @@ function CentroCostoModal({
   const canSave = denominazione.trim() !== ''
 
   // Suggerimenti dalle liste precompilate, livello per livello
-  const l1 = albero.find(n => n.tipo === tipo)
-  const l2Sugg = unici([...(l1?.figli ?? []).map(n => n.nome), macro])
-  const l2 = (l1?.figli ?? []).find(n => n.nome === macro)
-  const l3Sugg = unici((l2 ? l2.figli ?? [] : diLivello(albero, 3)).map(n => n.nome)).filter(n => n !== denominazione)
-  const l3 = l2?.figli?.find(n => n.nome === denominazione) ?? diLivello(albero, 3).find(n => n.nome === denominazione)
-  const l4Sugg = unici((l3?.figli ?? []).map(n => n.nome)).filter(v => !voci.includes(v))
+  // Albero a radice: macro-categoria = radice; centri = nodi sotto la radice;
+  // voci = ultimi livelli (foglie) sotto il centro scelto, del tipo scelto.
+  const l2Sugg = unici([...albero.map(n => n.nome), macro])
+  const radice = albero.find(n => n.nome === macro)
+  const sotto = (n?: Nodo): Nodo[] => (n?.figli ?? []).flatMap(x => [x, ...sotto(x)])
+  const l3Sugg = unici((radice ? sotto(radice).filter(n => !isFoglia(n)) : diLivello(albero, 2)).map(n => n.nome)).filter(n => n !== denominazione)
+  const l3 = (radice ? sotto(radice) : sotto({ id: '', nome: '', figli: albero })).find(n => n.nome === denominazione)
+  const l4Sugg = unici(tuttiFoglie(l3?.figli ?? []).filter(n => n.tipo === tipo).map(n => n.nome)).filter(v => !voci.includes(v))
 
   function addVoce() {
     const v = voceDraft.trim()
@@ -671,7 +716,7 @@ function CentroCostoModal({
         <FormGrid cols={2}>
           <InputField name="codice" label="Codice" value={codice} onChange={e => setCodice(e.target.value)} />
           <SelectField
-            name="tipo" label="L1 · Tipologia (Fisso / Variabile)" value={tipo}
+            name="tipo" label="Ultimo livello · Fisso o variabile" value={tipo}
             onChange={e => setTipo(e.target.value as Tipo)}
             options={[{ value: 'fisso', label: 'Costo fisso' }, { value: 'variabile', label: 'Costo variabile' }]}
           />
@@ -679,7 +724,7 @@ function CentroCostoModal({
 
         <FormGrid cols={2}>
           <SelectField
-            name="macro" label="L2 · Macro-categoria" value={macro}
+            name="macro" label="L1 · Macro-categoria (radice)" value={macro}
             onChange={e => setMacro(e.target.value)}
             options={unici([...l2Sugg, ...MACRO_CATEGORIE]).map(m => ({ value: m, label: m }))}
           />
@@ -692,7 +737,7 @@ function CentroCostoModal({
 
         <div className="icc-sugg-field">
           <InputField
-            name="denominazione" label="L3 · Centro di costo (denominazione)" placeholder="Es. Ristorante & Bar"
+            name="denominazione" label="Centro di costo (denominazione)" placeholder="Es. Ristorante & Bar"
             value={denominazione} onChange={e => setDenom(e.target.value)}
           />
           {l3Sugg.length > 0 && (
@@ -707,7 +752,7 @@ function CentroCostoModal({
 
         {/* L4 — voci di costo analitiche */}
         <div className="icc-voci">
-          <label className="icc-voci__label">L4 · Voci di costo</label>
+          <label className="icc-voci__label">Voci di costo (ultimo livello)</label>
           <div className="icc-voci__add">
             <input
               className="sib-input"
