@@ -6,7 +6,7 @@ import { Calcolo, Segmento, Voce, fmtEuro2, fmtNum, fmtPct } from './cesData'
 import './AnalisiSegmentataModal.sass'
 
 /**
- * "Analisi segmentata" (disegno di Matteo): sei card, una per indicatore delle
+ * "Analisi C.E. per indici" (ex "Analisi segmentata", disegno di Matteo): sei card, una per indicatore delle
  * tabelle della specifica —
  *   Margini: margine di contribuzione %, margine di segmento %, MdC per ospite;
  *   Pareggio: volumi BE, margine di sicurezza, grado di leva operativa —
@@ -29,7 +29,7 @@ const plurale = (s: Segmento) => (s.unita === 'coperto' ? 'coperti' : 'ospiti')
 
 export default function AnalisiSegmentataModal({ open, onClose, titolo, segmenti, calcolo: c, vociVariabili }: Props) {
   const mcu = segmenti.map((s, i) => (s.volume ? c.mdc[i] / s.volume : 0))
-  const be = segmenti.map((_, i) => (mcu[i] > 0 ? c.totFissi[i] / mcu[i] : NaN))
+  const be = segmenti.map((_, i) => (mcu[i] > 0 ? (c.totFissi[i] + c.ammSpecifici[i]) / mcu[i] : NaN))
   const sicurezza = segmenti.map((s, i) => (s.volume && isFinite(be[i]) ? (s.volume - be[i]) / s.volume : NaN))
   const leva = segmenti.map((_, i) => (c.mss[i] > 0 ? c.mdc[i] / c.mss[i] : NaN))
   const vociPresenti = vociVariabili.filter(v => segmenti.some(s => s.variabili[v.key]))
@@ -69,7 +69,7 @@ export default function AnalisiSegmentataModal({ open, onClose, titolo, segmenti
   ]
 
   return (
-    <Modal open={open} onClose={onClose} title={`Analisi segmentata · ${titolo}`} size="xl" className="cesa-box">
+    <Modal open={open} onClose={onClose} title={`Analisi C.E. per indici · ${titolo}`} size="xl" className="cesa-box">
       <div className="cesa">
         <div className="cesa__grid">
           {CARDS.map(card => (

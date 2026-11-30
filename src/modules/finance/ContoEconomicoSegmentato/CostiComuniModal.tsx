@@ -1,13 +1,14 @@
-import React from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import Modal from '../../../core/components/Modal'
 import TruncatedText from '../../../core/components/TruncatedText'
-import { BaseRiparto, BASI, Voce, fmtNum, fmtPct, tot } from './cesData'
+import { BaseRiparto, BASI, Calcolo, Voce, fmtNum, fmtPct, tot } from './cesData'
 import './CostiComuniModal.sass'
 
 /**
  * "Costi comuni": sceglie il criterio con cui i costi fissi comuni vengono
  * allocati ai segmenti (peso % ricavi, peso % margine, numero di camere) e
- * mostra subito l'effetto: pesi e quote per voce e per segmento.
+ * mostra in anteprima l'effetto (pesi e quote per voce e per segmento). La
+ * scelta si applica al conto solo con "Salva"; chiudendo la modale si scarta.
  */
 interface Props {
   open: boolean
@@ -19,26 +20,30 @@ interface Props {
   voci: Voce[]
   comuni: Record<string, number>
   segmenti: string[]
-  quote: Record<string, number[]>
-  pesi: number[]
+  /** Ricalcola il conto con un criterio (anteprima prima di salvare). */
+  calcolaPer: (b: BaseRiparto) => Calcolo
 }
 
-export default function CostiComuniModal({ open, onClose, base, onChange, voci, comuni, segmenti, quote, pesi }: Props) {
+export default function CostiComuniModal({ open, onClose, base, onChange, voci, comuni, segmenti, calcolaPer }: Props) {
+  const [scelta, setScelta] = useState<BaseRiparto>(base)
+  useEffect(() => { if (open) setScelta(base) }, [open, base])
+  const { comuni: quote, pesi } = useMemo(() => calcolaPer(scelta), [calcolaPer, scelta])
+  const salva = () => { onChange(scelta); onClose() }
   const totale = voci.reduce((a, v) => a + (comuni[v.key] ?? 0), 0)
   return (
     <Modal open={open} onClose={onClose} title="Costi comuni" size="lg">
       <div className="cesc">
         <p className="cesc__intro">
           I costi fissi comuni ({fmtNum(totale)} €) non appartengono a un solo segmento: scegli come allocarli.
-          Il criterio aggiorna la riga dei pesi, i costi comuni allocati, l'EBIT e l'EBITDA.
+          Il criterio aggiorna la riga dei pesi, i costi comuni allocati, il MOL / EBITDA e il MON / EBIT.
         </p>
 
         <div className="cesc__basi" role="radiogroup" aria-label="Criterio di riparto">
           {BASI.map(b => {
-            const on = b.value === base
+            const on = b.value === scelta
             return (
               <button key={b.value} type="button" role="radio" aria-checked={on}
-                className={`cesc__base ${on ? 'cesc__base--on' : ''}`} onClick={() => onChange(b.value)}>
+                className={`cesc__base ${on ? 'cesc__base--on' : ''}`} onClick={() => setScelta(b.value)}>
                 <span className="cesc__base-head">
                   <i className={`fa-${on ? 'solid' : 'regular'} fa-circle${on ? '-dot' : ''}`} aria-hidden="true" />
                   {b.label}
@@ -79,7 +84,7 @@ export default function CostiComuniModal({ open, onClose, base, onChange, voci, 
         </table>
 
         <div className="cesc__footer">
-          <button type="button" className="sib-btn sib-btn--primary" onClick={onClose}>Fatto</button>
+          <button type="button" className="sib-btn sib-btn--primary" onClick={salva}>Salva</button>
         </div>
       </div>
     </Modal>

@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PageHead from '../../../core/components/PageHead'
 import Tooltip from '../../../core/components/Tooltip'
 import TruncatedText from '../../../core/components/TruncatedText'
+import { withAcronimi } from '../../../core/components/Acronimo'
 import VistaSwitch, { VistaOpzione } from '../../../core/components/VistaSwitch'
 import { SelectField } from '../../../core/components/form'
 import { exportTableToXls, exportElementToPdf } from '../../sales/booking/GrigliaDisponibilita/exportGriglia'
@@ -18,13 +19,14 @@ import './ContoEconomicoSegmentato.sass'
  * Conto economico segmentato — riclassifica il conto economico (bilancio o
  * preventivo da Business Central) per segmento:
  * Ricavi − Costi variabili → Margine di contribuzione − Costi fissi specifici
- * → Margine specifico − Costi comuni allocati al segmento → Margine netto.
+ * → Margine specifico − Costi comuni allocati al segmento → MOL / EBITDA
+ * − Ammortamenti e svalutazione crediti → MON / EBIT (riquadro finale).
  *
  * Impianto dal disegno di Matteo: colonna del totale (gruppo o struttura) in
- * testa, poi i segmenti; "Analisi segmentata" sopra le voci apre la modale a
- * card; a destra le card Ricavi (totale + ripartizione) e Costi comuni
+ * testa, poi i segmenti; "Analisi C.E. per indici" (accanto a Bilancio/
+ * Preventivo) apre la modale a card; a destra le card Ricavi (totale + ripartizione) e Costi comuni
  * (totale + criterio di riparto); il margine netto chiude ogni colonna in un
- * riquadro. Multi-struttura: cliccando un hotel si apre il suo conto per linee
+ * riquadro (MON / EBIT). Multi-struttura: cliccando un hotel si apre il suo conto per linee
  * di ricavo (Soggiorno, F&B, SPA).
  */
 
@@ -35,7 +37,7 @@ const FONTI: VistaOpzione<Fonte>[] = [
   { value: 'preventivo', label: 'Preventivo', icon: 'fa-calendar-lines-pen', hint: 'Bilancio preventivo' },
 ]
 
-type Sezione = 'var' | 'fix' | 'com'
+type Sezione = 'var' | 'fix' | 'com' | 'amm'
 type NomeEbitda = 'EBITDA' | 'MOL'
 
 // Denominazione scelta col tasto destro: preferenza del singolo utente
@@ -54,7 +56,7 @@ export default function ContoEconomicoSegmentato({ navigate }: { navigate: (p: s
   // Struttura aperta (drill-down); con struttura singola è sempre quella
   const [aperta, setAperta] = useState<string | null>(null)
   const struttura = gruppo ? aperta : elenco[0] ?? null
-  const [chiuse, setChiuse] = useState<Record<Sezione, boolean>>({ var: true, fix: true, com: true })
+  const [chiuse, setChiuse] = useState<Record<Sezione, boolean>>({ var: true, fix: true, com: true, amm: true })
   const [modal, setModal] = useState<null | 'comuni' | 'analisi'>(null)
   // Card del pannello evidenziata dal clic sulla voce corrispondente in tabella
   const [evidenza, setEvidenza] = useState<Card | null>(null)
@@ -86,6 +88,9 @@ export default function ContoEconomicoSegmentato({ navigate }: { navigate: (p: s
     [struttura, anno, fonte, base, gruppo, elenco],
   )
   const c = useMemo(() => calcola(conto, base), [conto, base])
+  const calcolaPer = useCallback((b: BaseRiparto) => calcola(conto, b), [conto])
+  // MOL ↔ MON, EBITDA ↔ EBIT: la denominazione scelta vale per entrambe le righe
+  const nomeEbit = nomeEbitda === 'MOL' ? 'MON' : 'EBIT'
   const seg = conto.segmenti
   const nomeTotale = struttura ?? 'Gruppo'
   const titoloVista = struttura ? `${struttura} · linee di ricavo` : 'Gruppo · strutture'
@@ -100,9 +105,9 @@ export default function ContoEconomicoSegmentato({ navigate }: { navigate: (p: s
   type Riga =
     | { tipo: 'voce'; label: string; valori: number[]; sez: Sezione }
     | { tipo: 'sub'; label: string; valori: number[]; sez: Sezione; card?: Card }
-    | { tipo: 'margine'; label: string; valori: number[]; hint?: string; card?: Card; netto?: boolean; secondario?: boolean }
+    | { tipo: 'margine'; label: string; valori: number[]; hint?: string; card?: Card; netto?: boolean; secondario?: boolean; rinomina?: boolean }
   const dettaglio = (voci: Voce[], src: Record<string, number[]>, sez: Sezione): Riga[] =>
-    voci.filter(v => src[v.key].some(x => x !== 0)).map(v => ({ tipo: 'voce', label: v.label, valori: src[v.key], sez }))
+    voci.filter(v => !v.amm && src[v.key].some(x => x !== 0)).map(v => ({ tipo: 'voce', label: v.label, valori: src[v.key], sez }))
 
   const righe: Riga[] = [
     { tipo: 'margine', label: 'Ricavi', valori: c.ricavi, card: 'ricavi' },
@@ -114,8 +119,12 @@ export default function ContoEconomicoSegmentato({ navigate }: { navigate: (p: s
     { tipo: 'margine', label: 'Margine specifico', valori: c.mss, hint: 'Margine di contribuzione − Costi fissi specifici' },
     { tipo: 'sub', label: 'Costi comuni allocati al segmento', valori: c.totComuni, sez: 'com', card: 'comuni' },
     ...dettaglio(conto.vociComuni, c.comuni, 'com'),
-    { tipo: 'margine', label: 'Margine netto', valori: c.ebit, netto: true, hint: 'EBIT: Margine specifico − Costi comuni allocati al segmento' },
-    { tipo: 'margine', label: nomeEbitda, valori: c.ebitda, secondario: true, hint: `${nomeEbitda === 'MOL' ? 'Margine operativo lordo' : 'EBITDA'}: margine netto + ammortamenti (specifici e comuni allocati) · tasto destro per chiamarlo ${nomeEbitda === 'MOL' ? 'EBITDA' : 'MOL'}` },
+    { tipo: 'margine', label: nomeEbitda, valori: c.ebitda, rinomina: true,
+      hint: `${nomeEbitda === 'MOL' ? 'Margine operativo lordo' : 'EBITDA'}: Margine specifico − Costi comuni allocati al segmento · tasto destro per chiamarlo ${nomeEbitda === 'MOL' ? 'EBITDA' : 'MOL'}` },
+    { tipo: 'sub', label: 'Ammortamenti e svalutazione crediti', valori: c.totSottoMol, sez: 'amm' },
+    ...c.sottoMol.map((r): Riga => ({ tipo: 'voce', label: r.label, valori: r.valori, sez: 'amm' })),
+    { tipo: 'margine', label: nomeEbit, valori: c.ebit, netto: true, rinomina: true,
+      hint: `${nomeEbit === 'MON' ? 'Margine operativo netto' : 'EBIT'}: ${nomeEbitda} − Ammortamenti e svalutazione crediti · tasto destro per chiamarlo ${nomeEbit === 'MON' ? 'EBIT' : 'MON'}` },
   ]
   const visibili = righe.filter(r => r.tipo !== 'voce' || !chiuse[r.sez])
 
@@ -175,12 +184,16 @@ export default function ContoEconomicoSegmentato({ navigate }: { navigate: (p: s
 
   return (
     <div className="ces">
-      <PageHead title="Conto economico segmentato" subtitle="Margini per segmento: contribuzione, margine specifico e margine netto" />
+      <PageHead title="Conto economico segmentato" subtitle="Margini per segmento: dalla contribuzione al margine operativo netto" />
 
       <div className="ces__toolbar">
         <div className="ces__filters">
           <SelectField name="anno" label="Anno" value={anno} onChange={e => setAnno(e.target.value)} options={ANNI.map(a => ({ value: a, label: a }))} className="w-24" />
           <VistaSwitch value={fonte} options={FONTI} onChange={setFonte} ariaLabel="Fonte del conto economico" />
+          <button type="button" className="ces__analisi-btn" onClick={() => setModal('analisi')}>
+            <i className="fa-solid fa-grid-2" aria-hidden="true" />
+            <span>{withAcronimi('Analisi C.E. per indici')}</span>
+          </button>
         </div>
         <div className="ces__actions">
           <Tooltip text="Esporta PDF"><button className="sib-btn sib-btn--icon" aria-label="Esporta PDF" onClick={exportPdf}><i className="fa-regular fa-file-pdf" /></button></Tooltip>
@@ -239,13 +252,8 @@ export default function ContoEconomicoSegmentato({ navigate }: { navigate: (p: s
                 ))}
               </tr>
               <tr className="ces__head">
-                <th className="ces__voce">
-                  <button type="button" className="ces__analisi-btn" onClick={() => setModal('analisi')}>
-                    <i className="fa-solid fa-grid-2" aria-hidden="true" />
-                    Analisi segmentata
-                  </button>
-                </th>
-                <th className="ces__num ces__tot">
+                <th className="ces__voce" aria-label="Voce" />
+                <th className="ces__tot ces__tot-head">
                   <span className="ces__tot-name"><TruncatedText text={nomeTotale} className="ces__seg-txt" /></span>
                 </th>
                 {seg.map((s, i) => (
@@ -295,7 +303,7 @@ export default function ContoEconomicoSegmentato({ navigate }: { navigate: (p: s
                 return (
                   <tr key={r.label} className={`ces__row-mrg ${r.netto ? 'ces__row-mrg--netto' : ''} ${r.secondario ? 'ces__row-mrg--sec' : ''}`}>
                     <td className="ces__voce"
-                      onContextMenu={r.secondario ? e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }) } : undefined}>
+                      onContextMenu={r.rinomina ? e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }) } : undefined}>
                       {etichetta(r)}
                     </td>
                     {cellaMargine(t, totRicavi, r, 'tot', true)}
@@ -338,7 +346,7 @@ export default function ContoEconomicoSegmentato({ navigate }: { navigate: (p: s
           {(['EBITDA', 'MOL'] as NomeEbitda[]).map(n => (
             <button key={n} type="button" role="menuitemradio" aria-checked={nomeEbitda === n} className="ces__menu-item" onClick={() => scegliNome(n)}>
               <i className={`fa-solid fa-check ${nomeEbitda === n ? '' : 'ces__menu-off'}`} aria-hidden="true" />
-              {n === 'MOL' ? 'MOL · Margine operativo lordo' : 'EBITDA'}
+              {n === 'MOL' ? 'MOL / MON · Margine operativo lordo e netto' : 'EBITDA / EBIT'}
             </button>
           ))}
         </div>
@@ -353,8 +361,7 @@ export default function ContoEconomicoSegmentato({ navigate }: { navigate: (p: s
         voci={conto.vociComuni}
         comuni={conto.comuni}
         segmenti={seg.map(s => s.nome)}
-        quote={c.comuni}
-        pesi={c.pesi}
+        calcolaPer={calcolaPer}
       />
       <AnalisiSegmentataModal
         open={modal === 'analisi'}

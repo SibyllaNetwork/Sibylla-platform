@@ -102,7 +102,7 @@ const CesPannello = forwardRef<HTMLDivElement, Props>(function CesPannello(
             <li key={s.id}>
               <i className={`cesp__dot cesp__dot--${i}`} aria-hidden="true" />
               <TruncatedText text={s.nome} className="cesp__name" />
-              <span className="cesp__quota">{fmtNum(c.totComuni[i])}</span>
+              <span className="cesp__quota">{fmtNum(c.quoteComuni[i])}</span>
               <span className="cesp__peso">{fmtPct(c.pesi[i], 0)}</span>
             </li>
           ))}

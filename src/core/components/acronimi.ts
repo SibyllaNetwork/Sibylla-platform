@@ -16,6 +16,10 @@ export interface AcronimoDef {
 }
 
 export const ACRONIMI: Record<string, AcronimoDef> = {
+  'C.E.': {
+    esteso: 'Conto economico',
+    spiegazione: 'Il prospetto di ricavi e costi dell\'esercizio, da cui si ricavano i margini (MOL, MON) e il risultato.',
+  },
   'B.A.R.': {
     esteso: 'Best Available Rate',
     spiegazione: 'La migliore tariffa disponibile pubblicata: il livello di riferimento da cui derivano gli altri prezzi.',

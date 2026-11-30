@@ -4,8 +4,10 @@
 //
 //    RICAVI − COSTI VARIABILI            → MARGINE DI CONTRIBUZIONE
 //          − COSTI FISSI SPECIFICI       → MARGINE DI SEGMENTO SPECIFICO
-//          − COSTI FISSI COMUNI ALLOCATI → EBIT (margine netto)
-//    EBITDA = EBIT + ammortamenti (specifici + comuni allocati)
+//          − COSTI FISSI COMUNI ALLOCATI → MOL / EBITDA
+//          − AMMORTAMENTI E SVALUTAZIONE CREDITI → MON / EBIT
+//  Le voci con `amm` (ammortamenti, svalutazione crediti) stanno sotto il MOL:
+//  non entrano nei costi fissi specifici né nei comuni del margine operativo.
 //
 //  Due livelli:
 //   - gruppo (multi-struttura): un segmento per struttura; i costi comuni sono
@@ -21,7 +23,7 @@ import { schedaDemo, hashNome } from '../../../core/demo/struttureDemo'
 export type Fonte = 'consuntivo' | 'preventivo'
 export type BaseRiparto = 'ricavi' | 'margine' | 'camere'
 
-/** Voce di costo: `amm` = ammortamento (si somma all'EBIT per l'EBITDA). */
+/** Voce di costo: `amm` = ammortamento o svalutazione crediti (sotto il MOL, fra MOL ed EBIT). */
 export interface Voce { key: string; label: string; amm?: boolean }
 
 export interface Segmento {
@@ -66,6 +68,7 @@ const V_COM_STRUTTURA: Voce[] = [
   { key: 'aff',   label: 'Affitti comuni' },
   { key: 'serv',  label: 'Servizi comuni (utenze, assicurazioni)' },
   { key: 'sede',  label: 'Quota costi di sede' },
+  { key: 'sval',  label: 'Svalutazione crediti', amm: true },
 ]
 // A livello di gruppo i costi della struttura sono tutti specifici del segmento
 const V_FIX_GRUPPO: Voce[] = [
@@ -74,6 +77,7 @@ const V_FIX_GRUPPO: Voce[] = [
   { key: 'aff',   label: 'Affitti' },
   { key: 'manut', label: 'Manutenzioni' },
   { key: 'serv',  label: 'Servizi generali e commerciali' },
+  { key: 'sval',  label: 'Svalutazione crediti', amm: true },
 ]
 const V_COM_GRUPPO: Voce[] = [
   { key: 'pers',  label: 'Personale di sede' },
@@ -139,6 +143,7 @@ function comuniStruttura(nome: string, anno: string, fonte: Fonte, ricavi: numbe
     amm:  r100(ricavi * 0.035 * (1 + jit(seme, 2, 0.1)) * k),
     aff:  r100(ricavi * 0.02 * (1 + jit(seme, 3, 0.2)) * k),
     serv: r100(ricavi * 0.06 * (1 + jit(seme, 4, 0.1)) * k),
+    sval: r100(ricavi * 0.006 * (1 + jit(seme, 5, 0.3)) * k),
   }
 }
 
@@ -183,6 +188,7 @@ export function contoGruppo(strutture: string[], anno: string, fonte: Fonte): Co
       aff:   com.aff,
       manut: fl('manut'),
       serv:  fl('comm') + com.serv,
+      sval:  com.sval,
     }
     const room = linee.find(l => l.id === 'room')
     return { id: nome, nome, unita: 'ospite', volume: room?.volume ?? 0, camere: schedaDemo(nome).camere || 40, ricavi, variabili, fissiSpecifici }
@@ -197,7 +203,8 @@ export function contoGruppo(strutture: string[], anno: string, fonte: Fonte): Co
 export function contoStruttura(nome: string, anno: string, fonte: Fonte, base: BaseRiparto, gruppo?: string[]): ContoSegmentato {
   const segmenti = lineeStruttura(nome, anno, fonte)
   const ricavi = segmenti.reduce((a, l) => a + l.ricavi, 0)
-  const comuni: Record<string, number> = { ...comuniStruttura(nome, anno, fonte, ricavi), sede: 0 }
+  const { sval, ...propri } = comuniStruttura(nome, anno, fonte, ricavi)
+  const comuni: Record<string, number> = { ...propri, sede: 0, sval }
   if (gruppo && gruppo.length > 1) {
     const g = contoGruppo(gruppo, anno, fonte)
     const i = gruppo.indexOf(nome)
@@ -216,12 +223,21 @@ export interface Calcolo {
   totVariabili: number[]
   mdc: number[]
   fissi: Record<string, number[]>
+  /** Costi fissi specifici operativi (senza ammortamenti e svalutazioni). */
   totFissi: number[]
   mss: number[]
   comuni: Record<string, number[]>
+  /** Costi comuni operativi allocati (senza ammortamenti e svalutazioni). */
   totComuni: number[]
-  ebit: number[]
+  /** Quota totale dei costi comuni (ammortamenti compresi): per la card del riparto. */
+  quoteComuni: number[]
   ebitda: number[]
+  /** Dettaglio fra MOL ed EBIT: ammortamenti e svalutazione crediti. */
+  sottoMol: { key: string; label: string; valori: number[] }[]
+  totSottoMol: number[]
+  /** Ammortamenti/svalutazioni specifici del segmento (per i volumi di pareggio). */
+  ammSpecifici: number[]
+  ebit: number[]
   volume: number[]
 }
 
@@ -235,7 +251,8 @@ export function calcola(c: ContoSegmentato, base: BaseRiparto): Calcolo {
   const mdc = ricavi.map((r, i) => r - totVariabili[i])
   const fissi: Record<string, number[]> = {}
   c.vociFisse.forEach(v => { fissi[v.key] = per(s => s.fissiSpecifici[v.key] ?? 0) })
-  const totFissi = per(s => sommaSeg(s).fissi)
+  const operativa = (v: Voce) => !v.amm
+  const totFissi = c.segmenti.map((_, i) => c.vociFisse.filter(operativa).reduce((a, v) => a + fissi[v.key][i], 0))
   const mss = mdc.map((m, i) => m - totFissi[i])
   // Riparto: arrotonda per segmento e assegna il resto all'ultimo, così la colonna totale torna
   const comuni: Record<string, number[]> = {}
@@ -245,13 +262,24 @@ export function calcola(c: ContoSegmentato, base: BaseRiparto): Calcolo {
     if (q.length) q[q.length - 1] += tot - q.reduce((a, b) => a + b, 0)
     comuni[v.key] = q
   })
-  const totComuni = c.segmenti.map((_, i) => c.vociComuni.reduce((a, v) => a + comuni[v.key][i], 0))
-  const ebit = mss.map((m, i) => m - totComuni[i])
-  const amm = c.segmenti.map((_, i) =>
-    c.vociFisse.filter(v => v.amm).reduce((a, v) => a + fissi[v.key][i], 0)
-    + c.vociComuni.filter(v => v.amm).reduce((a, v) => a + comuni[v.key][i], 0))
-  const ebitda = ebit.map((e, i) => e + amm[i])
-  return { pesi: p, ricavi, variabili, totVariabili, mdc, fissi, totFissi, mss, comuni, totComuni, ebit, ebitda, volume: per(s => s.volume) }
+  const totComuni = c.segmenti.map((_, i) => c.vociComuni.filter(operativa).reduce((a, v) => a + comuni[v.key][i], 0))
+  const quoteComuni = c.segmenti.map((_, i) => c.vociComuni.reduce((a, v) => a + comuni[v.key][i], 0))
+  const ebitda = mss.map((m, i) => m - totComuni[i])
+  // Ammortamenti specifici, comuni e svalutazione crediti: tre righe fisse, sommando le voci omonime dei due blocchi
+  const gruppoSotto = (v: Voce) => (v.key === 'sval' ? 'sval' : c.vociComuni.includes(v) ? 'amm-com' : 'amm')
+  const LBL: Record<string, string> = { amm: 'Ammortamenti', 'amm-com': 'Ammortamenti comuni', sval: 'Svalutazione crediti' }
+  const sotto: Record<string, number[]> = {}
+  const add = (v: Voce, val: number[]) => {
+    const k = gruppoSotto(v)
+    sotto[k] = (sotto[k] ?? c.segmenti.map(() => 0)).map((x, i) => x + val[i])
+  }
+  c.vociFisse.filter(v => v.amm).forEach(v => add(v, fissi[v.key]))
+  c.vociComuni.filter(v => v.amm).forEach(v => add(v, comuni[v.key]))
+  const sottoMol = ['amm', 'amm-com', 'sval'].filter(k => sotto[k]).map(k => ({ key: k, label: LBL[k], valori: sotto[k] }))
+  const totSottoMol = c.segmenti.map((_, i) => sottoMol.reduce((a, r) => a + r.valori[i], 0))
+  const ammSpecifici = c.segmenti.map((_, i) => c.vociFisse.filter(v => v.amm).reduce((a, v) => a + fissi[v.key][i], 0))
+  const ebit = ebitda.map((e, i) => e - totSottoMol[i])
+  return { pesi: p, ricavi, variabili, totVariabili, mdc, fissi, totFissi, mss, comuni, totComuni, quoteComuni, ebitda, sottoMol, totSottoMol, ammSpecifici, ebit, volume: per(s => s.volume) }
 }
 
 export const tot = (a: number[]) => a.reduce((x, y) => x + y, 0)
