@@ -127,29 +127,29 @@
   &__tag
     font-size: 10px
     font-weight: 700
-    text-transform: uppercase
-    border-radius: 999px
-    padding: 2px 7px
-
     &--cessata
-      background: $error-light
       color: $error
 
   &__rating
     flex: none
     font-weight: 700
     font-size: 13px
-    border-radius: 8px
-    padding: 4px 10px
+    display: inline-flex
+    align-items: center
+    gap: 6px
+
+    &::before
+      content: ''
+      width: 8px
+      height: 8px
+      border-radius: 50%
+      background: currentColor
 
     &--basso
-      background: $success-light
       color: $success
     &--medio
-      background: $warning-light
       color: $warning
     &--alto
-      background: $error-light
       color: $error
 
   // ── Report ──────────────────────────────────────────────────────────────────────
@@ -241,17 +241,22 @@
     margin-top: 8px
     font-weight: 700
     font-size: 13px
-    border-radius: 999px
-    padding: 4px 14px
+    display: inline-flex
+    align-items: center
+    gap: 6px
+
+    &::before
+      content: ''
+      width: 8px
+      height: 8px
+      border-radius: 50%
+      background: currentColor
 
     &--basso
-      background: $success-light
       color: $success
     &--medio
-      background: $warning-light
       color: $warning
     &--alto
-      background: $error-light
       color: $error
 
   // KPI
@@ -309,17 +314,22 @@
 
   &__pay-badge
     font-weight: 700
-    border-radius: 999px
-    padding: 6px 14px
+    display: inline-flex
+    align-items: center
+    gap: 6px
+
+    &::before
+      content: ''
+      width: 8px
+      height: 8px
+      border-radius: 50%
+      background: currentColor
 
     &--basso
-      background: $success-light
       color: $success
     &--medio
-      background: $warning-light
       color: $warning
     &--alto
-      background: $error-light
       color: $error
 
   &__pay-days
@@ -369,19 +379,21 @@
     i
       margin-top: 2px
 
+    background: var(--color-surface)
+    border: 1px solid $border
+    border-left-width: 4px
+    color: $text-active
+
     &--basso
-      background: $success-light
-      color: $text-active
+      border-left-color: $success
       i
         color: $success
     &--medio
-      background: $warning-light
-      color: $text-active
+      border-left-color: $warning
       i
         color: $warning
     &--alto
-      background: $error-light
-      color: $text-active
+      border-left-color: $error
       i
         color: $error
 

@@ -50,7 +50,7 @@ const fmtEUR = (n: number) => new Intl.NumberFormat('it-IT', { style: 'currency'
 const fmtMln = (n: number) => `${(n / 1_000_000).toLocaleString('it-IT', { maximumFractionDigits: 2 })} M€`
 
 const RISCHIO_LABEL: Record<Rischio, string> = { basso: 'Rischio basso', medio: 'Rischio medio', alto: 'Rischio alto' }
-const scoreColor = (r: Rischio) => (r === 'basso' ? '#1F9D55' : r === 'medio' ? '#E0922A' : '#E2574C')
+const scoreColor = (r: Rischio) => (r === 'basso' ? 'var(--chart-good)' : r === 'medio' ? 'var(--color-warning)' : 'var(--chart-bad)')
 
 // ─── MOCK (databank imprese) ───────────────────────────────────────────────────
 
@@ -164,10 +164,10 @@ export default function BenchmarkFinanziario({ navigate }: { navigate?: (p: stri
 function Report({ soggetto: s, onBack, navigate }: { soggetto: Soggetto; onBack: () => void; navigate?: (p: string) => void }) {
   const trend: SeriesPoint[] = ANNI.map((a, i) => ({ x: a, y: s.fatturatoTrend[i] }))
   const indiciBars: HBar[] = [
-    { label: 'Liquidità',     value: s.indici.liquidita,    color: '#5C9CD4', format: (v) => `${v}/100` },
-    { label: 'Redditività',   value: s.indici.redditivita,  color: '#2BB0A6', format: (v) => `${v}/100` },
-    { label: 'Solvibilità',   value: s.indici.solvibilita,  color: '#204769', format: (v) => `${v}/100` },
-    { label: 'Indebitamento', value: s.indici.indebitamento,color: '#E0922A', format: (v) => `${v}/100` },
+    { label: 'Liquidità',     value: s.indici.liquidita,    color: 'var(--chart-1)', format: (v) => `${v}/100` },
+    { label: 'Redditività',   value: s.indici.redditivita,  color: 'var(--chart-2)', format: (v) => `${v}/100` },
+    { label: 'Solvibilità',   value: s.indici.solvibilita,  color: 'var(--chart-3)', format: (v) => `${v}/100` },
+    { label: 'Indebitamento', value: s.indici.indebitamento,color: 'var(--chart-4)', format: (v) => `${v}/100` },
   ]
   const insight = s.rischio === 'basso'
     ? 'Profilo solido: indici di liquidità e solvibilità sopra la media di settore, nessun evento negativo rilevato. Affidabile come partner/fornitore.'
@@ -197,7 +197,7 @@ function Report({ soggetto: s, onBack, navigate }: { soggetto: Soggetto; onBack:
         </div>
         <div className="bench-fin__card bench-fin__rep-score">
           <div className="bench-fin__card-title">Score finanziario</div>
-          <Donut slices={[{ label: 'Score', value: s.score, color: scoreColor(s.rischio) }, { label: 'resto', value: 100 - s.score, color: '#EAEef2' }]}
+          <Donut slices={[{ label: 'Score', value: s.score, color: scoreColor(s.rischio) }, { label: 'resto', value: 100 - s.score, color: 'var(--chart-grid)' }]}
             centerValue={s.rating} centerSubLabel={`${s.score}/100`} size={170} thickness={26} />
           <span className={`bench-fin__rischio bench-fin__rischio--${s.rischio}`}>{RISCHIO_LABEL[s.rischio]}</span>
         </div>
@@ -217,7 +217,7 @@ function Report({ soggetto: s, onBack, navigate }: { soggetto: Soggetto; onBack:
       <div className="bench-fin__rep-grid bench-fin__rep-grid--2-1">
         <div className="bench-fin__card">
           <div className="bench-fin__card-title">Andamento fatturato (M€)</div>
-          <AreaTrend primary={trend} primaryLabel="Fatturato" primaryColor="#5C9CD4" height={220} />
+          <AreaTrend primary={trend} primaryLabel="Fatturato" primaryColor="var(--chart-1)" height={220} />
         </div>
         <div className="bench-fin__card">
           <div className="bench-fin__card-title">Indici di bilancio</div>
