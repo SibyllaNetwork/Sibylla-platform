@@ -7,22 +7,22 @@ import { SelectField } from '../../../core/components/form'
 import { exportTableToXls } from '../../sales/booking/GrigliaDisponibilita/exportGriglia'
 import { useStrutturaPagina } from '../../../hooks/useStrutturaCorrente'
 import MwfFlusso from './MwfFlusso'
-import MwfMacchina from './MwfMacchina'
+import MwfImbuto from './MwfImbuto'
 import { CAMERE, Prospettiva, SEGMENTI, Voce, conto, fmtCompatto, fmtEuro, fmtPct, genera } from './mwfData'
 import './MarginWaterfall.sass'
 
 /**
- * Margin waterfall (disegno del CEO): dai ricavi si tolgono i costi variabili,
- * resta il margine di contribuzione, si tolgono i costi fissi, resta l'utile.
+ * Margin waterfall (disegno del CEO): tre soli parametri, Ricavi → Costi
+ * (variabili e fissi) → Utile.
  *
- * Flusso del denaro (Sankey animato): i ricavi di ogni segmento (o tipologia
- * di camera) sono mattoncini nell'elenco a destra; quelli attivi entrano nel
- * flusso, che si divide in costi variabili, margine di contribuzione, costi
- * fissi e utile. Si tolgono e rimettono con un clic o trascinandoli sul
+ * Flusso del denaro (Sankey animato su tre colonne): i ricavi di ogni segmento
+ * (o tipologia di camera) sono mattoncini nell'elenco a destra; quelli attivi
+ * entrano nel flusso, che si divide in costi variabili e fissi e si riunisce
+ * nell'utile. Si tolgono e rimettono con un clic o trascinandoli sul
  * grafico. Il carosello in basso filtra sull'altra dimensione; lo switch
- * inverte la prospettiva. Vista predefinita: la Filiera (linea di produzione:
- * tramoggia, Contribuzione, nastro, Costi di struttura, Risultato d'esercizio),
- * che parte vuota e si carica una mazzetta di ricavi per volta.
+ * inverte la prospettiva. Vista predefinita: la Filiera a imbuto (i letti dei
+ * ricavi cadono nell'imbuto, dai fianchi escono i costi, dal becco l'utile),
+ * che parte vuota e si carica una voce di ricavo per volta.
  */
 
 const ANNI = [2024, 2025, 2026]
@@ -34,7 +34,7 @@ const PROSPETTIVE: VistaOpzione<Prospettiva>[] = [
 type Forma = 'macchina' | 'flusso'
 const FORME: VistaOpzione<Forma>[] = [
   { value: 'flusso', label: 'Flusso', icon: 'fa-water', hint: 'Dove va ogni euro' },
-  { value: 'macchina', label: 'Filiera', icon: 'fa-industry', hint: "Dai ricavi all'utile" },
+  { value: 'macchina', label: 'Filiera', icon: 'fa-filter', hint: "Dai ricavi all'utile" },
 ]
 
 export default function MarginWaterfall({ navigate }: { navigate: (p: string) => void }) {
@@ -88,10 +88,10 @@ export default function MarginWaterfall({ navigate }: { navigate: (p: string) =>
   const scorri = (dir: number) => trackRef.current?.scrollBy({ left: dir * 400, behavior: 'smooth' })
 
   function exportXls() {
-    const header = ['Tipologia di camera', 'Segmento', 'Notti', 'Ricavi', 'Costi di camera', 'Commissioni', 'Margine di contribuzione', 'Costi fissi (ripartiti)', 'Utile']
+    const header = ['Tipologia di camera', 'Segmento', 'Notti', 'Ricavi', 'Costi di camera', 'Commissioni', 'Costi fissi (ripartiti)', 'Utile']
     const rows = CAMERE.flatMap(c => SEGMENTI.map(s => {
       const k = conto(d, c.id, s.id)
-      return [c.nome, s.nome, k.notti, k.ricavi, k.costiCamera, k.commissioni, k.mdc, k.costiFissi, k.utile]
+      return [c.nome, s.nome, k.notti, k.ricavi, k.costiCamera, k.commissioni, k.costiFissi, k.utile]
     }))
     exportTableToXls(`margin-waterfall-${anno}.xls`, header, rows, `Margin waterfall — ${struttura} ${anno}`)
   }
@@ -104,7 +104,7 @@ export default function MarginWaterfall({ navigate }: { navigate: (p: string) =>
 
   return (
     <div className="mwf">
-      <PageHead title="Margin waterfall" subtitle="Dai ricavi al margine: costi variabili, margine di contribuzione, costi fissi e utile per segmento e tipologia di camera" />
+      <PageHead title="Margin waterfall" subtitle="Dai ricavi all'utile: ricavi, costi variabili e fissi e utile per segmento e tipologia di camera" />
 
       <div className="mwf__toolbar">
         <div className="mwf__filters">
@@ -152,7 +152,7 @@ export default function MarginWaterfall({ navigate }: { navigate: (p: string) =>
           {forma === 'flusso' ? (
             <MwfFlusso sorgenti={sorgenti} totale={cImbuto} riproduci={riproduci} />
           ) : (
-            <MwfMacchina sorgenti={sorgenti} totale={cImbuto} riproduci={`${riproduci}|${dentro.join(',')}`} ultimo={ultimo} />
+            <MwfImbuto sorgenti={sorgenti} totale={cImbuto} riproduci={`${riproduci}|${dentro.join(',')}`} ultimo={ultimo} />
           )}
         </section>
 
@@ -187,8 +187,8 @@ export default function MarginWaterfall({ navigate }: { navigate: (p: string) =>
                     </span>
                     <span className="mwf__brick-bot">
                       <span className="mwf__bar"><span className={`mwf__fill mwf__w${passo(m.ricavi, cTutti.ricavi)}`} /></span>
-                      <Tooltip text={`Margine di contribuzione ${fmtEuro(k.mdc)}`}>
-                        <span className={`mwf__brick-pct ${k.mdc < 0 ? 'mwf__neg' : ''}`}>MdC {fmtPct(k.ricavi ? k.mdc / k.ricavi : 0, 0)}</span>
+                      <Tooltip text={`Utile ${fmtEuro(k.utile)}`}>
+                        <span className={`mwf__brick-pct ${k.utile < 0 ? 'mwf__neg' : ''}`}>Utile {fmtPct(k.ricavi ? k.utile / k.ricavi : 0, 0)}</span>
                       </Tooltip>
                     </span>
                   </button>
@@ -221,15 +221,12 @@ export default function MarginWaterfall({ navigate }: { navigate: (p: string) =>
                     <i className={`fa-solid ${v.icona}`} aria-hidden="true" />
                     <TruncatedText text={v.nome} className="mwf__tile-nome" />
                   </span>
-                  <span className="mwf__tile-big">{fmtCompatto(k.mdc)}</span>
-                  <span className="mwf__tile-sub">margine di contribuzione</span>
-                  <span className="mwf__bar"><span className={`mwf__fill mwf__w${passo(k.mdc, k.ricavi)}`} /></span>
+                  <span className={`mwf__tile-big ${k.utile < 0 ? 'mwf__neg' : ''}`}>{fmtCompatto(k.utile)}</span>
+                  <span className="mwf__tile-sub">utile · {fmtPct(k.ricavi ? k.utile / k.ricavi : 0, 0)} dei ricavi</span>
+                  <span className="mwf__bar"><span className={`mwf__fill mwf__w${passo(k.utile, k.ricavi)}`} /></span>
                   <span className="mwf__tile-dl">
                     <span>Ricavi <strong>{fmtCompatto(k.ricavi)}</strong></span>
-                    <span>MdC <strong className={k.mdc < 0 ? 'mwf__neg' : ''}>{fmtPct(k.ricavi ? k.mdc / k.ricavi : 0, 0)}</strong></span>
-                  </span>
-                  <span className="mwf__tile-dl">
-                    <span>Utile <strong className={k.utile < 0 ? 'mwf__neg' : ''}>{fmtCompatto(k.utile)}</strong></span>
+                    <span>Costi <strong>{fmtCompatto(k.costiVariabili + k.costiFissi)}</strong></span>
                   </span>
                 </button>
               )

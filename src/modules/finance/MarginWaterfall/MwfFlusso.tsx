@@ -4,26 +4,22 @@ import { Conto, fmtCompatto, fmtPct } from './mwfData'
 import { Passi, TappaDef, useRacconto } from './MwfRacconto'
 
 /**
- * Flusso del denaro (Sankey) ridotto a tre soli parametri: Ricavi, Costi, Utile.
- * Le barre possono restare separate (una per voce di ricavo, costi variabili e
- * fissi distinti) ma ognuna appartiene sempre a uno dei tre: stesso colore,
- * stessa etichetta principale, il dettaglio va nella riga sotto.
- * Flusso sequenziale su tre livelli, da sinistra: Ricavi (le voci confluiscono
- * nel totale) → Costi → Utile; la banda dell'utile attraversa la colonna dei
- * costi con un "ponte" senza etichetta.
+ * Flusso del denaro (Sankey) su tre colonne verticali: Ricavi → Costi → Utile.
+ * I ricavi sono una barra sola (le voci sono fasce al suo interno); i costi si
+ * dividono in variabili e fissi, la banda dell'utile attraversa la colonna dei
+ * costi con un "ponte" senza etichetta e si riunisce nell'ultima colonna.
  * Racconto in 3 tempi: 1. entrano i ricavi · 2. escono i costi · 3. resta l'utile
  * (o la perdita, che copre la parte di costi non pagata dai ricavi).
  */
 export interface Sorgente { id: string; nome: string; conto: Conto }
 
 type Parametro = 'ricavi' | 'costi' | 'utile'
-type Tipo = 'voce' | 'ricavi' | 'costi' | 'ponte' | 'utile' | 'perdita'
+type Tipo = 'ricavi' | 'costi' | 'ponte' | 'utile' | 'perdita'
 interface Nodo { id: string; tipo: Tipo; dettaglio: string; valore: number; idx?: number }
 
-const PARAMETRO: Record<Tipo, Parametro> = { voce: 'ricavi', ricavi: 'ricavi', costi: 'costi', ponte: 'utile', utile: 'utile', perdita: 'utile' }
+const PARAMETRO: Record<Tipo, Parametro> = { ricavi: 'ricavi', costi: 'costi', ponte: 'utile', utile: 'utile', perdita: 'utile' }
 const NOME: Record<Parametro, string> = { ricavi: 'Ricavi', costi: 'Costi', utile: 'Utile' }
 const COLORE: Record<Tipo, string> = {
-  voce: 'var(--chart-1)',
   ricavi: 'var(--chart-1)',
   costi: 'var(--chart-6)',
   ponte: 'var(--color-success)',
@@ -31,11 +27,11 @@ const COLORE: Record<Tipo, string> = {
   perdita: 'var(--color-error)',
 }
 // Tempo del racconto in cui compare ogni barra
-const FASE_NODO: Record<Tipo, number> = { voce: 1, ricavi: 1, costi: 2, ponte: 3, utile: 3, perdita: 3 }
+const FASE_NODO: Record<Tipo, number> = { ricavi: 1, costi: 2, ponte: 3, utile: 3, perdita: 3 }
 const faseCorrente = (s: Nodo, t: Nodo) =>
   t.tipo === 'ponte' || t.tipo === 'utile' || t.tipo === 'perdita' ? 3 : t.tipo === 'costi' ? 2 : 1
-// Voci di ricavo (prima colonna): etichetta a sinistra
-const aSinistra = (n: Nodo) => n.tipo === 'voce' || (n.tipo === 'ricavi' && n.dettaglio !== 'totale')
+// Ricavi (prima colonna): etichetta a sinistra
+const aSinistra = (n: Nodo) => n.tipo === 'ricavi'
 // Il ponte è parte della banda dell'utile: in hover vale come Utile
 const chiave = (n: Nodo) => (n.tipo === 'ponte' ? 'utile' : n.id)
 
@@ -57,15 +53,8 @@ export default function MwfFlusso({ sorgenti, totale, riproduci }: { sorgenti: S
     const add = (n: Nodo) => { nodes.push(n); return nodes.length - 1 }
     if (!attive.length) return { nodes, links }
 
-    // Ricavi: le voci entrano una dopo l'altra nella barra Ricavi (con una sola voce è già lei)
-    let iRic: number
-    if (attive.length === 1) {
-      iRic = add({ id: 'ricavi', tipo: 'ricavi', dettaglio: attive[0].nome, valore: t.ricavi })
-    } else {
-      const voci = attive.map(s => add({ id: `voce-${s.id}`, tipo: 'voce', dettaglio: s.nome, valore: s.conto.ricavi, idx: sorgenti.indexOf(s) }))
-      iRic = add({ id: 'ricavi', tipo: 'ricavi', dettaglio: 'totale', valore: t.ricavi })
-      attive.forEach((s, i) => links.push({ source: voci[i], target: iRic, value: s.conto.ricavi }))
-    }
+    // Ricavi: una sola barra, le voci sono fasce al suo interno (tre colonne in tutto)
+    const iRic = add({ id: 'ricavi', tipo: 'ricavi', dettaglio: attive.length === 1 ? attive[0].nome : `${attive.length} voci`, valore: t.ricavi })
 
     // Costi: variabili e fissi separati, entrambi "Costi"
     const iCv = add({ id: 'cv', tipo: 'costi', dettaglio: 'variabili', valore: t.costiVariabili })
@@ -94,7 +83,16 @@ export default function MwfFlusso({ sorgenti, totale, riproduci }: { sorgenti: S
   }, [sorgenti, t, perdita])
 
   const r = t.ricavi || 1
-  const ordine = (n: Nodo) => Math.max(0, dati.nodes.filter(x => x.tipo === 'voce').findIndex(x => x.id === n.id))
+  // Fasce delle voci dentro la barra dei ricavi (quota cumulata dall'alto)
+  const fasce = useMemo(() => {
+    let da = 0
+    return sorgenti.filter(s => s.conto.ricavi > 0).map(s => {
+      const quota = s.conto.ricavi / r
+      const f = { id: s.id, nome: s.nome, valore: s.conto.ricavi, quota, da }
+      da += quota
+      return f
+    })
+  }, [sorgenti, r])
 
   // ── Barra: compare nel suo tempo e cresce ─────────────────────────────────
   const NodoSvg = (p: any) => {
@@ -115,7 +113,7 @@ export default function MwfFlusso({ sorgenti, totale, riproduci }: { sorgenti: S
     const sinistra = aSinistra(n)
     const x = sinistra ? p.x - 8 : p.x + p.width + 8
     const cy = p.y + p.height / 2
-    const ritardo = n.tipo === 'ricavi' ? 'mwf-flx__rit-r' : n.id === 'cf' ? 'mwf-flx__rit-cv' : n.tipo === 'voce' ? `mwf-flx__rit${Math.min(ordine(n), 7)}` : ''
+    const ritardo = n.id === 'cf' ? 'mwf-flx__rit-cv' : ''
     const param = PARAMETRO[n.tipo]
     const segno = n.tipo === 'costi' || n.tipo === 'perdita' ? '−' : ''
     return (
@@ -124,6 +122,16 @@ export default function MwfFlusso({ sorgenti, totale, riproduci }: { sorgenti: S
         <title>{`${NOME[param]}${n.dettaglio ? ` · ${n.dettaglio}` : ''}: ${segno}${fmtCompatto(Math.abs(n.valore))}`}</title>
         <rect x={p.x} y={p.y} width={p.width} height={Math.max(p.height, 2)} fill={COLORE[n.tipo]}
           className={ora ? `mwf-flx__cresce ${ritardo}` : ''} />
+        {n.tipo === 'ricavi' && fasce.length > 1 && (
+          <g className={ora ? 'mwf-flx__appare mwf-flx__rit-r' : ''}>
+            {fasce.map((f, i) => (
+              <rect key={f.id} x={p.x} y={p.y + p.height * f.da} width={p.width} height={Math.max(p.height * f.quota, 1)}
+                fill="transparent" className={i ? 'mwf-flx__fascia mwf-flx__fascia--sep' : 'mwf-flx__fascia'}>
+                <title>{`${f.nome}: ${fmtCompatto(f.valore)} · ${fmtPct(f.quota, 0)}`}</title>
+              </rect>
+            ))}
+          </g>
+        )}
         <g className={ora ? `mwf-flx__appare ${ritardo}` : ''}>
           <text x={x} y={cy - 3} textAnchor={sinistra ? 'end' : 'start'} className={`mwf-flx__nome mwf-flx__nome--${n.tipo === 'perdita' ? 'perdita' : param}`}>{NOME[param]}</text>
           <text x={x} y={cy + 13} textAnchor={sinistra ? 'end' : 'start'} className="mwf-flx__val">
@@ -144,7 +152,7 @@ export default function MwfFlusso({ sorgenti, totale, riproduci }: { sorgenti: S
     const d = `M${p.sourceX},${p.sourceY} C${p.sourceControlX},${p.sourceY} ${p.targetControlX},${p.targetY} ${p.targetX},${p.targetY}`
     const acceso = !hover || hover === chiave(sorg) || hover === chiave(dest)
     const gid = `mwf-flx-g-${p.index}`
-    const ritardo = sorg.tipo === 'voce' && f === 1 ? `mwf-flx__rit${Math.min(ordine(sorg), 7)}` : dest.id === 'cf' ? 'mwf-flx__rit-cv' : dest.tipo === 'utile' ? 'mwf-flx__rit-cv' : ''
+    const ritardo = dest.id === 'cf' ? 'mwf-flx__rit-cv' : dest.tipo === 'utile' ? 'mwf-flx__rit-cv' : ''
     return (
       <g className={`${acceso ? '' : 'mwf-flx__spento'} ${hover && acceso ? 'mwf-flx__corrente--on' : ''}`}>
         <defs>

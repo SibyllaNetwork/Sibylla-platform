@@ -3,13 +3,13 @@ import { reducedMotion, useCountUp } from '../../../core/bi'
 import { Conto, fmtCompatto } from './mwfData'
 
 /**
- * Racconto in 5 tempi condiviso da Flusso e Macchina:
- *   1. entrano i ricavi · 2. escono i costi variabili · 3. resta il margine ·
- *   4. si pagano i costi fissi · 5. resta l'utile (o la perdita).
+ * Racconto in 3 tempi condiviso da Flusso e Imbuto:
+ *   1. entrano i ricavi · 2. escono i costi (variabili e fissi) ·
+ *   3. resta l'utile (o la perdita).
  * useRacconto fa avanzare i tempi; Passi è la barra delle tappe con contatori,
  * Riproduci e la didascalia del tempo corrente.
  */
-export const ULTIMA = 5
+export const ULTIMA = 3
 
 export function useRacconto(riproduci: string, passoMs: number, ultima = ULTIMA) {
   const still = reducedMotion()
@@ -53,26 +53,22 @@ export function Passi({ totale, nSorgenti, fase, vaiA, ricomincia, didascalie, t
   totale: Conto; nSorgenti: number; fase: number; vaiA: (f: number) => void; ricomincia: () => void
   /** Testi propri della vista; se assenti quelli standard del flusso del denaro. */
   didascalie?: string[]
-  /** Tappe proprie della vista; se assenti le 5 standard (ricavi → utile passando dal margine). */
+  /** Tappe proprie della vista; se assenti le 3 standard (ricavi → costi → utile). */
   tappe?: TappaDef[]
 }) {
   const r = totale.ricavi || 1
   const perdita = totale.utile < 0
   const TAPPE: TappaDef[] = tappe ?? [
     { titolo: 'Entrano i ricavi', valore: totale.ricavi, segno: '', tono: 'ric' },
-    { titolo: 'Escono i costi variabili', valore: totale.costiVariabili, segno: '−', tono: 'cv' },
-    { titolo: 'Resta il margine', valore: totale.mdc, segno: '', tono: 'mdc' },
-    { titolo: 'Si pagano i costi fissi', valore: totale.costiFissi, segno: '−', tono: 'cf' },
+    { titolo: 'Escono i costi', valore: totale.costiVariabili + totale.costiFissi, segno: '−', tono: 'cv' },
     { titolo: perdita ? 'Resta una perdita' : "Resta l'utile", valore: totale.utile, segno: perdita ? '−' : '', tono: perdita ? 'perdita' : 'utile' },
   ]
   const testi = didascalie ?? [
     'Il denaro sta per entrare…',
     `Entrano i ricavi di ${nSorgenti === 1 ? 'una voce' : `${nSorgenti} voci`}: insieme fanno ${fmtCompatto(totale.ricavi)}.`,
-    `Per ogni 100 € incassati, ${Math.round((totale.costiVariabili / r) * 100)} € escono subito in costi di camera e commissioni.`,
-    `Resta il margine di contribuzione: ${fmtCompatto(totale.mdc)}, cioè ${Math.round((totale.mdc / r) * 100)} € ogni 100 € di ricavi.`,
-    `Con il margine si pagano i costi fissi della struttura: ${fmtCompatto(totale.costiFissi)}.`,
+    `Escono i costi: ${fmtCompatto(totale.costiVariabili)} variabili e ${fmtCompatto(totale.costiFissi)} fissi, ${Math.round(((totale.costiVariabili + totale.costiFissi) / r) * 100)} € ogni 100 € incassati.`,
     perdita
-      ? `Il margine non basta a coprire i costi fissi: perdita di ${fmtCompatto(-totale.utile)}.`
+      ? `I ricavi non coprono i costi: perdita di ${fmtCompatto(-totale.utile)}.`
       : `Alla fine, di ogni 100 € di ricavi restano ${Math.round((totale.utile / r) * 100)} € di utile: ${fmtCompatto(totale.utile)}.`,
   ]
   return (

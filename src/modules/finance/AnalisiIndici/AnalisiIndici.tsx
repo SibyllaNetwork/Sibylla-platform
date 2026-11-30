@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react'
 import PageHead from '../../../core/components/PageHead'
 import Tooltip from '../../../core/components/Tooltip'
+import AcronimiInfo from '../../../core/components/AcronimiInfo'
 import TruncatedText from '../../../core/components/TruncatedText'
 import { SelectField } from '../../../core/components/form'
 import { Sparkline, CHART } from '../../../core/bi'
@@ -19,7 +20,7 @@ import './AnalisiIndici.sass'
  * l'andamento storico dell'indicatore.
  */
 
-/** Sigle che compaiono nella pagina, spiegate dalla «i» in alto a sinistra. */
+/** Sigle che compaiono nella pagina, spiegate dalla «i» accanto a Parametri. */
 const SIGLE = ['ROE', 'ROI', 'ROS', 'DSO', 'DSI', 'DPO', 'PFN', 'IVA']
 
 const TONO_COLOR: Record<Tono, string> = { pos: CHART.good, neg: CHART.bad, neutral: 'var(--chart-1)' }
@@ -79,7 +80,7 @@ export default function AnalisiIndici({ navigate }: { navigate: (p: string) => v
 
   return (
     <div className="aind">
-      <PageHead sigle={SIGLE} title="Analisi per indici" subtitle="Crescita, redditività, liquidità e solidità: lo stato di salute dell'impresa esercizio per esercizio" />
+      <PageHead title="Analisi per indici" subtitle="Crescita, redditività, liquidità e solidità: lo stato di salute dell'impresa esercizio per esercizio" />
 
       <div className="aind__toolbar">
         <div className="aind__filters">
@@ -87,6 +88,7 @@ export default function AnalisiIndici({ navigate }: { navigate: (p: string) => v
           <SelectField name="struttura" label="Struttura" value={struttura} onChange={e => setStruttura(e.target.value)} options={opzioniStrutture} className="w-56" />
         </div>
         <div className="aind__actions">
+          <AcronimiInfo sigle={SIGLE} />
           <Tooltip text="Fattore IVA usato nel calcolo di DSO e DPO">
             <button type="button" className="sib-btn sib-btn--secondary aind__param-btn" onClick={() => setParametriAperti(true)}>
               <i className="fa-solid fa-sliders" aria-hidden="true" />Parametri
