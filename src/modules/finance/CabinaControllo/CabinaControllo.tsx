@@ -344,6 +344,12 @@ export default function CabinaControllo({ navigate }: { navigate: (p: string) =>
         </div>
       </div>
 
+      <div className="cabina__vai">
+        <button type="button" className="cabina__vai-link" onClick={() => navigate('budget-costi')}>
+          Budget dei costi <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+        </button>
+      </div>
+
       {/* Letture del periodo — calcolate dai dati della tabella */}
       <div className="cabina__insights" aria-label="Letture del periodo">
         <div className="cabina__insight">

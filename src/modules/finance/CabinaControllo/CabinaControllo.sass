@@ -316,6 +316,27 @@
     color: $primary
 
   // ── Letture del periodo (sotto la tabella) ───────────────────────
+  &__vai
+    display: flex
+    justify-content: flex-end
+    margin-top: 8px
+
+  &__vai-link
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    padding: 0
+    border: 0
+    background: none
+    font: inherit
+    font-size: 13px
+    font-weight: 600
+    color: $primary
+    cursor: pointer
+
+    &:hover
+      text-decoration: underline
+
   &__insights
     display: flex
     flex-wrap: wrap
