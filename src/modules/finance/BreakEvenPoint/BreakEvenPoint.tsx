@@ -19,9 +19,9 @@ import SimulaBepModal from './SimulaBepModal'
 import { Obiettivi, mesiScenario, simula } from './bepScenario'
 import './BreakEvenPoint.sass'
 
-/** Stella a 5 punte centrata in (0,0), raggio esterno 9: il punto di pareggio Q*. */
+/** Stella a 5 punte centrata in (0,0), raggio esterno 13: il punto di pareggio Q*. */
 const STELLA = Array.from({ length: 10 }, (_, i) => {
-  const r = i % 2 ? 3.9 : 9
+  const r = i % 2 ? 5.6 : 13
   const a = (Math.PI / 5) * i - Math.PI / 2
   return `${i ? 'L' : 'M'}${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`
 }).join(' ') + ' Z'
@@ -310,7 +310,8 @@ export default function BreakEvenPoint({ navigate }: { navigate: (p: string) => 
                   x={qStar} y={bep.ricaviBep} ifOverflow="visible"
                   shape={(p: any) => (
                     <g className="bep__stella" transform={`translate(${p.cx}, ${p.cy})`}>
-                      <path d={STELLA} fill={CHART.forecast} stroke={CHART.surface} strokeWidth={1.5} strokeLinejoin="round" />
+                      <circle r={17} className="bep__stella-alone" />
+                      <path d={STELLA} className="bep__stella-forma" strokeWidth={1.4} strokeLinejoin="round" />
                     </g>
                   )}
                 />

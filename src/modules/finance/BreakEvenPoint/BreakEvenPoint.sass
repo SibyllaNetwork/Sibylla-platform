@@ -226,9 +226,35 @@
 
 // Stellina del pareggio (Q*) nella legenda
 .bep__sw-stella
-  font-size: 12px
-  color: var(--chart-forecast)
+  font-size: 13px
+  color: var(--chart-star)
+  -webkit-text-stroke: 0.6px var(--chart-star-edge)
 
 // La stellina resta sopra i pallini attivi del tooltip; il testo Q* è nel tooltip del grafico
 .bep__stella
   pointer-events: none
+
+.bep__stella-forma
+  fill: var(--chart-star)
+  stroke: var(--chart-star-edge)
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25))
+
+// Alone giallo che pulsa piano attorno alla stellina (fermo con riduzione del movimento)
+.bep__stella-alone
+  fill: var(--chart-star)
+  opacity: 0.25
+  transform-box: fill-box
+  transform-origin: center
+  animation: bep-alone 2.2s ease-in-out infinite
+
+@keyframes bep-alone
+  0%, 100%
+    transform: scale(0.75)
+    opacity: 0.3
+  50%
+    transform: scale(1.1)
+    opacity: 0.12
+
+@media (prefers-reduced-motion: reduce)
+  .bep__stella-alone
+    animation: none
