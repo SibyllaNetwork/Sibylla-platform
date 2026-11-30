@@ -500,6 +500,7 @@ export default function PageContent({ page, navigate }: Props) {
     return <EditorTemplateSoggiorno navigate={navigate} param={page.slice('editor-template-soggiorno:'.length)} key={page}/>;
   if (page.startsWith('crea-preventivo:')) return <CreaPreventivo navigate={navigate} preventivoId={page.slice('crea-preventivo:'.length)} key={page}/>;
   if (page === 'centro-costo')          return <ImpostaCentroDiCosto navigate={navigate}/>;
+  if (page.startsWith('centro-costo:'))  return <ImpostaCentroDiCosto navigate={navigate} scheda={page.slice('centro-costo:'.length) as 'centri' | 'liste' | 'matrice'} key={page}/>;
   if (page === 'archivio-personale' || page === 'archivio-personale:esterni')
     return <ArchivioPersonale navigate={navigate} vista={page.endsWith(':esterni') ? 'esterni' : 'dipendenti'} key={page}/>;
   if (page === 'crea-collaboratore-esterno') return <CollaboratoreEsterno navigate={navigate} key={page}/>;

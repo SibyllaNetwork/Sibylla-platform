@@ -4,118 +4,166 @@
   display: flex
   flex-direction: column
   gap: 14px
-  // Riferimento per le container query della toolbar (si compatta in base allo
-  // spazio reale della pagina, non alla larghezza del viewport)
+  // Riferimento per le container query (spazio reale della pagina, non viewport)
   container-type: inline-size
 
-  > .sib-btn--back
-    align-self: flex-start
-
-  // ── Toolbar: filtri (Strutture, Costi, Anno) e pulsanti sulla stessa riga ──
+  // ── Toolbar: filtri a sinistra, azioni a destra (vanno a capo se serve) ──
   &__toolbar
     display: flex
     align-items: flex-end
     justify-content: space-between
-    gap: 16px
+    gap: 12px 16px
     flex-wrap: wrap
 
   &__filters
     display: flex
     align-items: flex-end
     gap: 14px
-    // I filtri restano in linea: a stringere sono le misure, non il wrap
-    flex-wrap: nowrap
+    flex-wrap: wrap
     min-width: 0
 
   &__struttura
-    width: 170px
+    width: 180px
 
-  // Radio "Costi": spaziatura più compatta per stare in linea con gli altri
-  &__costi > div
-    gap: 14px
+  // Costi: radio (totali | fissi e variabili | diretti e indiretti) + select
+  // del dettaglio, attiva quando la famiglia ne ha uno
+  &__costi
+    display: flex
+    align-items: flex-end
+    gap: 12px
+
+  &__dettaglio
+    width: 160px
 
   &__anno
-    width: 84px
+    width: 90px
 
   &__actions
     display: inline-flex
     align-items: center
     gap: 6px
     flex-wrap: wrap
-    flex: none
 
     .sib-btn--icon i
       color: $primary
       font-size: 16px
 
-  // Sotto il laptop con sidebar aperta: solo dimensioni più strette, nessuna
-  // etichetta abbreviata e nessun a-capo.
-  @container (max-width: 1120px)
-    .budget-costi__filters
-      gap: 10px
-
+  @container (max-width: 1180px)
     .budget-costi__struttura
-      width: 148px
+      width: 150px
 
-    .budget-costi__costi > div
-      gap: 10px
+    .budget-costi__dettaglio
+      width: 140px
 
-    .budget-costi__anno
-      width: 78px
+    .budget-costi__actions .sib-btn
+      padding-left: 10px
+      padding-right: 10px
 
-    .budget-costi__actions
-      gap: 4px
-
-      .sib-btn
-        padding-left: 10px
-        padding-right: 10px
-
-  // Laptop 13" con sidebar aperta: ultimo giro di compattazione per tenere
-  // filtri e pulsanti sulla stessa riga.
-  @container (max-width: 1010px)
-    .budget-costi__filters
-      gap: 8px
-
-    .budget-costi__struttura
-      width: 118px
-
-    .budget-costi__costi > div
-      gap: 8px
-
-    .budget-costi__anno
-      width: 82px
-
-    .budget-costi__actions
-      gap: 3px
-
-      .sib-btn
-        padding-left: 8px
-        padding-right: 8px
-        font-size: 12px
-
-  // ── Tabella (impaginata come il Budget dei ricavi) ───────────────
+  // ── Tabella: numeri grandi e leggibili anche da laptop ───────────
   &__table
     width: 100%
-    font-size: 12px
+    table-layout: fixed
+    font-size: 14px
 
-    // testi centrati sotto la colonna a cui si riferiscono
     th
       text-align: center !important
       vertical-align: middle
-      white-space: normal
-      line-height: 1.2
-      padding: 5px 4px !important
-      font-size: 11px
+      white-space: nowrap
+      overflow: hidden
+      text-overflow: ellipsis
+      line-height: 1.25
+      padding: 7px 6px !important
+      font-size: 13px
 
     td
       text-align: center !important
       white-space: nowrap
-      padding: 4px 4px !important
-      font-size: 11px
+      padding: 6px 6px !important
+      font-size: 14px
+      font-variant-numeric: tabular-nums
 
     td.budget-costi__mese-cell
-      padding-top: 9px !important
-      padding-bottom: 5px !important
+      padding-top: 10px !important
+      padding-bottom: 6px !important
+
+  &__c-mese
+    width: 12%
+
+  &__c-delta
+    width: 15%
+
+  &__c-scost
+    width: 12%
+
+  // Importo dell'anno precedente con il baffetto che apre il dettaglio
+  &__importo
+    display: inline-flex
+    align-items: center
+    gap: 8px
+
+  &__baffo
+    display: inline-flex
+    align-items: center
+    justify-content: center
+    width: 24px
+    height: 24px
+    padding: 0
+    border: 1px solid $primary-200
+    border-radius: 6px
+    background: var(--color-surface)
+    color: $primary
+    font-size: 11px
+    cursor: pointer
+
+    &:hover,
+    &[aria-expanded="true"]
+      background: $primary
+      border-color: $primary
+      color: $white
+
+  &__row--aperta td
+    border-bottom-color: $primary-200 !important
+    font-weight: 600
+
+  // Righe di dettaglio (voci di costo del mese)
+  &__sub td
+    background: $primary-50
+    font-size: 13px
+    color: $text-active
+
+  &__sub td.budget-costi__sub-nome
+    text-align: left !important
+    padding-left: 14px !important
+    font-weight: 600
+    color: $primary
+
+  // Unica colonna editabile: bianca, in risalto
+  &__edit
+    background: var(--color-surface) !important
+
+  &__act
+    font-weight: 600
+    color: $text-active
+
+  &__peggio
+    color: $error !important
+    font-weight: 600
+
+  &__meglio
+    color: $success !important
+    font-weight: 600
+
+  &__fonte
+    display: flex
+    align-items: flex-start
+    gap: 8px
+    margin: 0
+    font-size: 12px
+    color: $text-inactive
+
+    i
+      margin-top: 2px
+      color: $primary
 
   // Sopra-header: macro-aree — Anno precedente grigio, Variazioni bianco,
   // Budget e Anno corrente blu platform (identico al Budget dei ricavi)
@@ -123,7 +171,7 @@
     font-family: $font-heading
     text-transform: none
     letter-spacing: 0
-    font-size: 13px
+    font-size: 14px
     font-weight: 700
 
     &--prec
@@ -217,7 +265,7 @@
 
   // Mesi già trascorsi: solo font più chiaro (come nel Budget dei ricavi)
   &__row--past td
-    color: $text-disabled !important
+    color: $text-inactive
 
   &__prev
     color: $text-inactive
@@ -227,20 +275,21 @@
     color: $primary
 
   // Input % e € in cella (centrati sotto l'intestazione)
-  &__delta-input,
-  &__euro-input
+  &__delta-input
     display: inline-flex
     align-items: center
     justify-content: center
     gap: 4px
 
     input
-      width: 62px
+      width: 72px
+      height: 30px
       text-align: center
-      border: 1px solid $border
+      border: 1px solid $primary-200
       border-radius: 6px
-      padding: 3px 4px
-      font-size: 12px
+      padding: 3px 6px
+      font-size: 14px
+      font-weight: 600
       font-family: 'Open Sans', sans-serif
       color: $text-active
       background: var(--color-surface)
@@ -252,15 +301,12 @@
     em
       font-style: normal
       color: $text-inactive
-      font-size: 12px
+      font-size: 13px
 
-  &__euro-input input
-    width: 104px
-
-  &__info
-    color: $primary
-    font-size: 14px
-    cursor: help
+  &__delta-input--sub input
+    height: 26px
+    font-size: 13px
+    font-weight: 400
 
   // Riga totale
   &__total-row td
@@ -362,7 +408,7 @@
 
   &__copy
     margin: 0
-    font-size: 12.5px
+    font-size: 14px
     line-height: 1.6
     color: $text-inactive
 
@@ -403,8 +449,8 @@
     margin-bottom: 8px
 
   &__aside
-    flex: 0 0 280px
-    max-width: 280px
+    flex: 0 0 320px
+    max-width: 320px
     border: 1px solid $border
     border-radius: 12px
     padding: 12px
@@ -413,19 +459,20 @@
 
   &__table
     width: 100%
-    font-size: 11px
+    font-size: 13px
 
     th
       text-align: center !important
       background: #e7f0fa !important
       color: $primary !important
       font-weight: 700
-      padding: 5px 4px !important
-      font-size: 11px
+      padding: 6px 4px !important
+      font-size: 13px
 
     td
       text-align: center !important
-      padding: 3px 4px !important
+      padding: 4px 4px !important
+      font-size: 13px
       white-space: nowrap
 
   &__row--stima td
@@ -459,6 +506,15 @@
     &--azzurro
       background: #14A0DE
 
+
+// Azioni in fondo alla stima: Applica a budget
+.stima-cv__azioni
+  display: flex
+  justify-content: flex-end
+  gap: 8px
+
+.stima-cv__aside
+  gap: 10px
 
 // ─── ANIMAZIONI ─────────────────────────────────────────────────────────────
 @keyframes bdg-costi-sugg-in

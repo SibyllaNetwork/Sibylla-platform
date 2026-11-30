@@ -1,0 +1,286 @@
+@use '../../../styles/tokens' as *
+
+// ─── MATRICE COSTI (scheda di Imposta centro di costo) ─────────────────────────
+// Lista piatta delle voci a sinistra, matrice 2×2 al centro (Variabili/Fissi ×
+// Diretti/Indiretti). Colori dei quadranti dalla palette dei grafici.
+.icc-mat
+  display: flex
+  flex-direction: column
+  gap: 14px
+
+  &__bar
+    display: flex
+    align-items: center
+    justify-content: space-between
+    gap: 16px
+    flex-wrap: wrap
+
+  &__intro
+    flex: 1 1 360px
+    margin: 0
+    font-size: 13px
+    line-height: 1.5
+    color: $text-inactive
+
+  &__modo
+    display: flex
+    align-items: center
+    gap: 12px
+
+  &__layout
+    display: grid
+    grid-template-columns: 300px minmax(0, 1fr)
+    gap: 16px
+    align-items: start
+
+  &__tit
+    display: flex
+    align-items: center
+    gap: 8px
+    margin: 0 0 8px
+    font-family: 'Poppins', sans-serif
+    font-size: 13px
+    font-weight: 700
+    color: $primary
+
+    span
+      font-weight: 600
+      color: $text-inactive
+
+  // ── Lista delle voci ──────────────────────────────────────────────
+  &__voci
+    display: flex
+    flex-direction: column
+    gap: 6px
+    margin: 0
+    padding: 0
+    list-style: none
+
+  &__voce
+    display: flex
+    flex-direction: column
+    gap: 6px
+    width: 100%
+    padding: 8px 10px
+    border: 1px solid $border
+    border-radius: 8px
+    background: var(--color-surface)
+    font: inherit
+    text-align: left
+    cursor: pointer
+    transition: $transition-fast
+
+    &:hover
+      border-color: $primary-200
+
+    &--mobile
+      cursor: grab
+
+      &:active
+        cursor: grabbing
+
+  &__voce-top
+    display: flex
+    align-items: center
+    gap: 8px
+    min-width: 0
+
+  &__grip
+    color: $text-inactive
+    font-size: 11px
+
+  &__voce-nome
+    flex: 1 1 auto
+    min-width: 0
+    font-size: 13px
+    font-weight: 600
+    color: $text-active
+
+  &__voce-cat
+    flex: none
+    font-size: 11px
+    color: $text-inactive
+
+  // Barra della ripartizione nei quadranti
+  &__barra
+    display: flex
+    height: 6px
+    border-radius: 3px
+    overflow: hidden
+    background: $border
+
+  &__seg
+    display: block
+    height: 100%
+
+    &--vd
+      background: var(--chart-1)
+    &--vi
+      background: var(--chart-2)
+    &--fd
+      background: var(--chart-3)
+    &--fi
+      background: var(--chart-4)
+
+  @for $i from 0 through 20
+    &__w#{$i}
+      width: $i * 5%
+
+  // ── Matrice ───────────────────────────────────────────────────────
+  &__griglia
+    display: grid
+    grid-template-columns: 90px repeat(2, minmax(0, 1fr))
+    grid-auto-rows: auto
+    gap: 10px
+
+  &__asse
+    align-self: end
+    text-align: center
+    font-family: 'Poppins', sans-serif
+    font-size: 13px
+    font-weight: 700
+    color: $primary
+
+    &--riga
+      align-self: center
+      text-align: right
+
+  &__cella
+    display: flex
+    flex-direction: column
+    gap: 8px
+    min-height: 200px
+    padding: 12px
+    border: 1px solid $border
+    border-top: 4px solid var(--chart-1)
+    border-radius: 10px
+    background: var(--color-surface)
+    transition: $transition-fast
+
+    &--vi
+      border-top-color: var(--chart-2)
+    &--fd
+      border-top-color: var(--chart-3)
+    &--fi
+      border-top-color: var(--chart-4)
+
+    &--sopra
+      border-style: dashed
+      border-color: $primary
+      background: $primary-50
+
+  &__cella-head
+    display: flex
+    align-items: baseline
+    justify-content: space-between
+    gap: 8px
+    font-size: 13px
+    color: $text-active
+
+    span
+      font-size: 12px
+      color: $text-inactive
+      font-variant-numeric: tabular-nums
+      white-space: nowrap
+
+  &__chips
+    display: flex
+    flex-wrap: wrap
+    gap: 6px
+    margin: 0
+    padding: 0
+    list-style: none
+
+    > li
+      max-width: 100%
+
+  &__chip
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    max-width: 100%
+    padding: 4px 8px
+    border: 1px solid $primary-200
+    border-radius: 6px
+    background: var(--color-surface)
+    font: inherit
+    font-size: 12px
+    color: $text-active
+    cursor: pointer
+
+    &:hover
+      border-color: $primary
+
+  &__chip-nome
+    min-width: 0
+
+  &__chip-pct
+    flex: none
+    font-weight: 700
+    color: $primary
+
+  &__vuota
+    font-size: 12px
+    font-style: italic
+    color: $text-inactive
+
+@container (max-width: 1000px)
+  .icc-mat__layout
+    grid-template-columns: 240px minmax(0, 1fr)
+
+// ─── Modale ripartizione di una voce ──────────────────────────────────────────
+.icc-mat-mod
+  display: flex
+  flex-direction: column
+  gap: 14px
+
+  &__intro
+    margin: 0
+    font-size: 13px
+    line-height: 1.5
+    color: $text-inactive
+
+  &__griglia
+    display: grid
+    grid-template-columns: 80px repeat(2, minmax(0, 1fr))
+    gap: 10px
+    align-items: center
+
+  &__campo
+    display: inline-flex
+    align-items: center
+    justify-content: center
+    gap: 4px
+
+    input
+      width: 72px
+      height: 34px
+      text-align: center
+      border: 1px solid $primary-200
+      border-radius: 6px
+      font-size: 14px
+      font-weight: 600
+      color: $text-active
+      background: var(--color-surface)
+
+      &:disabled
+        background: $primary-50
+        color: $text-inactive
+
+    em
+      font-style: normal
+      color: $text-inactive
+
+  &__somma
+    margin: 0
+    font-size: 12px
+    font-weight: 600
+    color: $text-inactive
+
+    &--ko
+      color: $error
+
+  &__azioni
+    display: flex
+    justify-content: flex-end
+    gap: 8px

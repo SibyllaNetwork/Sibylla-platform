@@ -11,6 +11,7 @@ import FormGrid from '../../../core/components/FormGrid'
 import FormActions from '../../../core/components/FormActions'
 import { InputField, SelectField, ToggleSwitch } from '../../../core/components/form'
 import { useConfirmStore } from '../../../store/useConfirmStore'
+import MatriceCosti from './MatriceCosti'
 import './ImpostaCentroDiCosto.sass'
 
 /**
@@ -198,9 +199,11 @@ function fmtEuro(v: number): string {
   return '€ ' + v.toLocaleString('it-IT')
 }
 
-export default function ImpostaCentroDiCosto({ navigate }: { navigate: (p: string) => void }) {
+export type SchedaCentroCosto = 'centri' | 'liste' | 'matrice'
+
+export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { navigate: (p: string) => void; scheda?: SchedaCentroCosto }) {
   const [items, setItems] = useState<CentroCosto[]>(FALLBACK)
-  const [tab, setTab] = useState<'centri' | 'liste'>('centri')
+  const [tab, setTab] = useState<SchedaCentroCosto>(scheda)
   const [search, setSearch] = useState('')
   const [area, setArea] = useState('Tutte le aree')
   const [infoOpen, setInfoOpen] = useState(false)
@@ -432,6 +435,7 @@ export default function ImpostaCentroDiCosto({ navigate }: { navigate: (p: strin
         tabs={[
           { id: 'centri', label: 'Centri configurati' },
           { id: 'liste',  label: 'Liste precompilate' },
+          { id: 'matrice', label: 'Matrice costi' },
         ]}
         active={tab}
         onChange={(id) => setTab(id as typeof tab)}
@@ -514,6 +518,8 @@ export default function ImpostaCentroDiCosto({ navigate }: { navigate: (p: strin
           <Pagination className="icc-pager" page={page} totalPages={totalPages} onPageChange={setPage} />
         </>
       )}
+
+      {tab === 'matrice' && <MatriceCosti />}
 
       {tab === 'liste' && (
         <div className="icc-liste">

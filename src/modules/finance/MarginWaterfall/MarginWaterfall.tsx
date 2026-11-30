@@ -240,8 +240,8 @@ export default function MarginWaterfall({ navigate }: { navigate: (p: string) =>
         <i className="fa-solid fa-circle-info" aria-hidden="true" />
         Costi attribuiti con il mapping costi al livello più analitico (in prospettiva da Business Central). Provvisorio: i costi variabili
         si ripartiscono fra tipologie e segmenti per notti (pulizie, lavanderia, amenities) e per canale (commissioni); i costi fissi sui ricavi.
-        <button type="button" className="mwf__link" onClick={() => navigate('configuratore:costi-mapping')}>
-          Mapping costi <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+        <button type="button" className="mwf__link" onClick={() => navigate('centro-costo:matrice')}>
+          Matrice costi <i className="fa-solid fa-arrow-right" aria-hidden="true" />
         </button>
       </p>
     </div>
