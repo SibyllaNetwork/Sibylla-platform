@@ -8,7 +8,7 @@ import Modal from '../../../core/components/Modal'
 import Tooltip from '../../../core/components/Tooltip'
 import TruncatedText from '../../../core/components/TruncatedText'
 import VistaSwitch from '../../../core/components/VistaSwitch'
-import { DatePickerField, InputField, SelectField } from '../../../core/components/form'
+import { CheckboxField, DatePickerField, InputField, SelectField } from '../../../core/components/form'
 import { toast } from '../../../core/components/Toast/useToast'
 import { CHART, ChartCard, ChartTooltip, fmtAxisNum, gridProps, reducedMotion, series, useFitRows } from '../../../core/bi'
 import { useStrutturaPagina } from '../../../hooks/useStrutturaCorrente'
@@ -33,15 +33,9 @@ import './Cashflow.sass'
 //  liquidità effettiva la raggiunge parte una notifica nel Centro notifiche.
 
 type Box = 'conti' | 'termometro' | 'incassi' | 'uscite' | 'soglia' | null
-type Orizzonte = '7' | '10' | '30' | '50' | '60' | '90'
+type Orizzonte = '10' | '30' | '60' | '90'
+// Incassi e uscite guardano allo stesso orizzonte: qualche fornitore paga a 60 o 90 giorni
 const ORIZZONTI: { value: Orizzonte; label: string; icon: string }[] = [
-  { value: '7' as const, label: 'Prossima settimana', icon: 'fa-calendar-week' },
-  { value: '10' as const, label: '10 giorni', icon: 'fa-calendar-day' },
-  { value: '30' as const, label: '30 giorni', icon: 'fa-calendar-days' },
-  { value: '50' as const, label: '50 giorni', icon: 'fa-calendar' },
-]
-// Le uscite guardano più lontano: qualche fornitore paga a 60 o 90 giorni
-const ORIZZONTI_USCITE: { value: Orizzonte; label: string; icon: string }[] = [
   { value: '10', label: '10 giorni', icon: 'fa-calendar-day' },
   { value: '30', label: '30 giorni', icon: 'fa-calendar-days' },
   { value: '60', label: '60 giorni', icon: 'fa-calendar' },
@@ -483,11 +477,35 @@ function ModaleUscite({ d, struttura, piano, soglia, open, onClose }: {
   const minimo = proietta(d, piano, giorni).reduce((m, p) => Math.min(m, p.saldo), Infinity)
   const spostate = Object.keys(piano).length
 
+  // Distinta: selezione multipla dei pagamenti spostabili e una data per tutti
+  const [sel, setSel] = useState<string[]>([])
+  const [dataDistinta, setDataDistinta] = useState(oggiIso)
+  useEffect(() => { if (!open) setSel([]) }, [open])
+  const selezionabili = righe.filter(u => u.spostabile)
+  const scelte = selezionabili.filter(u => sel.includes(u.id))
+  const tutte = scelte.length > 0 && scelte.length === selezionabili.length
+  const alterna = (id: string) => setSel(x => (x.includes(id) ? x.filter(y => y !== id) : [...x, id]))
+  function pianificaDistinta(data: string | null) {
+    let oltre = 0
+    scelte.forEach(u => {
+      if (!data) { pianifica(struttura, u.id, null); return }
+      const q = data > u.scadenza ? u.scadenza : data
+      if (q !== data) oltre++
+      pianifica(struttura, u.id, q === u.scadenza ? null : q)
+    })
+    toast.success(
+      data
+        ? `${scelte.length} pagamenti pianificati il ${dataBreve(data)}${oltre ? ` (${oltre} lasciati alla scadenza, che viene prima)` : ''}.`
+        : `${scelte.length} pagamenti riportati alla scadenza.`,
+      'Distinta pianificata')
+    setSel([])
+  }
+
   return (
     <Modal open={open} onClose={onClose} title="Pianificazione uscite" size="xl">
       <div className="cfl-mod">
         <div className="cfl-mod__barra">
-          <VistaSwitch value={oriz} options={ORIZZONTI_USCITE} onChange={setOriz} ariaLabel="Orizzonte" />
+          <VistaSwitch value={oriz} options={ORIZZONTI} onChange={setOriz} ariaLabel="Orizzonte" />
           <span className="cfl-mod__azioni">
             <button type="button" className="sib-btn sib-btn--secondary sib-btn--sm" onClick={() => {
               applicaPiano(struttura, distribuisci(d, giorni))
@@ -521,12 +539,35 @@ function ModaleUscite({ d, struttura, piano, soglia, open, onClose }: {
           </dl>
         </div>
 
+        {scelte.length > 0 && (
+          <div className="cfl-mod__distinta" role="region" aria-label="Distinta di pagamento">
+            <span className="cfl-mod__distinta-tot">
+              <strong>{scelte.length}</strong> pagament{scelte.length === 1 ? 'o' : 'i'} selezionat{scelte.length === 1 ? 'o' : 'i'} ·{' '}
+              <strong className="cfl__out">−{eurPieno(scelte.reduce((a, u) => a + u.importo, 0))}</strong>
+            </span>
+            <DatePickerField name="cfl-distinta" label="Data di uscita" value={dataDistinta} min={oggiIso} className="cfl__data"
+              onChange={e => e.target.value && setDataDistinta(e.target.value)} />
+            <button type="button" className="sib-btn sib-btn--primary sib-btn--sm" onClick={() => pianificaDistinta(dataDistinta)}>
+              <i className="fa-solid fa-calendar-check" aria-hidden="true" /> Pianifica
+            </button>
+            <button type="button" className="sib-btn sib-btn--ghost sib-btn--sm" onClick={() => pianificaDistinta(null)}>
+              <i className="fa-solid fa-rotate-left" aria-hidden="true" /> Alla scadenza
+            </button>
+            <button type="button" className="sib-btn sib-btn--ghost sib-btn--sm" onClick={() => setSel([])}>Deseleziona</button>
+          </div>
+        )}
+
         <table className="sib-table cfl__tab">
           <colgroup>
-            <col className="cfl__c-nome" /><col className="cfl__c-fatt" /><col className="cfl__c-data" />
+            <col className="cfl__c-sel" /><col className="cfl__c-nome" /><col className="cfl__c-fatt" /><col className="cfl__c-data" />
             <col className="cfl__c-imp" /><col className="cfl__c-quando" /><col className="cfl__c-az" />
           </colgroup>
           <thead><tr>
+            <th>
+              <CheckboxField name="cfl-sel-tutte" ariaLabel="Seleziona tutti i pagamenti spostabili" checked={tutte}
+                indeterminate={scelte.length > 0 && !tutte} disabled={!selezionabili.length}
+                onChange={() => setSel(tutte ? [] : selezionabili.map(u => u.id))} />
+            </th>
             <th>Fornitore</th><th>Fattura</th><th>Scadenza</th><th className="cfl__num">Importo</th><th>Data di uscita</th><th>Azione</th>
           </tr></thead>
           <tbody>
@@ -534,6 +575,12 @@ function ModaleUscite({ d, struttura, piano, soglia, open, onClose }: {
               const q = quando(u)
               return (
                 <tr key={u.id} className={q !== u.scadenza ? 'cfl__riga-spostata' : ''}>
+                  <td>
+                    {u.spostabile && (
+                      <CheckboxField name={`cfl-sel-${u.id}`} ariaLabel={`Seleziona ${u.fornitore} ${u.fattura}`}
+                        checked={sel.includes(u.id)} onChange={() => alterna(u.id)} />
+                    )}
+                  </td>
                   <td>
                     <span className="cfl__cella2">
                       <TruncatedText text={u.fornitore} className="cfl__forte" />
@@ -573,6 +620,7 @@ function ModaleUscite({ d, struttura, piano, soglia, open, onClose }: {
         <p className="cfl-mod__nota">
           <i className="fa-solid fa-circle-info" aria-hidden="true" />
           Ogni pagamento si può anticipare fino a oggi o lasciare alla scadenza: la previsione della liquidità si aggiorna subito.
+          Seleziona più pagamenti per pianificarli insieme, come una distinta, nella stessa data.
           In produzione le date pianificate si registrano nello scadenzario di Business Central.
         </p>
       </div>

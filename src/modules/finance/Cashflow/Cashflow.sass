@@ -362,8 +362,11 @@
     width: 16%
 
   // Uscite
+  &__c-sel
+    width: 4%
+
   &__c-nome
-    width: 26%
+    width: 24%
 
   &__c-data
     width: 11%
@@ -741,3 +744,20 @@
     display: flex
     justify-content: flex-end
     gap: 8px
+
+// Barra della distinta (selezione multipla nella Pianificazione uscite)
+.cfl-mod__distinta
+  display: flex
+  align-items: flex-end
+  gap: 10px
+  flex-wrap: wrap
+  padding: 10px 12px
+  border: 1px solid $primary-200
+  border-radius: 8px
+  background: $primary-50
+
+.cfl-mod__distinta-tot
+  align-self: center
+  margin-right: auto
+  font-size: 13px
+  color: $text-active
