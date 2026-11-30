@@ -9,7 +9,8 @@ import Tooltip from '../../../core/components/Tooltip'
 import Modal from '../../../core/components/Modal'
 import FormGrid from '../../../core/components/FormGrid'
 import FormActions from '../../../core/components/FormActions'
-import { InputField, SelectField, SplitRange, ToggleSwitch } from '../../../core/components/form'
+import { InputField, SelectField, ToggleSwitch } from '../../../core/components/form'
+import Potenziometro from '../../../core/components/Potenziometro'
 import { useConfirmStore } from '../../../store/useConfirmStore'
 import MatriceCosti from './MatriceCosti'
 import './ImpostaCentroDiCosto.sass'
@@ -404,8 +405,8 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
           </button>
         )}
         {foglia && !editing && (
-          // Potenziometro: tutto a sinistra = 100% fisso, tutto a destra = 100% variabile
-          <SplitRange name={`fv-${n.id}`} className="icc-col__fv" value={n.fisso ?? 100}
+          // Potenziometro: lancetta tutta a sinistra = 100% fisso, tutta a destra = 100% variabile
+          <Potenziometro value={n.fisso ?? 100} titolo={n.nome}
             sinistra={{ breve: 'F', nome: 'Fisso' }} destra={{ breve: 'V', nome: 'Variabile' }}
             onChange={v => setAlbero(a => impostaFisso(a, n.id, v))} />
         )}

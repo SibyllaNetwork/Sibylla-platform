@@ -489,26 +489,6 @@
     font-weight: 700
     color: $text-inactive
 
-// Quota fisso/variabile (solo sull'ultimo livello del ramo): cursore in % su
-// una riga sua sotto il nome, così il nome resta leggibile per intero
-.icc-col__row:has(.icc-col__fv)
-  flex-wrap: wrap
-  row-gap: 2px
-
-  .icc-col__name
-    flex: 1 1 0
-
-  // a capo forzato: nome e azioni sulla prima riga, il cursore sotto
-  &::after
-    content: ''
-    order: 4
-    flex-basis: 100%
-
-.icc-col__fv
-  order: 5
-  flex: 1 1 100%
-  margin: 0 6px 4px 26px
-
 // Colonna dopo una foglia: è l'ultimo livello, si può scendere di un livello
 .icc-col__foglia
   display: flex
