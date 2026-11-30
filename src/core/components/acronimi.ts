@@ -108,6 +108,34 @@ export const ACRONIMI: Record<string, AcronimoDef> = {
     esteso: 'Retribuzione Annua Lorda',
     spiegazione: 'Il compenso annuo lordo del dipendente: minimo del livello per le mensilità, più eventuali superminimi.',
   },
+  'ROE': {
+    esteso: 'Return on Equity',
+    spiegazione: 'Redditività netta: reddito netto in rapporto al patrimonio netto, il rendimento del capitale dei soci.',
+  },
+  'ROI': {
+    esteso: 'Return on Investment',
+    spiegazione: 'Redditività operativa: reddito operativo in rapporto a tutto il capitale investito (totale attivo).',
+  },
+  'ROS': {
+    esteso: 'Return on Sales',
+    spiegazione: 'Quanta parte di ogni euro di ricavo diventa reddito operativo.',
+  },
+  'DSO': {
+    esteso: 'Days Sales Outstanding',
+    spiegazione: 'Giorni medi di incasso dei crediti verso clienti.',
+  },
+  'DSI': {
+    esteso: 'Days Sales of Inventory',
+    spiegazione: 'Giorni medi di giacenza delle scorte di magazzino.',
+  },
+  'DPO': {
+    esteso: 'Days Payables Outstanding',
+    spiegazione: 'Giorni medi di pagamento dei debiti verso fornitori.',
+  },
+  'PFN': {
+    esteso: 'Posizione Finanziaria Netta',
+    spiegazione: 'Debiti finanziari al netto della liquidità disponibile (c/c attivi).',
+  },
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

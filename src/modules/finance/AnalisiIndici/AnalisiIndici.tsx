@@ -19,6 +19,9 @@ import './AnalisiIndici.sass'
  * l'andamento storico dell'indicatore.
  */
 
+/** Sigle che compaiono nella pagina, spiegate dalla «i» in alto a sinistra. */
+const SIGLE = ['ROE', 'ROI', 'ROS', 'DSO', 'DSI', 'DPO', 'PFN', 'IVA']
+
 const TONO_COLOR: Record<Tono, string> = { pos: CHART.good, neg: CHART.bad, neutral: 'var(--chart-1)' }
 
 export default function AnalisiIndici({ navigate }: { navigate: (p: string) => void }) {
@@ -76,7 +79,7 @@ export default function AnalisiIndici({ navigate }: { navigate: (p: string) => v
 
   return (
     <div className="aind">
-      <PageHead title="Analisi per indici" subtitle="Crescita, redditività, liquidità e solidità: lo stato di salute dell'impresa esercizio per esercizio" />
+      <PageHead sigle={SIGLE} title="Analisi per indici" subtitle="Crescita, redditività, liquidità e solidità: lo stato di salute dell'impresa esercizio per esercizio" />
 
       <div className="aind__toolbar">
         <div className="aind__filters">
