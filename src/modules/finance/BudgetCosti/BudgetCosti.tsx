@@ -14,8 +14,9 @@ import './BudgetCosti.sass'
 
 /**
  * Budget dei costi — piano mensile per vista di costo:
- *   • Costi: Costi totali, oppure Fissi e variabili (→ fissi | variabili),
- *     oppure Diretti e indiretti (→ diretti | indiretti). Le intestazioni
+ *   • Costi: due radio, ognuna con la sua select — «Fissi e variabili»
+ *     (Costi totali | fissi | variabili) e «Diretti e indiretti» (Costi
+ *     totali | diretti | indiretti): sei scelte in tutto. Le intestazioni
  *     della tabella prendono il nome della vista scelta.
  *   • Colonne: Anno precedente · Variazione % (l'unico campo editabile) ·
  *     Budget · Anno corrente (consuntivo dalla contabilità, sola lettura) ·
@@ -33,15 +34,14 @@ import './BudgetCosti.sass'
 const ANNI = ['2024', '2025', '2026', '2027']
 const DELTA_DEFAULT = [5, 4, 4, 4, 4, 4, 4, 5, 4, 4, 4, 4]
 
-type Famiglia = 'totali' | 'fv' | 'di'
-const FAMIGLIE = [
-  { value: 'totali', label: 'Costi totali' },
+type Famiglia = 'fv' | 'di'
+const FAMIGLIE: { value: Famiglia; label: string }[] = [
   { value: 'fv', label: 'Fissi e variabili' },
   { value: 'di', label: 'Diretti e indiretti' },
 ]
-const DETTAGLI: Record<Exclude<Famiglia, 'totali'>, { value: Vista; label: string }[]> = {
-  fv: [{ value: 'fissi', label: 'Costi fissi' }, { value: 'variabili', label: 'Costi variabili' }],
-  di: [{ value: 'diretti', label: 'Costi diretti' }, { value: 'indiretti', label: 'Costi indiretti' }],
+const DETTAGLI: Record<Famiglia, { value: Vista; label: string }[]> = {
+  fv: [{ value: 'totali', label: 'Costi totali' }, { value: 'fissi', label: 'Costi fissi' }, { value: 'variabili', label: 'Costi variabili' }],
+  di: [{ value: 'totali', label: 'Costi totali' }, { value: 'diretti', label: 'Costi diretti' }, { value: 'indiretti', label: 'Costi indiretti' }],
 }
 
 type Deltas = Record<string, number[]>
@@ -54,15 +54,15 @@ const arrot = (n: number) => Math.round(n * 10) / 10
 export default function BudgetCosti({ navigate }: { navigate: (p: string) => void }) {
   const [struttura, setStruttura, opzioniStrutture] = useStrutturaPagina()
   const [anno, setAnno] = useState(String(new Date().getFullYear()))
-  const [famiglia, setFamiglia] = useState<Famiglia>('totali')
-  const [dettaglio, setDettaglio] = useState<Record<'fv' | 'di', Vista>>({ fv: 'fissi', di: 'diretti' })
+  const [famiglia, setFamiglia] = useState<Famiglia>('fv')
+  const [dettaglio, setDettaglio] = useState<Record<Famiglia, Vista>>({ fv: 'totali', di: 'totali' })
   const [deltas, setDeltas] = useState(deltasIniziali)
   const [aperti, setAperti] = useState<number[]>([])
   const [showSugg, setShowSugg] = useState(true)
   const [showStima, setShowStima] = useState(false)
   const rip = useRipartizioni()
 
-  const vista: Vista = famiglia === 'totali' ? 'totali' : dettaglio[famiglia]
+  const vista: Vista = dettaglio[famiglia]
   const nome = NOME_VISTA[vista]
   const a = Number(anno)
   const tipoStima: TipoStima | null = vista === 'variabili' || vista === 'diretti' ? vista : null
@@ -139,14 +139,18 @@ export default function BudgetCosti({ navigate }: { navigate: (p: string) => voi
         <div className="budget-costi__filters">
           <SelectField name="struttura" label="Strutture" value={struttura} onChange={e => setStruttura(e.target.value)}
             options={[{ value: 'Tutte le strutture', label: 'Tutte le strutture' }, ...opzioniStrutture]} className="budget-costi__struttura" />
-          <div className="budget-costi__costi">
-            <RadioGroup name="famiglia" label="Costi" options={FAMIGLIE} value={famiglia} onChange={v => setFamiglia(v as Famiglia)} />
-            <SelectField name="dettaglio" ariaLabel="Dettaglio dei costi" disabled={famiglia === 'totali'}
-              value={famiglia === 'totali' ? '' : dettaglio[famiglia]}
-              placeholder={famiglia === 'totali' ? 'Tutti i costi' : undefined}
-              options={famiglia === 'totali' ? [] : DETTAGLI[famiglia]}
-              onChange={e => famiglia !== 'totali' && setDettaglio(d => ({ ...d, [famiglia]: e.target.value as Vista }))}
-              className="budget-costi__dettaglio" />
+          {/* Costi: due radio, ognuna con la sua select (attiva solo la scelta) */}
+          <div className="budget-costi__costi" role="group" aria-label="Costi">
+            {FAMIGLIE.map((f, k) => (
+              <div key={f.value} className={`budget-costi__coppia ${famiglia === f.value ? 'budget-costi__coppia--on' : ''}`}>
+                <RadioGroup name="famiglia" label={k === 0 ? 'Costi' : '\u00a0'} options={[f]} value={famiglia}
+                  onChange={v => setFamiglia(v as Famiglia)} />
+                <SelectField name={`dettaglio-${f.value}`} ariaLabel={`${f.label}: dettaglio`} disabled={famiglia !== f.value}
+                  value={dettaglio[f.value]} options={DETTAGLI[f.value]}
+                  onChange={e => setDettaglio(d => ({ ...d, [f.value]: e.target.value as Vista }))}
+                  className="budget-costi__dettaglio" />
+              </div>
+            ))}
           </div>
           <SelectField name="anno" label="Anno" value={anno} onChange={e => setAnno(e.target.value)}
             options={ANNI.map(x => ({ value: x, label: x }))} className="budget-costi__anno" />

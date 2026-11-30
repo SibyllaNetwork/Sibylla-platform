@@ -25,15 +25,19 @@
   &__struttura
     width: 180px
 
-  // Costi: radio (totali | fissi e variabili | diretti e indiretti) + select
-  // del dettaglio, attiva quando la famiglia ne ha uno
+  // Costi: due coppie radio + select (Fissi e variabili | Diretti e indiretti)
   &__costi
     display: flex
     align-items: flex-end
-    gap: 12px
+    gap: 18px
+
+  &__coppia
+    display: flex
+    align-items: flex-end
+    gap: 8px
 
   &__dettaglio
-    width: 160px
+    width: 150px
 
   &__anno
     width: 90px
@@ -53,7 +57,7 @@
       width: 150px
 
     .budget-costi__dettaglio
-      width: 140px
+      width: 136px
 
     .budget-costi__actions .sib-btn
       padding-left: 10px
