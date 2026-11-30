@@ -138,12 +138,18 @@ const FORNITORI: { fornitore: string; categoria: CategoriaUscita; descrizione: s
   { fornitore: 'Idraulica Russo', categoria: 'Manutenzione', descrizione: 'Manutenzione impianti', base: 6_400, termini: 60, ogni: 30, spostabile: true, fineMese: true },
   { fornitore: 'Edil Sud Costruzioni', categoria: 'Lavori', descrizione: 'Ristrutturazione secondo piano (SAL)', base: 68_000, termini: 60, ogni: 30, spostabile: true },
   { fornitore: 'Cantina Valle dell\'Etna', categoria: 'Fornitori', descrizione: 'Vini e bevande', base: 11_300, termini: 60, ogni: 20, spostabile: true, fineMese: true },
+  // Pochi fornitori concedono 90 giorni: le loro fatture finiscono oltre i 60
+  { fornitore: 'Arredi Mediterraneo', categoria: 'Fornitori', descrizione: 'Arredi e tessili camere', base: 26_000, termini: 90, ogni: 30, spostabile: true, fineMese: true },
+  { fornitore: 'Tecno Impianti Sud', categoria: 'Manutenzione', descrizione: 'Canone climatizzazione', base: 8_700, termini: 90, ogni: 30, spostabile: true },
   { fornitore: 'Personale', categoria: 'Personale', descrizione: 'Stipendi del mese', base: 185_000, termini: 0, ogni: 30, spostabile: false, giorno: 27 },
   { fornitore: 'Agenzia delle Entrate', categoria: 'Fiscale', descrizione: 'F24: contributi e ritenute', base: 72_000, termini: 0, ogni: 30, spostabile: false, giorno: 16 },
   { fornitore: 'Intesa Sanpaolo', categoria: 'Finanziamenti', descrizione: 'Rata mutuo ristrutturazione', base: 24_500, termini: 0, ogni: 30, spostabile: false, giorno: 30 },
 ]
 
-const ORIZZONTE = 60
+/** Fin dove arrivano incassi e scadenze generati (la pianificazione uscite guarda fino a 90 giorni). */
+const ORIZZONTE = 90
+/** Orizzonte della previsione del grafico principale. */
+const PREVISIONE = 60
 
 export function generaCassa(struttura: string): DatiCassa {
   const seme = hash(struttura)
@@ -151,7 +157,7 @@ export function generaCassa(struttura: string): DatiCassa {
   const t = oggi()
   let k = 0
 
-  // Incassi: occorrenze da 30 giorni fa a 60 giorni avanti
+  // Incassi: occorrenze da 40 giorni fa a 90 giorni avanti
   const incassi: Incasso[] = []
   CLIENTI.forEach((c: any, ci: number) => {
     const passo = c.ricorrenza === 'quindicinale' ? 15 : 30
@@ -180,10 +186,10 @@ export function generaCassa(struttura: string): DatiCassa {
     void passo
   })
 
-  // Uscite: fatture già ricevute (scadenze da oggi a 60 giorni) + scadenze fisse
+  // Uscite: fatture già ricevute (scadenze da oggi a 90 giorni) + scadenze fisse
   const uscite: Uscita[] = []
   FORNITORI.forEach((f, fi) => {
-    for (let d = -60; d <= ORIZZONTE; d++) {
+    for (let d = -ORIZZONTE; d <= ORIZZONTE; d++) {
       const data = piuGiorni(t, d)
       if (f.giorno !== undefined) {
         if (data.getDate() !== Math.min(f.giorno, 28) || d < 0) continue
@@ -285,7 +291,7 @@ export interface PuntoProiezione {
 export const dataIncasso = (i: Incasso, oggiIso: string) =>
   i.stato === 'in-ritardo' ? iso(piuGiorni(daIso(oggiIso), 7)) : i.stimata < oggiIso ? oggiIso : i.stimata
 
-export function proietta(d: DatiCassa, piano: Record<string, string>, giorni = ORIZZONTE): PuntoProiezione[] {
+export function proietta(d: DatiCassa, piano: Record<string, string>, giorni = PREVISIONE): PuntoProiezione[] {
   const t = iso(oggi())
   const punti: PuntoProiezione[] = []
   let saldo = d.liquidita

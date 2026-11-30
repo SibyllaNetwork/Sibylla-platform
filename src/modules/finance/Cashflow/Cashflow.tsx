@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
   Area, AreaChart, Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer,
   Tooltip as RTooltip, XAxis, YAxis,
@@ -8,7 +8,7 @@ import Modal from '../../../core/components/Modal'
 import Tooltip from '../../../core/components/Tooltip'
 import TruncatedText from '../../../core/components/TruncatedText'
 import VistaSwitch from '../../../core/components/VistaSwitch'
-import { DatePickerField, SelectField } from '../../../core/components/form'
+import { DatePickerField, InputField, SelectField } from '../../../core/components/form'
 import { toast } from '../../../core/components/Toast/useToast'
 import { CHART, ChartCard, ChartTooltip, fmtAxisNum, gridProps, reducedMotion, series, useFitRows } from '../../../core/bi'
 import { useStrutturaPagina } from '../../../hooks/useStrutturaCorrente'
@@ -29,14 +29,23 @@ import './Cashflow.sass'
 //       scadenza, per livellare i picchi (in produzione → Business Central)
 //  Sotto: liquidità reale vs stimata degli ultimi 30 giorni e prevista per i
 //  prossimi 60 con il piano corrente, e i prossimi movimenti.
+//  Accanto a Struttura la Soglia di sicurezza: la decide il responsabile; se la
+//  liquidità effettiva la raggiunge parte una notifica nel Centro notifiche.
 
-type Box = 'conti' | 'termometro' | 'incassi' | 'uscite' | null
-type Orizzonte = '7' | '10' | '30' | '50'
-const ORIZZONTI = [
+type Box = 'conti' | 'termometro' | 'incassi' | 'uscite' | 'soglia' | null
+type Orizzonte = '7' | '10' | '30' | '50' | '60' | '90'
+const ORIZZONTI: { value: Orizzonte; label: string; icon: string }[] = [
   { value: '7' as const, label: 'Prossima settimana', icon: 'fa-calendar-week' },
   { value: '10' as const, label: '10 giorni', icon: 'fa-calendar-day' },
   { value: '30' as const, label: '30 giorni', icon: 'fa-calendar-days' },
   { value: '50' as const, label: '50 giorni', icon: 'fa-calendar' },
+]
+// Le uscite guardano più lontano: qualche fornitore paga a 60 o 90 giorni
+const ORIZZONTI_USCITE: { value: Orizzonte; label: string; icon: string }[] = [
+  { value: '10', label: '10 giorni', icon: 'fa-calendar-day' },
+  { value: '30', label: '30 giorni', icon: 'fa-calendar-days' },
+  { value: '60', label: '60 giorni', icon: 'fa-calendar' },
+  { value: '90', label: '90 giorni', icon: 'fa-calendar-range' },
 ]
 
 export default function Cashflow({ navigate: _navigate }: { navigate: (p: string) => void }) {
@@ -44,6 +53,9 @@ export default function Cashflow({ navigate: _navigate }: { navigate: (p: string
   const d = useMemo(() => generaCassa(struttura), [struttura])
   const piano = useCashflowStore(s => s.piani[struttura]) ?? NESSUN_PIANO
   const [aperto, setAperto] = useState<Box>(null)
+  const sogliaUtente = useCashflowStore(s => s.soglie[struttura])
+  const verificaSoglia = useCashflowStore(s => s.verificaSoglia)
+  const soglia = sogliaUtente ?? d.soglia
 
   const oggiIso = iso(oggi())
   const fra30 = iso(piuGiorni(oggi(), 30))
@@ -56,16 +68,30 @@ export default function Cashflow({ navigate: _navigate }: { navigate: (p: string
   const picco = proiezione.slice(0, 31).reduce((m, p) => (p.uscite > m.uscite ? p : m), proiezione[0])
   const minimo = proiezione.reduce((m, p) => (p.saldo < m.saldo ? p : m), proiezione[0])
 
+  // Liquidità effettiva alla soglia → notifica (una al giorno per struttura e soglia)
+  useEffect(() => {
+    if (verificaSoglia(struttura, d.liquidita, soglia, oggiIso)) {
+      toast.warning(`La liquidità su tutti i conti (${eur(d.liquidita)}) è arrivata alla soglia di sicurezza di ${eur(soglia)}.`, 'Cassa alla soglia di sicurezza')
+    }
+  }, [struttura, d.liquidita, soglia, oggiIso, verificaSoglia])
+
   return (
     <div className="cfl">
       <PageHead
         title="Cashflow"
         subtitle="Liquidità reale, stime e pianificazione di incassi e uscite"
-        actions={(
-          <SelectField name="cfl-struttura" label="Struttura" value={struttura} options={opzioni}
-            onChange={e => setStruttura(e.target.value)} className="cfl__struttura" />
-        )}
       />
+
+      <div className="cfl__toolbar">
+        <SelectField name="cfl-struttura" label="Struttura" value={struttura} options={opzioni}
+          onChange={e => setStruttura(e.target.value)} className="cfl__struttura" />
+        <Tooltip text="Sotto questa liquidità arriva una notifica">
+          <button type="button" className={`sib-btn sib-btn--secondary cfl__soglia-btn ${d.liquidita <= soglia ? 'cfl__soglia-btn--allarme' : ''}`} onClick={() => setAperto('soglia')}>
+            <i className="fa-solid fa-shield-halved" aria-hidden="true" />Soglia di sicurezza
+            <span className="cfl__soglia-val">{eur(soglia)}</span>
+          </button>
+        </Tooltip>
+      </div>
 
       <div className="cfl__box">
         {/* 1 · Liquidità effettiva */}
@@ -87,7 +113,17 @@ export default function Cashflow({ navigate: _navigate }: { navigate: (p: string
             {livello.chiave === 'ottimo' && <span className="cfl__stelle" aria-hidden="true">★★★</span>}
           </span>
           <Termometro scarto={livello.scarto} />
-          <span className="cfl__card-sub">Stimata {eur(d.attesa)} · reale {eur(d.liquidita)} ({segnoPct(livello.scarto)})</span>
+          <span className="cfl__confronto">
+            <span className="cfl__confronto-voce">
+              <span className="cfl__confronto-lbl">Stimata</span>
+              <span className="cfl__confronto-val">{eur(d.attesa)}</span>
+            </span>
+            <span className="cfl__confronto-voce">
+              <span className="cfl__confronto-lbl">Reale</span>
+              <span className="cfl__confronto-val cfl__confronto-val--reale">{eur(d.liquidita)}</span>
+            </span>
+            <span className={`cfl__confronto-scarto ${livello.scarto < 0 ? 'cfl__out' : 'cfl__in'}`}>{segnoPct(livello.scarto)}</span>
+          </span>
           <span className="cfl__card-cta">Perché <i className="fa-solid fa-chevron-right" aria-hidden="true" /></span>
         </button>
 
@@ -122,7 +158,7 @@ export default function Cashflow({ navigate: _navigate }: { navigate: (p: string
             { key: 'prevista', name: 'Prevista', color: CHART.forecast, dashed: true },
             { key: 'mov', name: 'Incassi / uscite', color: CHART.good },
           ]}>
-          <GraficoLiquidita d={d} proiezione={proiezione} />
+          <GraficoLiquidita d={d} proiezione={proiezione} soglia={soglia} />
         </ChartCard>
         <ChartCard index={1} className="cfl__chart" bodyClassName="cfl__mov-body" title="Prossimi movimenti" subtitle="Con il saldo previsto dopo ogni giorno">
           <ProssimiMovimenti d={d} piano={piano} proiezione={proiezione} />
@@ -138,7 +174,8 @@ export default function Cashflow({ navigate: _navigate }: { navigate: (p: string
       <ModaleConti d={d} open={aperto === 'conti'} onClose={() => setAperto(null)} />
       <ModaleTermometro d={d} open={aperto === 'termometro'} onClose={() => setAperto(null)} />
       <ModaleIncassi d={d} struttura={struttura} open={aperto === 'incassi'} onClose={() => setAperto(null)} />
-      <ModaleUscite d={d} struttura={struttura} piano={piano} open={aperto === 'uscite'} onClose={() => setAperto(null)} />
+      <ModaleUscite d={d} struttura={struttura} piano={piano} soglia={soglia} open={aperto === 'uscite'} onClose={() => setAperto(null)} />
+      <ModaleSoglia d={d} struttura={struttura} soglia={soglia} proposta={d.soglia} minimo={minimo} open={aperto === 'soglia'} onClose={() => setAperto(null)} />
     </div>
   )
 }
@@ -167,7 +204,7 @@ function Termometro({ scarto, grande }: { scarto: number; grande?: boolean }) {
 }
 
 // ── Grafico principale ───────────────────────────────────────────────────────
-function GraficoLiquidita({ d, proiezione }: { d: DatiCassa; proiezione: ReturnType<typeof proietta> }) {
+function GraficoLiquidita({ d, proiezione, soglia }: { d: DatiCassa; proiezione: ReturnType<typeof proietta>; soglia: number }) {
   const anim = !reducedMotion()
   const dati = useMemo(() => [
     ...d.storico.slice(0, -1).map(s => ({ data: s.data, reale: s.reale, stimata: s.stimata })),
@@ -191,8 +228,8 @@ function GraficoLiquidita({ d, proiezione }: { d: DatiCassa; proiezione: ReturnT
         <YAxis yAxisId="mov" orientation="right" tickFormatter={fmtAxisNum} tick={{ fontSize: 10, fill: CHART.inkMuted }} tickLine={false} axisLine={false} width={42} />
         <RTooltip content={<TipData names={{ reale: 'Reale', stimata: 'Stimata', prevista: 'Prevista', incassi: 'Incassi', uscite: 'Uscite' }}
           format={v => eur(v)} />} />
-        <ReferenceLine yAxisId="saldo" y={d.soglia} stroke={CHART.bad} strokeDasharray="4 4"
-          label={{ value: `Soglia di sicurezza ${eur(d.soglia)}`, position: 'insideBottomLeft', fontSize: 10, fill: CHART.bad }} />
+        <ReferenceLine yAxisId="saldo" y={soglia} stroke={CHART.bad} strokeDasharray="4 4"
+          label={{ value: `Soglia di sicurezza ${eur(soglia)}`, position: 'insideBottomLeft', fontSize: 10, fill: CHART.bad }} />
         <ReferenceLine yAxisId="saldo" x={oggiIso} stroke={CHART.axis} label={{ value: 'Oggi', position: 'insideTopRight', fontSize: 10, fill: CHART.inkMuted }} />
         <Bar yAxisId="mov" dataKey="incassi" fill={CHART.good} opacity={0.55} barSize={4} isAnimationActive={anim} />
         <Bar yAxisId="mov" dataKey="uscite" fill={CHART.bad} opacity={0.45} barSize={4} isAnimationActive={anim} />
@@ -417,8 +454,8 @@ function ModaleIncassi({ d, struttura, open, onClose }: { d: DatiCassa; struttur
 }
 
 // ── 4 · Uscite ───────────────────────────────────────────────────────────────
-function ModaleUscite({ d, struttura, piano, open, onClose }: {
-  d: DatiCassa; struttura: string; piano: Record<string, string>; open: boolean; onClose: () => void
+function ModaleUscite({ d, struttura, piano, soglia, open, onClose }: {
+  d: DatiCassa; struttura: string; piano: Record<string, string>; soglia: number; open: boolean; onClose: () => void
 }) {
   const [oriz, setOriz] = useState<Orizzonte>('30')
   const pianifica = useCashflowStore(s => s.pianifica)
@@ -450,7 +487,7 @@ function ModaleUscite({ d, struttura, piano, open, onClose }: {
     <Modal open={open} onClose={onClose} title="Pianificazione uscite" size="xl">
       <div className="cfl-mod">
         <div className="cfl-mod__barra">
-          <VistaSwitch value={oriz} options={ORIZZONTI} onChange={setOriz} ariaLabel="Orizzonte" />
+          <VistaSwitch value={oriz} options={ORIZZONTI_USCITE} onChange={setOriz} ariaLabel="Orizzonte" />
           <span className="cfl-mod__azioni">
             <button type="button" className="sib-btn sib-btn--secondary sib-btn--sm" onClick={() => {
               applicaPiano(struttura, distribuisci(d, giorni))
@@ -479,7 +516,7 @@ function ModaleUscite({ d, struttura, piano, open, onClose }: {
           <dl className="cfl-mod__kpi">
             <div><dt>Uscite nel periodo</dt><dd className="cfl__out">−{eur(tot)}</dd></div>
             <div><dt>Picco giornaliero</dt><dd>{eur(piccoPiano)}{piccoPiano < piccoScad && <span className="cfl__in cfl-mod__meglio"> (era {eur(piccoScad)})</span>}</dd></div>
-            <div><dt>Liquidità minima prevista</dt><dd className={minimo < d.soglia ? 'cfl__out' : ''}>{eur(minimo)}</dd></div>
+            <div><dt>Liquidità minima prevista</dt><dd className={minimo < soglia ? 'cfl__out' : ''}>{eur(minimo)}</dd></div>
             <div><dt>Pagamenti spostati</dt><dd>{spostate}</dd></div>
           </dl>
         </div>
@@ -543,3 +580,62 @@ function ModaleUscite({ d, struttura, piano, open, onClose }: {
   )
 }
 
+// ── Soglia di sicurezza ──────────────────────────────────────────────────────
+const SOGLIE_RAPIDE = [100_000, 200_000, 500_000]
+
+function ModaleSoglia({ d, struttura, soglia, proposta, minimo, open, onClose }: {
+  d: DatiCassa; struttura: string; soglia: number; proposta: number; minimo: { data: string; saldo: number }; open: boolean; onClose: () => void
+}) {
+  const impostaSoglia = useCashflowStore(s => s.impostaSoglia)
+  const [valore, setValore] = useState(String(soglia))
+  useEffect(() => { if (open) setValore(String(soglia)) }, [open, soglia])
+  const n = Number(valore.replace(/\./g, '').replace(',', '.'))
+  const ok = isFinite(n) && n > 0
+
+  function salva() {
+    if (!ok) return
+    impostaSoglia(struttura, Math.round(n))
+    toast.success(`Sotto ${eurPieno(n)} di liquidità su tutti i conti arriverà una notifica.`, 'Soglia di sicurezza salvata')
+    onClose()
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="Soglia di sicurezza" size="sm">
+      <div className="cfl-soglia">
+        <p className="cfl-soglia__intro">
+          La liquidità minima sotto cui la cassa non deve mai scendere, sommando tutti i conti collegati di {struttura}.
+          Se la liquidità effettiva la raggiunge, a te e all'amministrazione arriva una notifica nel Centro notifiche.
+        </p>
+        <InputField name="cfl-soglia" label="Soglia (€)" type="number" min={0} step={10000} value={valore}
+          onChange={e => setValore(e.target.value)} error={ok ? undefined : 'Inserisci un importo maggiore di zero'} />
+        <div className="cfl-soglia__rapide">
+          {SOGLIE_RAPIDE.map(v => (
+            <button key={v} type="button" className={`sib-btn sib-btn--ghost sib-btn--sm ${n === v ? 'cfl-soglia__rapida--on' : ''}`} onClick={() => setValore(String(v))}>
+              {eur(v)}
+            </button>
+          ))}
+          <button type="button" className="sib-btn sib-btn--ghost sib-btn--sm" onClick={() => setValore(String(proposta))}>
+            Proposta dal sistema ({eur(proposta)})
+          </button>
+        </div>
+        <dl className="cfl-soglia__dati">
+          <div><dt>Liquidità effettiva oggi</dt><dd>{eurPieno(d.liquidita)}</dd></div>
+          <div>
+            <dt>Punto più basso previsto</dt>
+            <dd className={ok && minimo.saldo <= n ? 'cfl__out' : ''}>{eurPieno(minimo.saldo)} il {dataBreve(minimo.data)}</dd>
+          </div>
+        </dl>
+        {ok && d.liquidita <= n && (
+          <p className="cfl-soglia__avviso"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />La liquidità di oggi è già sotto questa soglia: la notifica partirà subito.</p>
+        )}
+        {ok && d.liquidita > n && minimo.saldo <= n && (
+          <p className="cfl-soglia__avviso"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />Con il piano attuale la cassa toccherà la soglia il {dataBreve(minimo.data)}: valuta di spostare qualche pagamento.</p>
+        )}
+        <div className="cfl-soglia__azioni">
+          <button type="button" className="sib-btn sib-btn--ghost" onClick={onClose}>Annulla</button>
+          <button type="button" className="sib-btn sib-btn--primary" disabled={!ok} onClick={salva}>Salva</button>
+        </div>
+      </div>
+    </Modal>
+  )
+}

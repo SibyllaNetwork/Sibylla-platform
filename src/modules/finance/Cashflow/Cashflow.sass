@@ -16,6 +16,67 @@
   &__struttura
     width: 220px
 
+  // Struttura a sinistra, accanto la soglia di sicurezza
+  &__toolbar
+    display: flex
+    align-items: flex-end
+    gap: 12px
+    flex-wrap: wrap
+
+  &__soglia-btn
+    display: inline-flex
+    align-items: center
+    gap: 8px
+    height: 34px
+
+    i
+      color: $error
+
+    &--allarme
+      border-color: $error
+      color: $error
+
+  &__soglia-val
+    font-weight: 700
+    font-variant-numeric: tabular-nums
+
+  // Box 2: stimata e reale in evidenza, affiancate
+  &__confronto
+    display: flex
+    align-items: flex-end
+    gap: 14px
+    width: 100%
+    margin-top: 2px
+
+  &__confronto-voce
+    display: flex
+    flex-direction: column
+    min-width: 0
+
+  &__confronto-lbl
+    font-size: 11px
+    font-weight: 600
+    color: $text-inactive
+
+  &__confronto-val
+    font-family: 'Poppins', sans-serif
+    font-size: 17px
+    font-weight: 700
+    line-height: 1.2
+    color: $text-inactive
+    font-variant-numeric: tabular-nums
+    white-space: nowrap
+
+    &--reale
+      color: $text-active
+
+  &__confronto-scarto
+    margin-left: auto
+    font-size: 13px
+    font-weight: 700
+    font-variant-numeric: tabular-nums
+    white-space: nowrap
+
   // ── Box ────────────────────────────────────────────────────────────────────
   &__box
     display: grid
@@ -620,3 +681,63 @@
 
   .cfl__mov-saldo
     display: none
+
+// ─── Modale soglia di sicurezza ──────────────────────────────────────────────
+.cfl-soglia
+  display: flex
+  flex-direction: column
+  gap: 12px
+
+  &__intro
+    margin: 0
+    font-size: 13px
+    line-height: 1.45
+    color: $text-inactive
+
+  &__rapide
+    display: flex
+    flex-wrap: wrap
+    gap: 6px
+
+  // due classi: deve vincere su .sib-btn--ghost
+  &__rapide &__rapida--on
+    color: $primary
+    font-weight: 700
+    text-decoration: underline
+
+  &__dati
+    display: flex
+    flex-direction: column
+    gap: 6px
+    margin: 0
+    padding: 10px 0 0
+    border-top: 1px solid $border
+
+    div
+      display: flex
+      justify-content: space-between
+      gap: 12px
+      font-size: 13px
+
+    dt
+      color: $text-inactive
+
+    dd
+      margin: 0
+      font-weight: 700
+      font-variant-numeric: tabular-nums
+      color: $text-active
+
+  &__avviso
+    display: flex
+    align-items: flex-start
+    gap: 8px
+    margin: 0
+    font-size: 12px
+    font-weight: 600
+    color: $error
+
+  &__azioni
+    display: flex
+    justify-content: flex-end
+    gap: 8px

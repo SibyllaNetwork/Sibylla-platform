@@ -273,6 +273,29 @@ export default function CentroNotifiche({ navigate }: { navigate: (p: string) =>
     })
   }, [solleciti])
 
+  // Liquidità arrivata alla soglia di sicurezza impostata nella pagina Cashflow.
+  const allarmiSoglia = useCashflowStore((s) => s.allarmiSoglia)
+  const sogliaNotifs: NotificaUI[] = useMemo(() => {
+    const today = new Date()
+    return allarmiSoglia.map((x, i) => {
+      const d = new Date(x.inviatoIl)
+      const sameDay = d.toDateString() === today.toDateString()
+      const sameMonth = d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth()
+      const eur = (n: number) => `${Math.round(n).toLocaleString('it-IT')} €`
+      return {
+        id: 965000 + i,
+        sev: 'error' as const,
+        title: 'Cassa alla soglia di sicurezza',
+        text: `${x.struttura}: la liquidità su tutti i conti è ${eur(x.liquidita)}, alla soglia di sicurezza di ${eur(x.soglia)}. Verifica i pagamenti in uscita.`,
+        ref: x.struttura,
+        date: `${WEEKDAYS[d.getDay()]} ${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]}`,
+        time: d.toTimeString().slice(0, 5),
+        group: (sameDay ? 'oggi' : sameMonth ? 'mese-corrente' : 'precedenti') as NotificaUI['group'],
+        read: false,
+      }
+    })
+  }, [allarmiSoglia])
+
   // Pagamenti con carta dei preventivi di soggiorno → autorizzato / rifiutato.
   const preventivi = usePreventiviSoggiornoStore((s) => s.preventivi)
   const pagamentiNotifs: NotificaUI[] = useMemo(() => {
@@ -491,8 +514,8 @@ export default function CentroNotifiche({ navigate }: { navigate: (p: string) =>
   }
 
   const allNotifications = useMemo(
-    () => [...ritardoNotifs, ...turniNotifs, ...pagamentiNotifs, ...vccNotifs, ...cityTaxNotifs, ...reportNotifs, ...efficienzaNotifs, ...praticheNotifs, ...richiesteNotifs, ...sollecitiNotifs, ...items],
-    [sollecitiNotifs, ritardoNotifs, turniNotifs, pagamentiNotifs, vccNotifs, cityTaxNotifs, reportNotifs, efficienzaNotifs, praticheNotifs, richiesteNotifs, items],
+    () => [...ritardoNotifs, ...turniNotifs, ...pagamentiNotifs, ...vccNotifs, ...cityTaxNotifs, ...reportNotifs, ...efficienzaNotifs, ...praticheNotifs, ...richiesteNotifs, ...sollecitiNotifs, ...sogliaNotifs, ...items],
+    [sollecitiNotifs, sogliaNotifs, ritardoNotifs, turniNotifs, pagamentiNotifs, vccNotifs, cityTaxNotifs, reportNotifs, efficienzaNotifs, praticheNotifs, richiesteNotifs, items],
   )
   const initialReadIds = useMemo(
     () => allNotifications.filter((n) => n.read).map((n) => n.id),
