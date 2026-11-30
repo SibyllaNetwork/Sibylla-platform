@@ -5,6 +5,11 @@ import { SearchField, SelectField, CheckboxField } from '../../../core/component
 import { Donut } from '../../sales/distribution/_charts/Donut'
 import { AreaTrend, type SeriesPoint } from '../../sales/distribution/_charts/AreaTrend'
 import { HBars, type HBar } from '../../sales/distribution/_charts/HBars'
+import Modal from '../../../core/components/Modal'
+import { toast } from '../../../core/components/Toast/useToast'
+import { prezzoCliente, useCervedStore } from '../../../store/useCervedStore'
+import { useStrutturaCorrente } from '../../../hooks/useStrutturaCorrente'
+import { DocCerved, documentiDisponibili, scaricaDocumentoSibylla } from './documentiCerved'
 import './BenchmarkFinanziario.sass'
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
@@ -84,7 +89,7 @@ const DB: Soggetto[] = [
 
 // ─── COMPONENT ────────────────────────────────────────────────────────────────
 
-export default function BenchmarkFinanziario(_props: { navigate?: (p: string) => void } = {}) {
+export default function BenchmarkFinanziario({ navigate }: { navigate?: (p: string) => void } = {}) {
   const [query, setQuery] = useState('')
   const [tipo, setTipo] = useState<'entrambe' | Tipo>('azienda')
   const [includiCessate, setIncludiCessate] = useState(false)
@@ -118,16 +123,16 @@ export default function BenchmarkFinanziario(_props: { navigate?: (p: string) =>
         <div className="bench-fin__field bench-fin__check">
           <CheckboxField name="cessate" label="Includi attività cessate" checked={includiCessate} onChange={(e) => setIncludiCessate(e.target.checked)} />
         </div>
-        <div className="bench-fin__powered"><i className="fa-light fa-database" /> Fonte: databank imprese</div>
+        <div className="bench-fin__powered"><i className="fa-light fa-database" /> Fonte: Cerved</div>
       </div>
 
       {/* ─── Risultati / Report ─────────────────────────────────────────────── */}
       {selected ? (
-        <Report soggetto={selected} onBack={() => setSelected(null)} />
+        <Report soggetto={selected} onBack={() => setSelected(null)} navigate={navigate} />
       ) : query.trim() === '' ? (
         <div className="bench-fin__hint">
           <i className="fa-light fa-magnifying-glass-chart" />
-          <p>Inserisci il nome di un'azienda (o le iniziali) per interrogare il databank imprese e generare il report finanziario.</p>
+          <p>Inserisci il nome di un'azienda (o le iniziali) per interrogare Cerved, generare il report finanziario e vedere i documenti scaricabili.</p>
         </div>
       ) : (
         <div className="bench-fin__results">
@@ -156,7 +161,7 @@ export default function BenchmarkFinanziario(_props: { navigate?: (p: string) =>
 
 // ─── REPORT ───────────────────────────────────────────────────────────────────
 
-function Report({ soggetto: s, onBack }: { soggetto: Soggetto; onBack: () => void }) {
+function Report({ soggetto: s, onBack, navigate }: { soggetto: Soggetto; onBack: () => void; navigate?: (p: string) => void }) {
   const trend: SeriesPoint[] = ANNI.map((a, i) => ({ x: a, y: s.fatturatoTrend[i] }))
   const indiciBars: HBar[] = [
     { label: 'Liquidità',     value: s.indici.liquidita,    color: '#5C9CD4', format: (v) => `${v}/100` },
@@ -246,6 +251,106 @@ function Report({ soggetto: s, onBack }: { soggetto: Soggetto; onBack: () => voi
       <div className={'bench-fin__insight bench-fin__insight--' + s.rischio}>
         <i className="fa-solid fa-lightbulb" /> {insight}
       </div>
+
+      <DocumentiCerved soggetto={s} navigate={navigate} />
+    </div>
+  )
+}
+
+// ─── DOCUMENTI CERVED ────────────────────────────────────────────────────────
+// Elenco dei documenti disponibili per il soggetto. Il prezzo ribalta il costo
+// Cerved col markup dell'Amministrazione piattaforma; si paga col wallet
+// aziendale (l'importo va al Wallet Sibylla) e si scarica il PDF rielaborato
+// su carta intestata Sibylla. Un documento già acquistato si riscarica gratis.
+
+const fmtPrezzo = (n: number) => `${n.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+
+function DocumentiCerved({ soggetto: s, navigate }: { soggetto: Soggetto; navigate?: (p: string) => void }) {
+  const { markupPct, saldoWallet, acquisti, acquista } = useCervedStore()
+  const { struttura: cliente } = useStrutturaCorrente()
+  const [daAcquistare, setDaAcquistare] = useState<DocCerved | null>(null)
+  const docs = documentiDisponibili(s)
+  const giaAcquistato = (d: DocCerved) => acquisti.some(a => a.azienda === s.ragioneSociale && a.documento === d.nome)
+
+  function conferma() {
+    const d = daAcquistare
+    if (!d) return
+    const prezzo = prezzoCliente(d.costo, markupPct)
+    const ok = acquista({ cliente, azienda: s.ragioneSociale, documento: d.nome, costoCerved: d.costo, markupPct, prezzo })
+    if (!ok) { toast.error('Il saldo del wallet aziendale non basta: ricaricalo e riprova.', 'Saldo insufficiente'); return }
+    scaricaDocumentoSibylla(s, d)
+    toast.success(`${fmtPrezzo(prezzo)} addebitati sul wallet aziendale. Il documento rielaborato è in download.`, 'Documento acquistato')
+    setDaAcquistare(null)
+  }
+
+  const prezzo = daAcquistare ? prezzoCliente(daAcquistare.costo, markupPct) : 0
+  return (
+    <div className="bench-fin__card bench-fin__docs">
+      <div className="bench-fin__docs-head">
+        <div>
+          <div className="bench-fin__card-title">Documenti disponibili</div>
+          <p className="bench-fin__docs-sub">Fonte Cerved, rielaborati da Sibylla Platform su carta intestata. Non tutte le aziende hanno tutti i documenti.</p>
+        </div>
+        <span className="bench-fin__wallet">
+          <i className="fa-solid fa-wallet" aria-hidden="true" /> Wallet aziendale <strong>{fmtPrezzo(saldoWallet)}</strong>
+          {navigate && (
+            <button type="button" className="bench-fin__link" onClick={() => navigate('portafoglio-aziendale')}>Ricarica</button>
+          )}
+        </span>
+      </div>
+      <ul className="bench-fin__doclist">
+        {docs.map(d => {
+          const preso = giaAcquistato(d)
+          return (
+            <li key={d.id} className="bench-fin__doc">
+              <i className={`fa-solid ${d.icona} bench-fin__doc-ico`} aria-hidden="true" />
+              <span className="bench-fin__doc-body">
+                <span className="bench-fin__doc-nome">{d.nome}</span>
+                <span className="bench-fin__doc-desc">{d.descrizione}</span>
+              </span>
+              {preso ? (
+                <>
+                  <span className="bench-fin__doc-stato"><i className="fa-solid fa-circle-check" aria-hidden="true" /> Acquistato</span>
+                  <button type="button" className="sib-btn sib-btn--secondary sib-btn--sm" onClick={() => scaricaDocumentoSibylla(s, d)}>
+                    <i className="fa-solid fa-download" aria-hidden="true" /> Scarica
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="bench-fin__doc-prezzo">{fmtPrezzo(prezzoCliente(d.costo, markupPct))}</span>
+                  <button type="button" className="sib-btn sib-btn--primary sib-btn--sm" onClick={() => setDaAcquistare(d)}>
+                    <i className="fa-solid fa-cart-shopping" aria-hidden="true" /> Acquista
+                  </button>
+                </>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+
+      <Modal open={!!daAcquistare} onClose={() => setDaAcquistare(null)} title="Acquista documento" size="sm">
+        {daAcquistare && (
+          <div className="bench-fin__acq">
+            <p className="bench-fin__acq-intro">
+              <strong>{daAcquistare.nome}</strong> di {s.ragioneSociale}: lo ricevi rielaborato da Sibylla Platform, in PDF su carta intestata.
+            </p>
+            <dl className="bench-fin__acq-dati">
+              <div><dt>Prezzo</dt><dd>{fmtPrezzo(prezzo)}</dd></div>
+              <div><dt>Pagamento</dt><dd><i className="fa-solid fa-wallet" aria-hidden="true" /> Wallet aziendale → Wallet Sibylla</dd></div>
+              <div><dt>Saldo dopo l'acquisto</dt><dd className={saldoWallet < prezzo ? 'bench-fin__neg' : ''}>{fmtPrezzo(saldoWallet - prezzo)}</dd></div>
+            </dl>
+            {saldoWallet < prezzo && (
+              <p className="bench-fin__acq-ko"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> Saldo insufficiente: ricarica il wallet aziendale.</p>
+            )}
+            <div className="bench-fin__acq-azioni">
+              <button type="button" className="sib-btn sib-btn--ghost" onClick={() => setDaAcquistare(null)}>Annulla</button>
+              <button type="button" className="sib-btn sib-btn--primary" disabled={saldoWallet < prezzo} onClick={conferma}>
+                <i className="fa-solid fa-wallet" aria-hidden="true" /> Paga e scarica
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }

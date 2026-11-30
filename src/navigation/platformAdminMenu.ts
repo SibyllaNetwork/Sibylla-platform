@@ -37,6 +37,7 @@ export const PLATFORM_ADMIN_MENU: PAGroup[] = [
       { id: 'pa-commissione-dinamica', label: 'Commissione Dinamica',     page: 'pa-commissione-dinamica' },
       { id: 'pa-wallet-sibylla',       label: 'Wallet Sibylla',           page: 'pa-wallet-sibylla' },
       { id: 'pa-vcc-emesse',           label: 'VCC emesse',               page: 'pa-vcc-emesse' },
+      { id: 'pa-servizi-dati',         label: 'Servizi dati · Cerved',    page: 'pa-servizi-dati' },
     ],
   },
   {
