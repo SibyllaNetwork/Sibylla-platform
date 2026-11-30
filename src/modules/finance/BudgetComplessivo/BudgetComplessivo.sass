@@ -9,23 +9,137 @@
     align-self: flex-start
 
   // ── Toolbar ──────────────────────────────────────────────────────
+  // Una riga sola: sui portatili si stringono le misure (container query)
   &__toolbar
     display: flex
     align-items: flex-end
     justify-content: space-between
     gap: 16px
-    flex-wrap: wrap
+    flex-wrap: nowrap
+    container-type: inline-size
 
   &__filters
     display: flex
     align-items: flex-end
     gap: 14px
-    flex-wrap: wrap
+    flex-wrap: nowrap
+    min-width: 0
+
+  &__struttura
+    width: 190px
+
+  &__scenario
+    width: 190px
+
+  &__anno
+    width: 90px
+
+  &__split
+    display: flex
+    flex-direction: column
+    gap: 4px
+
+  &__lbl
+    font-family: 'Poppins', sans-serif
+    font-size: 12px
+    font-weight: 600
+    color: $primary
 
   &__actions
+    flex: none
     display: inline-flex
     align-items: flex-end
     gap: 8px
+
+    .sib-btn--icon i
+      color: $primary
+      font-size: 16px
+
+  // ── Voci con baffetto (accordion) ────────────────────────────────
+  &__voce-cell
+    display: flex
+    align-items: center
+    gap: 8px
+    min-width: 0
+
+  &__baffo
+    flex: none
+    display: inline-flex
+    align-items: center
+    justify-content: center
+    width: 22px
+    height: 22px
+    padding: 0
+    border: 1px solid $primary-200
+    border-radius: 6px
+    background: var(--color-surface)
+    color: $primary
+    font-size: 10px
+    cursor: pointer
+
+    &:hover,
+    &[aria-expanded="true"]
+      background: $primary
+      border-color: $primary
+      color: $white
+
+  &__baffo--voce[aria-expanded="true"]
+    background: $primary-50
+    color: $primary
+
+  // Rientri: totale → voce → dettaglio
+  &__pl td.bc__voce--l1
+    padding-left: 22px
+
+  &__pl td.bc__voce--l2
+    padding-left: 52px
+    font-size: 12px
+    color: $text-inactive
+
+  &__row--dett td
+    background: var(--color-surface)
+    font-size: 12px
+
+  &__row--link td.bc__link-cell
+    padding: 4px 8px 8px 52px
+    background: var(--color-surface)
+
+  &__link
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    padding: 0
+    border: 0
+    background: none
+    font: inherit
+    font-size: 12px
+    font-weight: 600
+    color: $primary
+    cursor: pointer
+    white-space: nowrap
+
+    &:hover
+      text-decoration: underline
+
+  &__piede
+    display: flex
+    align-items: flex-start
+    justify-content: space-between
+    gap: 16px
+
+    .bc__link
+      font-size: 13px
+
+  &__fonte
+    display: flex
+    gap: 8px
+    margin: 0
+    font-size: 12px
+    color: $text-inactive
+
+    i
+      margin-top: 2px
+      color: $primary
 
   // ── Tabella: tutto nella pagina, niente scroll orizzontale ────────
   &__timeline
@@ -47,10 +161,10 @@
       font-variant-numeric: tabular-nums
 
   &__col-voce
-    width: 16%
+    width: 21%
 
   &__col-tot
-    width: 9%
+    width: 8%
 
   &__voce-txt
     max-width: 100%
@@ -167,15 +281,35 @@
     font-size: 11px
 
   .bc__col-voce
-    width: 17%
+    width: 21%
 
 // Contenitore molto stretto: colonna voci più stretta e intestazioni più compatte
 // (i nomi dei mesi restano interi)
 @container (max-width: 1000px)
   .bc__col-voce
-    width: 14%
+    width: 20%
 
   .bc__pl th.bc__colhead
     padding-left: 2px
     padding-right: 3px
     font-size: 10.5px
+
+// Toolbar sui portatili: stesse voci, misure più strette
+@container (max-width: 1120px)
+  .bc__filters
+    gap: 10px
+
+  .bc__struttura,
+  .bc__scenario
+    width: 150px
+
+  .bc__anno
+    width: 80px
+
+@container (max-width: 980px)
+  .bc__struttura,
+  .bc__scenario
+    width: 128px
+
+  .bc__anno
+    width: 76px

@@ -74,6 +74,10 @@ const MENU:any[]=[
       ]},
       {id:"gest-ricavi",label:"Gestione dei ricavi",children:[
         {id:"budget-ricavi",label:"Budget dei ricavi",page:"budget-ricavi"},
+        {id:"revisione-budget",label:"Revisione budget",children:[
+          {id:"simulatore",label:"Simulatore di scenari",page:"simulatore"},
+          {id:"wif-analysis",label:"WIF analysis",page:"wif-analysis"},
+        ]},
         {id:"imposta-dist",label:"Imposta distribuzione",page:"imposta-dist"},
         {id:"componi-annunci",label:"Componi annunci",page:"componi-annunci"},
         {id:"budget-trends",label:"Budget trends",children:[
@@ -251,16 +255,12 @@ const MENU:any[]=[
         {id:"centro-costo",label:"Imposta centro di costo",page:"centro-costo"},
         {id:"cost-analysis",label:"Cost analysis",page:"cost-analysis"},
       ]},
-      {id:"revisione-budget",label:"Revisione budget",children:[
-        {id:"budget-complessivo",label:"Budget complessivo",page:"budget-complessivo"},
-        {id:"simulatore",label:"Simulatore di scenari",page:"simulatore"},
-        {id:"wif-analysis",label:"WIF analysis",page:"wif-analysis"},
-      ]},
       {id:"benchmark-fin",label:"Benchmark finanziario",page:"benchmark-fin"},
       {id:"flusso-cassa",label:"Flusso di cassa",children:[
         {id:"monitoraggio-cassa",label:"Monitoraggio cassa",page:"monitoraggio-cassa"},
       ]},
       {id:"archivio-contratti",label:"Archivio contratti",page:"archivio-contratti"},
+      {id:"budget-complessivo",label:"Budget complessivo",page:"budget-complessivo"},
       {id:"finance-overview",label:"Finance overview",page:"finance-overview"},
     ]},
   ]},
