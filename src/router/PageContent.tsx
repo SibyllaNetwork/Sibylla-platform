@@ -241,6 +241,7 @@ import RegistroChiusure            from '../modules/magazzino/RegistroChiusure/R
 import BilanciamentoScorte         from '../modules/magazzino/BilanciamentoScorte/BilanciamentoScorte';
 import ArchivioContratti           from '../modules/finance/ArchivioContratti/ArchivioContratti';
 import BenchmarkFinanziario        from '../modules/finance/BenchmarkFinanziario/BenchmarkFinanziario';
+import ActivityBasedCost           from '../modules/finance/ActivityBasedCost/ActivityBasedCost';
 import InserisciContrattoAcquisto  from '../modules/purchasing/InserisciContrattoAcquisto/InserisciContrattoAcquisto';
 import MieiContrattiAcquisto       from '../modules/purchasing/MieiContrattiAcquisto/MieiContrattiAcquisto';
 import TurniPersonale              from '../modules/hr/TurniPersonale/TurniPersonale';
@@ -512,6 +513,7 @@ export default function PageContent({ page, navigate }: Props) {
     return <CollaboratoreEsterno navigate={navigate} id={page.slice('modifica-collaboratore-esterno:'.length)} key={page}/>;
   if (page === 'archivio-contratti')    return <ArchivioContratti navigate={navigate}/>;
   if (page === 'benchmark-fin')         return <BenchmarkFinanziario navigate={navigate}/>;
+  if (page === 'activity-based-cost')   return <ActivityBasedCost navigate={navigate}/>;
   if (page === 'inserisci-contratto-a') return <InserisciContrattoAcquisto navigate={navigate} key="ins-contr-a"/>;
   if (page === 'modifica-contratto-a')  return <InserisciContrattoAcquisto navigate={navigate} editing key="mod-contr-a"/>;
   if (page === 'miei-contratti-a')      return <MieiContrattiAcquisto navigate={navigate}/>;

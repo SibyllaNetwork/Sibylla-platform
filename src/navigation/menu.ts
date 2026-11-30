@@ -249,6 +249,7 @@ const MENU:any[]=[
         {id:"margin-waterfall",label:"Margin waterfall",page:"margin-waterfall"},
         {id:"decision-tree",label:"Decision Tree",page:"decision-tree"},
         {id:"cashflow",label:"Cashflow",page:"cashflow"},
+        {id:"activity-based-cost",label:"Activity based cost",page:"activity-based-cost"},
       ]},
       {id:"gest-costi",label:"Gestione dei costi",children:[
         {id:"budget-costi",label:"Budget dei costi",page:"budget-costi"},

@@ -1,0 +1,410 @@
+@use '../../../styles/tokens' as *
+
+// ─── ACTIVITY BASED COST ──────────────────────────────────────────────────────
+// Attività in alto (chip), dettaglio dell'attività con processi e activity
+// driver, colonna destra con composizione, andamento e suggerimento; in fondo
+// tutte le attività ordinate per margine di miglioramento.
+.abcost
+  display: flex
+  flex-direction: column
+  gap: 14px
+  container-type: inline-size
+
+  &__toolbar
+    display: flex
+    align-items: flex-end
+    gap: 12px
+
+  &__struttura
+    width: 220px
+
+  &__lbl
+    font-family: 'Poppins', sans-serif
+    font-size: 12px
+    font-weight: 600
+    color: $primary
+
+  // ── Chip delle attività ──────────────────────────────────────────
+  &__attivita
+    display: flex
+    flex-direction: column
+    gap: 6px
+
+  &__chips
+    display: flex
+    flex-wrap: wrap
+    gap: 8px
+
+  &__chip
+    display: inline-flex
+    align-items: center
+    gap: 8px
+    height: 38px
+    padding: 0 12px
+    border: 1px solid $primary-200
+    border-radius: 8px
+    background: var(--color-surface)
+    font: inherit
+    font-size: 13px
+    color: $text-active
+    cursor: pointer
+    transition: $transition-fast
+
+    i
+      color: $primary
+
+    &:hover
+      border-color: $primary
+
+    &--on
+      border-color: $primary
+      background: $primary
+      color: $white
+
+      i,
+      .abcost__chip-val
+        color: $white
+
+    &--nuova
+      border-style: dashed
+      color: $primary
+      font-weight: 600
+
+  &__chip-nome
+    font-weight: 600
+
+  &__chip-val
+    font-size: 12px
+    color: $text-inactive
+    font-variant-numeric: tabular-nums
+
+  // ── Griglia dettaglio + lato ─────────────────────────────────────
+  &__griglia
+    display: grid
+    grid-template-columns: minmax(0, 1fr) 340px
+    gap: 14px
+    align-items: start
+
+  &__card
+    display: flex
+    flex-direction: column
+    gap: 10px
+    min-width: 0
+    padding: 14px 16px
+    border: 1px solid $border
+    border-radius: 12px
+    background: var(--color-surface)
+
+  &__dett-head
+    display: flex
+    align-items: center
+    justify-content: space-between
+    gap: 12px
+
+    h2
+      display: flex
+      align-items: center
+      gap: 10px
+      margin: 0
+      font-family: 'Poppins', sans-serif
+      font-size: 18px
+      font-weight: 700
+      color: $primary
+
+  &__dett-azioni
+    display: inline-flex
+    align-items: center
+    gap: 6px
+
+    .sib-btn--icon i
+      color: $primary
+      font-size: 16px
+
+  // Numeri dell'attività integrati nel contenuto (niente stat-card)
+  &__numeri
+    display: flex
+    flex-wrap: wrap
+    align-items: baseline
+    gap: 8px 22px
+    font-size: 14px
+    color: $text-inactive
+
+    strong
+      color: $text-active
+      font-variant-numeric: tabular-nums
+
+  &__unit strong
+    font-family: 'Poppins', sans-serif
+    font-size: 20px
+    color: $primary
+
+  &__tab
+    table-layout: fixed
+    width: 100%
+
+  &__tab th.abcost__num,
+  &__tab td.abcost__num
+    text-align: right
+    white-space: nowrap
+    font-variant-numeric: tabular-nums
+
+  &__c-nome
+    width: 30%
+
+  &__c-tipo
+    width: 15%
+
+  &__c-imp
+    width: 14%
+
+  &__c-pct
+    width: 9%
+
+  &__c-stato
+    width: 14%
+
+  &__forte
+    font-weight: 600
+    color: $text-active
+
+  &__per
+    font-size: 11px
+    font-weight: 400
+    color: $text-inactive
+
+  &__tot td
+    font-weight: 700
+    color: $primary
+    background: $primary-50
+
+  // Tipo di risorsa: pallino + testo
+  &__tipo
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    font-size: 12px
+    font-weight: 600
+    white-space: nowrap
+
+    &::before
+      content: ''
+      width: 8px
+      height: 8px
+      border-radius: 50%
+      background: currentColor
+
+  @each $t, $c in (personale: var(--chart-1), utenze: var(--chart-2), software: var(--chart-3), materiali: var(--chart-4), servizi: var(--chart-5))
+    &__tipo--#{$t},
+    &__dot--#{$t}
+      color: $c
+    &__seg--#{$t}
+      fill: $c
+    &__dot--#{$t}
+      background: $c
+
+  // ── Colonna destra ───────────────────────────────────────────────
+  &__tit
+    margin: 0
+    font-family: 'Poppins', sans-serif
+    font-size: 13px
+    font-weight: 700
+    color: $primary
+
+  &__barra
+    display: block
+    width: 100%
+    height: 14px
+    border-radius: 4px
+    overflow: hidden
+
+  &__legenda
+    display: flex
+    flex-direction: column
+    gap: 4px
+    margin: 0 0 6px
+    padding: 0
+    list-style: none
+    font-size: 13px
+    color: $text-active
+
+    li
+      display: flex
+      align-items: center
+      gap: 8px
+
+    strong
+      margin-left: auto
+      font-variant-numeric: tabular-nums
+
+  &__dot
+    width: 10px
+    height: 10px
+    border-radius: 2px
+
+  &__trend
+    height: 170px
+
+  &__sugg
+    display: flex
+    align-items: flex-start
+    gap: 10px
+    margin: 4px 0 0
+    padding: 10px 12px
+    border: 1px solid $border
+    border-left-width: 4px
+    border-radius: 8px
+    font-size: 13px
+    line-height: 1.45
+    color: $text-active
+
+    i
+      margin-top: 2px
+
+    &--ottim
+      border-left-color: $warning
+
+      i
+        color: $warning
+
+    &--osso
+      border-left-color: $success
+
+      i
+        color: $success
+
+  // ── Tutte le attività ────────────────────────────────────────────
+  &__riga
+    cursor: pointer
+
+    &--sel td
+      background: $primary-50
+
+  &__att
+    display: inline-flex
+    align-items: center
+    gap: 8px
+    min-width: 0
+    font-weight: 600
+    color: $text-active
+
+    i
+      color: $primary
+
+  &__stato
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    font-size: 12px
+    font-weight: 600
+
+    &::before
+      content: ''
+      width: 8px
+      height: 8px
+      border-radius: 50%
+      background: currentColor
+
+    &--ottim
+      color: $warning
+
+    &--osso
+      color: $success
+
+@container (max-width: 1100px)
+  .abcost__griglia
+    grid-template-columns: minmax(0, 1fr) 290px
+
+// ─── Modale mapping (processi e activity driver) ──────────────────────────────
+// Larghezza dedicata: la tabella dei processi ha 9 colonne
+.modal__box.abcost-map__box
+  width: min(1180px, 95vw)
+  max-width: 95vw
+
+.abcost-map
+  display: flex
+  flex-direction: column
+  gap: 12px
+
+  &__intro
+    margin: 0
+    font-size: 13px
+    line-height: 1.5
+    color: $text-inactive
+
+  &__testa
+    display: grid
+    grid-template-columns: 2fr 1fr 1.4fr 1fr
+    gap: 12px
+
+  &__tit
+    margin: 4px 0 0
+    font-family: 'Poppins', sans-serif
+    font-size: 13px
+    font-weight: 700
+    color: $primary
+
+  &__tab
+    table-layout: fixed
+    width: 100%
+
+    td
+      padding-top: 6px !important
+      padding-bottom: 6px !important
+
+  &__c-nome
+    width: 21%
+
+  &__c-sel
+    width: 15%
+
+  &__c-num
+    width: 10%
+
+  &__c-imp
+    width: 10%
+
+  &__c-az
+    width: 44px
+
+  &__num
+    text-align: right
+    white-space: nowrap
+    font-variant-numeric: tabular-nums
+
+  &__campo
+    display: inline-flex
+    align-items: center
+    gap: 4px
+
+    input
+      width: 64px
+      height: 30px
+      padding: 2px 6px
+      text-align: right
+      border: 1px solid $primary-200
+      border-radius: 6px
+      font-size: 13px
+      color: $text-active
+      background: var(--color-surface)
+
+    em
+      font-style: normal
+      font-size: 12px
+      color: $text-inactive
+
+  &__add
+    align-self: flex-start
+
+  &__piede
+    display: flex
+    align-items: center
+    justify-content: flex-end
+    gap: 8px
+
+  &__anteprima
+    margin-right: auto
+    font-size: 13px
+    color: $text-inactive
+
+    strong
+      color: $primary
