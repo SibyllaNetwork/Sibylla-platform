@@ -157,24 +157,22 @@ export default function BudgetCosti({ navigate }: { navigate: (p: string) => voi
         </div>
 
         <div className="budget-costi__actions">
-          <button type="button" className="sib-btn sib-btn--secondary" onClick={ripristina}>
-            <i className="fa-regular fa-eraser" aria-hidden="true" /> Ripristina
-          </button>
+          <Tooltip text={`Ripristina le variazioni dei ${nome.toLowerCase()}`}>
+            <button type="button" className="sib-btn sib-btn--icon" aria-label="Ripristina le variazioni" onClick={ripristina}>
+              <i className="fa-regular fa-eraser" />
+            </button>
+          </Tooltip>
           <Tooltip text={tipoStima ? 'Suggerimento budget' : 'Suggerimento disponibile per costi variabili e costi diretti'}>
             <button type="button" className={`sib-btn sib-btn--icon budget-costi__sugg-btn ${showSugg && tipoStima ? 'is-active' : ''}`}
               aria-label="Suggerimento budget" aria-pressed={showSugg} disabled={!tipoStima} onClick={() => setShowSugg(v => !v)}>
               <i className="fa-solid fa-lightbulb-on" />
             </button>
           </Tooltip>
-          <button type="button" className="sib-btn sib-btn--secondary" onClick={() => navigate('centro-costo:matrice')}>
-            <i className="fa-regular fa-table-cells-large" aria-hidden="true" /> Visualizza matrice costi
-          </button>
-          <button type="button" className="sib-btn sib-btn--secondary" onClick={() => navigate('cabina-controllo')}>
-            <i className="fa-regular fa-magnifying-glass-chart" aria-hidden="true" /> Cabina di controllo
-          </button>
-          <button type="button" className="sib-btn sib-btn--secondary" onClick={() => navigate('budget-complessivo')}>
-            <i className="fa-regular fa-sack-dollar" aria-hidden="true" /> Budget complessivo
-          </button>
+          <Tooltip text="Visualizza matrice costi: fissi/variabili e diretti/indiretti">
+            <button type="button" className="sib-btn sib-btn--icon" aria-label="Visualizza matrice costi" onClick={() => navigate('centro-costo:matrice')}>
+              <i className="fa-regular fa-table-cells-large" />
+            </button>
+          </Tooltip>
         </div>
       </div>
 
@@ -279,11 +277,21 @@ export default function BudgetCosti({ navigate }: { navigate: (p: string) => voi
         </table>
       </div>
 
-      <p className="budget-costi__fonte">
-        <i className="fa-solid fa-circle-info" aria-hidden="true" />
-        Il consuntivo dei mesi chiusi arriva dalla contabilità (Business Central) e non si modifica qui. Fissi/variabili e
-        diretti/indiretti seguono la ripartizione della matrice costi.
-      </p>
+      <div className="budget-costi__piede">
+        <p className="budget-costi__fonte">
+          <i className="fa-solid fa-circle-info" aria-hidden="true" />
+          Il consuntivo dei mesi chiusi arriva dalla contabilità (Business Central) e non si modifica qui. Fissi/variabili e
+          diretti/indiretti seguono la ripartizione della matrice costi.
+        </p>
+        <span className="budget-costi__vai">
+          <button type="button" className="budget-costi__vai-link" onClick={() => navigate('cabina-controllo')}>
+            Cabina di controllo <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+          </button>
+          <button type="button" className="budget-costi__vai-link" onClick={() => navigate('budget-complessivo')}>
+            Budget complessivo <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+          </button>
+        </span>
+      </div>
 
       {/* ── Toast "Suggerimento budget" (costi variabili e diretti) ───────── */}
       {showSugg && tipoStima && (

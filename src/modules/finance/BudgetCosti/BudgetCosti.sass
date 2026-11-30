@@ -7,19 +7,20 @@
   // Riferimento per le container query (spazio reale della pagina, non viewport)
   container-type: inline-size
 
-  // ── Toolbar: filtri a sinistra, azioni a destra (vanno a capo se serve) ──
+  // ── Toolbar su UNA riga: filtri a sinistra, azioni a icona a destra.
+  // Sui portatili si stringono le misure (container query), mai a capo.
   &__toolbar
     display: flex
     align-items: flex-end
     justify-content: space-between
-    gap: 12px 16px
-    flex-wrap: wrap
+    gap: 16px
+    flex-wrap: nowrap
 
   &__filters
     display: flex
     align-items: flex-end
     gap: 14px
-    flex-wrap: wrap
+    flex-wrap: nowrap
     min-width: 0
 
   &__struttura
@@ -36,32 +37,67 @@
     align-items: flex-end
     gap: 8px
 
+    > div:first-child
+      flex: none
+
   &__dettaglio
-    width: 150px
+    width: 160px
 
   &__anno
     width: 90px
 
   &__actions
+    flex: none
     display: inline-flex
     align-items: center
     gap: 6px
-    flex-wrap: wrap
 
     .sib-btn--icon i
       color: $primary
       font-size: 16px
 
+  // Laptop con sidebar aperta
   @container (max-width: 1180px)
+    .budget-costi__filters
+      gap: 10px
+
     .budget-costi__struttura
-      width: 150px
+      width: 140px
+
+    .budget-costi__costi
+      gap: 12px
 
     .budget-costi__dettaglio
       width: 136px
 
-    .budget-costi__actions .sib-btn
-      padding-left: 10px
-      padding-right: 10px
+    .budget-costi__anno
+      width: 80px
+
+  // Laptop 13" con sidebar aperta
+  @container (max-width: 1040px)
+    .budget-costi__toolbar
+      gap: 10px
+
+    .budget-costi__filters
+      gap: 8px
+
+    .budget-costi__struttura
+      width: 118px
+
+    .budget-costi__costi
+      gap: 8px
+
+    .budget-costi__coppia
+      gap: 6px
+
+    .budget-costi__dettaglio
+      width: 122px
+
+    .budget-costi__anno
+      width: 76px
+
+    .budget-costi__actions
+      gap: 2px
 
   // ── Tabella: numeri grandi e leggibili anche da laptop ───────────
   &__table
@@ -91,7 +127,7 @@
       padding-bottom: 6px !important
 
   &__c-mese
-    width: 12%
+    width: 17%
 
   &__c-delta
     width: 15%
@@ -135,11 +171,21 @@
     font-size: 13px
     color: $text-active
 
+  // Nome della voce: resta nella sua colonna (ellissi + tooltip col nome intero)
   &__sub td.budget-costi__sub-nome
+    max-width: 0
+    overflow: hidden
     text-align: left !important
     padding-left: 14px !important
     font-weight: 600
     color: $primary
+
+    > *
+      display: block
+      max-width: 100%
+      overflow: hidden
+      text-overflow: ellipsis
+      white-space: nowrap
 
   // Unica colonna editabile: bianca, in risalto
   &__edit
@@ -156,6 +202,35 @@
   &__meglio
     color: $success !important
     font-weight: 600
+
+  // Sotto la tabella: nota sulla fonte e collegamenti alle pagine vicine
+  &__piede
+    display: flex
+    align-items: flex-start
+    justify-content: space-between
+    gap: 16px
+
+  &__vai
+    flex: none
+    display: inline-flex
+    gap: 18px
+
+  &__vai-link
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    padding: 0
+    border: 0
+    background: none
+    font: inherit
+    font-size: 13px
+    font-weight: 600
+    color: $primary
+    cursor: pointer
+    white-space: nowrap
+
+    &:hover
+      text-decoration: underline
 
   &__fonte
     display: flex
