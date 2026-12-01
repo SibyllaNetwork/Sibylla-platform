@@ -20,7 +20,7 @@ import './MarginWaterfall.sass'
  * entrano nel flusso, che si divide in costi variabili e fissi e si riunisce
  * nell'utile. Si tolgono e rimettono con un clic o trascinandoli sul
  * grafico. Il carosello in basso filtra sull'altra dimensione; lo switch
- * inverte la prospettiva. Vista predefinita: la Filiera a imbuto (i letti dei
+ * inverte la prospettiva. Vista predefinita: la Canalizzazione a imbuto (i letti dei
  * ricavi cadono nell'imbuto, dai fianchi escono i costi, dal becco l'utile),
  * che parte vuota e si carica una voce di ricavo per volta.
  */
@@ -34,7 +34,7 @@ const PROSPETTIVE: VistaOpzione<Prospettiva>[] = [
 type Forma = 'macchina' | 'flusso'
 const FORME: VistaOpzione<Forma>[] = [
   { value: 'flusso', label: 'Flusso', icon: 'fa-water', hint: 'Dove va ogni euro' },
-  { value: 'macchina', label: 'Filiera', icon: 'fa-filter', hint: "Dai ricavi all'utile" },
+  { value: 'macchina', label: 'Canalizzazione', icon: 'fa-filter', hint: 'Dai ricavi al MOL' },
 ]
 
 export default function MarginWaterfall({ navigate }: { navigate: (p: string) => void }) {
@@ -46,7 +46,7 @@ export default function MarginWaterfall({ navigate }: { navigate: (p: string) =>
   const [dentro, setDentro] = useState<string[]>([])
   const [sopra, setSopra] = useState(false)
   const [selCarosello, setSelCarosello] = useState<string | null>(null)
-  // Filiera: ultima mazzetta caricata a mano (cade solo lei nella tramoggia)
+  // Canalizzazione: ultima mazzetta caricata a mano (cade solo lei nella tramoggia)
   const [ultimo, setUltimo] = useState<string | null>(null)
   const macchina = forma === 'macchina'
 
@@ -70,7 +70,7 @@ export default function MarginWaterfall({ navigate }: { navigate: (p: string) =>
   const versaTutti = () => { setDentro(elenco.map(v => v.id)); setUltimo(null) }
   const scambia = (id: string, versato: boolean) => (versato ? togli(id) : versa(id))
 
-  // La Filiera parte con la tramoggia vuota: i ricavi si caricano uno per volta
+  // La Canalizzazione parte con la tramoggia vuota: i ricavi si caricano uno per volta
   function cambiaForma(f: Forma) {
     setForma(f)
     if (f === 'macchina') { setDentro([]); setUltimo(null) }
@@ -135,7 +135,7 @@ export default function MarginWaterfall({ navigate }: { navigate: (p: string) =>
               <p>
                 {dentro.length === elenco.length
                   ? `Tutti i ricavi per ${nomeElenco}`
-                  : `${dentro.length} di ${elenco.length} voci di ricavo ${forma === 'flusso' ? 'nel flusso' : 'nella filiera'}`} · {struttura} {anno}
+                  : `${dentro.length} di ${elenco.length} voci di ricavo ${forma === 'flusso' ? 'nel flusso' : 'nella canalizzazione'}`} · {struttura} {anno}
               </p>
             </div>
             <span className="mwf__graf-actions">
@@ -176,7 +176,7 @@ export default function MarginWaterfall({ navigate }: { navigate: (p: string) =>
                     onDoubleClick={macchina ? () => scambia(m.id, versato) : undefined}
                     aria-pressed={versato}
                     aria-label={`${m.nome}: ${macchina
-                      ? (versato ? 'nella filiera, doppio clic per toglierlo' : 'trascina sulla filiera o fai doppio clic per caricarlo')
+                      ? (versato ? "nell'imbuto, doppio clic per toglierlo" : "trascina sull'imbuto o fai doppio clic per caricarlo")
                       : (versato ? 'nel flusso, clic per toglierlo' : 'trascina sul grafico o clicca per aggiungerlo')}`}
                   >
                     <span className="mwf__brick-top">
@@ -199,7 +199,7 @@ export default function MarginWaterfall({ navigate }: { navigate: (p: string) =>
           <span className="mwf__hint">
             <i className="fa-solid fa-hand-pointer" aria-hidden="true" />{' '}
             {macchina
-              ? 'Carica i ricavi uno per volta: trascina un mattoncino sulla filiera o fai doppio clic (doppio clic di nuovo per toglierlo). La barra è la quota dei ricavi.'
+              ? "Carica i ricavi uno per volta: trascina un mattoncino sull'imbuto o fai doppio clic (doppio clic di nuovo per toglierlo). La barra è la quota dei ricavi."
               : 'Clicca un mattoncino per toglierlo o rimetterlo nel flusso (o trascinalo sul grafico). La barra è la quota dei ricavi.'}
           </span>
         </aside>

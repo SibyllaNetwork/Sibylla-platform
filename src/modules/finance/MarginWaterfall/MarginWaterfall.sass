@@ -611,11 +611,13 @@
   .mwf-imb__tubo-flusso
     animation: none
     stroke-dashoffset: 0
+  .mwf-imb__lancetta-rot
+    transition: none
 
-// ─── Filiera a imbuto ───────────────────────────────────────────────
-// I letti (ricavi) cadono nell'imbuto; dai fianchi escono i costi (variabili a
-// sinistra, fissi a destra) e dal becco scende l'utile in tre contenitori
-// identici. Le animazioni usano longhand (non shorthand) per non azzerare i
+// ─── Canalizzazione a imbuto ───────────────────────────────────────────────
+// I letti (ricavi) cadono nell'imbuto; dal becco il condotto porta i costi
+// (variabili a sinistra, fissi in basso) e il resto nel contenitore grande del
+// Margine operativo lordo col manometro. Le animazioni usano longhand (non shorthand) per non azzerare i
 // ritardi delle classi mwf-flx__rit*.
 .mwf-imb
   width: 100%
@@ -701,6 +703,75 @@
     font-weight: 600
     fill: $text-inactive
     font-variant-numeric: tabular-nums
+
+  // Margine operativo lordo: contenitore grande col manometro
+  &__mol
+    fill: var(--color-surface)
+    stroke: $primary
+    stroke-width: 2.5
+
+  &__mol-nome
+    font-family: 'Poppins', sans-serif
+    font-size: 14px
+    font-weight: 700
+    fill: $primary
+
+  &__mol-val
+    font-size: 12px
+    font-weight: 600
+    fill: $text-inactive
+    font-variant-numeric: tabular-nums
+
+  &__mol-pct
+    font-family: 'Poppins', sans-serif
+    font-size: 22px
+    font-weight: 700
+    fill: var(--color-success)
+    font-variant-numeric: tabular-nums
+
+    &--neg
+      fill: var(--color-error-dark)
+
+  &__arco,
+  &__arco-val
+    fill: none
+    stroke-width: 12
+
+  &__arco
+    stroke: $border
+
+  &__tacca
+    stroke: $text-inactive
+    stroke-width: 1.5
+
+  &__scala
+    font-size: 10px
+    font-weight: 600
+    fill: $text-inactive
+
+  // aloni sui testi del manometro: restano leggibili sopra il livello
+  &__scala,
+  &__mol-pct
+    paint-order: stroke
+    stroke: var(--color-surface)
+    stroke-width: 4px
+    stroke-linejoin: round
+
+  &__base
+    stroke: $border
+    stroke-width: 2
+
+  &__lancetta
+    stroke: $primary
+    stroke-width: 3
+    stroke-linecap: round
+
+  // la lancetta ruota quando cambia l'angolo (attributo transform)
+  &__lancetta-rot
+    transition: transform 1s cubic-bezier(.3, 1.3, .5, 1) .5s
+
+  &__mozzo
+    fill: $primary
 
   &__attesa
     font-size: 11px

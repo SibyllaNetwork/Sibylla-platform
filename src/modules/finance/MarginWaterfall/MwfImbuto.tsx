@@ -4,16 +4,17 @@ import { Passi, TappaDef, useRacconto } from './MwfRacconto'
 import type { Sorgente } from './MwfFlusso'
 
 /**
- * Filiera a imbuto: lo stesso racconto in 3 tempi del Flusso.
+ * Canalizzazione a imbuto (schizzo del CEO): racconto in 2 tempi.
  *   1. i ricavi (un letto per voce: le camere vendute) cadono nell'imbuto;
- *   2. dai fianchi escono i costi: variabili a sinistra, fissi a destra;
- *   3. dal becco scende l'utile (o, se i costi superano i ricavi, la perdita).
- * I tre contenitori sono identici: il livello è la quota sui ricavi.
+ *   2. dal becco il condotto riempie insieme i tre contenitori, ognuno alla
+ *      sua quota sui ricavi: costi variabili (a sinistra), costi fissi (in
+ *      basso) e, a destra, il contenitore grande del Margine operativo lordo,
+ *      dove il manometro ne segna la percentuale sui ricavi.
  * Coordinate fisse nel viewBox 1000×440.
  */
 
 const PASSO_MS = 2000
-const ULTIMA = 3
+const ULTIMA = 2
 const COL = {
   ricavi: 'var(--chart-1)',
   costi: 'var(--chart-6)',
@@ -23,19 +24,28 @@ const COL = {
 const colSorgente = (i: number) => `var(--chart-${(i % 8) + 1})`
 
 // Geometria dell'imbuto
-const CX = 500
-const BORDO_Y = 70
-const BORDO_W = 460
-const COLLO_Y = 250
-const COLLO_W = 44
-const BECCO_Y = 292
-const USCITA_Y = 170
-// Contenitori
+const CX = 420
+const BORDO_Y = 56
+const BORDO_W = 380
+const COLLO_Y = 180
+const COLLO_W = 40
+const BECCO_Y = 212
+// Condotto principale (orizzontale, sotto il becco)
+const TUBO_Y = 248
+// Contenitori dei costi
 const C_TOP = 330
 const C_BOT = 432
 const C_W = 180
 const C_RASTREMA = 10
-const CASSONI = { cv: 150, ut: CX, cf: 850 }
+const CASSONI = { cv: 150, cf: CX }
+// Contenitore del Margine operativo lordo e manometro
+const MOL = { x: 680, y: 150, w: 300, h: C_BOT - 150 }
+const G = { cx: MOL.x + MOL.w / 2, cy: 374, r: 104 }
+/** Punto del manometro alla quota q (0 = sinistra, 1 = destra). */
+const punto = (q: number, r = G.r) => {
+  const a = Math.PI * (1 - q)
+  return { x: G.cx + r * Math.cos(a), y: G.cy - r * Math.sin(a) }
+}
 
 /** Semilarghezza dell'imbuto alla quota y (cono fra bordo e collo). */
 const semi = (y: number) => {
@@ -83,13 +93,16 @@ function Contenitore({ cx, colore, nome, dettaglio, valore, quota, pieno, ora, s
   )
 }
 
-/** Condotto: contorno + anima; quando passa il flusso l'anima scorre nel colore della voce. */
-function Condotto({ d, colore, attivo }: { d: string; colore: string; attivo: boolean }) {
+/**
+ * Condotti: prima tutti i contorni, poi tutte le anime, poi i flussi, così agli
+ * innesti non resta il bordo di un tubo sopra l'altro.
+ */
+function Condotti({ tubi }: { tubi: { d: string; colore: string; attivo: boolean }[] }) {
   return (
     <g>
-      <path d={d} className="mwf-imb__tubo" />
-      <path d={d} className="mwf-imb__tubo-anima" />
-      {attivo && <path d={d} stroke={colore} className="mwf-imb__tubo-flusso" />}
+      {tubi.map((t, i) => <path key={`c${i}`} d={t.d} className="mwf-imb__tubo" />)}
+      {tubi.map((t, i) => <path key={`a${i}`} d={t.d} className="mwf-imb__tubo-anima" />)}
+      {tubi.map((t, i) => t.attivo && <path key={`f${i}`} d={t.d} stroke={t.colore} className="mwf-imb__tubo-flusso" />)}
     </g>
   )
 }
@@ -112,7 +125,10 @@ export default function MwfImbuto({ sorgenti, totale, riproduci, ultimo }: {
   const cento = (v: number) => Math.round(quota(v) * 100)
   const ora = (f: number) => fase === f && !still
   const perdita = t.utile < 0
-  const costi = t.costiVariabili + t.costiFissi
+  const qMol = Math.min(1, Math.max(0, t.utile / R))
+  const fineArco = punto(qMol)
+  const angolo = fase >= 2 ? -90 + 180 * qMol : -90
+  const livelloMol = (MOL.h - 8) * Math.min(1, Math.max(0.04, quota(t.utile)))
 
   // Letti delle voci di ricavo sopra il bordo, centrati; grandezza ∝ √quota
   const scale = attive.map(s => Math.min(1.3, Math.max(0.6, 1.6 * Math.sqrt(s.conto.ricavi / R))))
@@ -127,32 +143,27 @@ export default function MwfImbuto({ sorgenti, totale, riproduci, ultimo }: {
   const nuovo = tutti.find(p => p.s.id === ultimo)
   const letti = nuovo ? [{ ...nuovo, cx: CX, scala: 1.5 }] : tutti
 
-  // Livello nell'imbuto: pieno di ricavi, poi scende alla quota che resta come utile
-  const livelloUtile = COLLO_Y - (COLLO_Y - BORDO_Y - 8) * Math.min(1, Math.max(0, t.utile / R))
-
   const tappe: TappaDef[] = [
     { titolo: 'Entrano i ricavi', valore: t.ricavi, segno: '', tono: 'ric' },
-    { titolo: 'Escono i costi', valore: costi, segno: '−', tono: 'cv' },
-    { titolo: perdita ? 'Resta una perdita' : "Resta l'utile", valore: t.utile, segno: perdita ? '−' : '', tono: perdita ? 'perdita' : 'utile' },
+    { titolo: perdita ? 'Resta una perdita' : 'Resta il MOL', valore: t.utile, segno: perdita ? '−' : '', tono: perdita ? 'perdita' : 'utile' },
   ]
   const didascalie = [
     "L'imbuto è pronto: i ricavi stanno per entrare…",
     nuovo
       ? `Nell'imbuto entra ${nuovo.s.nome} (${fmtCompatto(nuovo.s.conto.ricavi)}): ${attive.length === 1 ? 'è la prima voce' : `ora le voci sono ${attive.length}`}, ${fmtCompatto(t.ricavi)} in tutto.`
       : `Nell'imbuto entrano ${attive.length === 1 ? 'una voce' : `${attive.length} voci`} di ricavo: ${fmtCompatto(t.ricavi)} in tutto.`,
-    `Dai fianchi escono i costi: ${fmtCompatto(t.costiVariabili)} variabili e ${fmtCompatto(t.costiFissi)} fissi, ${cento(costi)} € ogni 100 € di ricavi.`,
     perdita
-      ? `I ricavi non coprono i costi: dal becco esce una perdita di ${fmtCompatto(-t.utile)}.`
-      : `Dal becco scende l'utile: ${fmtCompatto(t.utile)}, cioè ${cento(t.utile)} € ogni 100 € di ricavi.`,
+      ? `Dal becco il condotto riempie insieme i tre contenitori: costi variabili ${fmtCompatto(t.costiVariabili)} e fissi ${fmtCompatto(t.costiFissi)}; i ricavi non bastano e il margine operativo lordo è una perdita di ${fmtCompatto(-t.utile)}.`
+      : `Dal becco il condotto riempie insieme i tre contenitori: costi variabili ${fmtCompatto(t.costiVariabili)}, fissi ${fmtCompatto(t.costiFissi)} e margine operativo lordo ${fmtCompatto(t.utile)}, cioè ${cento(t.utile)} € ogni 100 € di ricavi.`,
   ]
 
-  const xSx = CX - semi(USCITA_Y)
-  const xDx = CX + semi(USCITA_Y)
-  const tubo = {
-    cv: `M${xSx},${USCITA_Y} H${CASSONI.cv} V${C_TOP - 2}`,
-    cf: `M${xDx},${USCITA_Y} H${CASSONI.cf} V${C_TOP - 2}`,
-    ut: `M${CX},${BECCO_Y} V${C_TOP - 2}`,
-  }
+  const colMol = perdita ? COL.perdita : COL.utile
+  const tubi = [
+    { d: `M${CX},${BECCO_Y} V${TUBO_Y}`, colore: COL.ricavi, attivo: ora(2) },
+    { d: `M${CX},${TUBO_Y} H${CASSONI.cv} V${C_TOP - 2}`, colore: COL.costi, attivo: ora(2) },
+    { d: `M${CX},${TUBO_Y} V${C_TOP - 2}`, colore: COL.costi, attivo: ora(2) },
+    { d: `M${CX},${TUBO_Y} H${MOL.x + 2}`, colore: colMol, attivo: ora(2) },
+  ]
 
   return (
     <div className="mwf-flx-wrap">
@@ -165,14 +176,12 @@ export default function MwfImbuto({ sorgenti, totale, riproduci, ultimo }: {
       )}
 
       <div className="mwf-imb" role="img"
-        aria-label={`Imbuto del margine: entrano ricavi per ${fmtCompatto(t.ricavi)}, escono costi variabili ${fmtCompatto(t.costiVariabili)} e fissi ${fmtCompatto(t.costiFissi)}, ${perdita ? 'perdita' : 'utile'} ${fmtCompatto(t.utile)}`}>
+        aria-label={`Imbuto del margine: entrano ricavi per ${fmtCompatto(t.ricavi)}, escono costi variabili ${fmtCompatto(t.costiVariabili)} e fissi ${fmtCompatto(t.costiFissi)}, margine operativo lordo ${fmtCompatto(t.utile)} (${fmtPct(t.utile / R, 0)} dei ricavi)`}>
         <svg viewBox="0 0 1000 440" preserveAspectRatio="xMidYMid meet" className="mwf-imb__svg">
           <line x1={20} y1={C_BOT + 1} x2={980} y2={C_BOT + 1} className="mwf-imb__pavimento" />
 
           {/* ── Condotti (sotto l'imbuto) ────────────────────────────── */}
-          <Condotto d={tubo.cv} colore={COL.costi} attivo={ora(2)} />
-          <Condotto d={tubo.cf} colore={COL.costi} attivo={ora(2)} />
-          <Condotto d={tubo.ut} colore={perdita ? COL.perdita : COL.utile} attivo={ora(3)} />
+          <Condotti tubi={tubi} />
 
           {/* ── 1. I letti (ricavi) cadono nell'imbuto ───────────────── */}
           {ora(1) && letti.map(p => (
@@ -186,14 +195,10 @@ export default function MwfImbuto({ sorgenti, totale, riproduci, ultimo }: {
           {fase === 1 && (
             <path d={cono(BORDO_Y + 8)} fill={COL.ricavi} className={`mwf-imb__liquido ${ora(1) ? 'mwf-imb__riempi mwf-imb__rit-carico' : ''}`} />
           )}
-          {fase >= 2 && !perdita && (
-            <path d={cono(livelloUtile)} fill={COL.ricavi} className={`mwf-imb__liquido ${ora(2) ? 'mwf-flx__appare' : ''}`} />
-          )}
           <line x1={CX - BORDO_W / 2 - 10} y1={BORDO_Y} x2={CX + BORDO_W / 2 + 10} y2={BORDO_Y} className="mwf-imb__bordo" />
 
-          {/* Bocche laterali e becco */}
-          <rect x={xSx - 10} y={USCITA_Y - 12} width={10} height={24} className="mwf-imb__bocca" />
-          <rect x={xDx} y={USCITA_Y - 12} width={10} height={24} className="mwf-imb__bocca" />
+          {/* Becco */}
+          <rect x={CX - COLLO_W / 2 - 4} y={BECCO_Y - 6} width={COLLO_W + 8} height={8} className="mwf-imb__bocca" />
 
           {fase >= 1 && (
             <g className={ora(1) ? 'mwf-flx__appare mwf-imb__rit-carico' : ''}>
@@ -216,13 +221,52 @@ export default function MwfImbuto({ sorgenti, totale, riproduci, ultimo }: {
             quota={quota(t.costiVariabili)} pieno={fase >= 2} ora={ora(2)} />
           <Contenitore cx={CASSONI.cf} colore={COL.costi} nome="Costi" dettaglio="fissi" valore={fmtCompatto(t.costiFissi)}
             quota={quota(t.costiFissi)} pieno={fase >= 2} ora={ora(2)} />
-          <Contenitore cx={CASSONI.ut} colore={perdita ? COL.perdita : COL.utile} nome={perdita ? 'Perdita' : 'Utile'}
-            valore={fmtCompatto(Math.abs(t.utile))} segno={perdita ? '−' : ''} quota={quota(t.utile)} pieno={fase >= 3} ora={ora(3)} />
+
+          {/* ── Margine operativo lordo: contenitore grande col manometro ── */}
+          <rect x={MOL.x} y={MOL.y} width={MOL.w} height={MOL.h} rx={4} className="mwf-imb__mol" />
+          {/* si riempie come gli altri contenitori: livello = quota sui ricavi */}
+          {fase >= 2 && (
+            <rect x={MOL.x + 4} y={MOL.y + MOL.h - 4 - livelloMol} width={MOL.w - 8} height={livelloMol} rx={2}
+              fill={colMol} className={`mwf-imb__livello ${ora(2) ? 'mwf-imb__riempi mwf-imb__rit' : ''}`} />
+          )}
+          <rect x={MOL.x - 4} y={TUBO_Y - 13} width={8} height={26} className="mwf-imb__bocca" />
+          <text x={G.cx} y={MOL.y + 28} textAnchor="middle" className="mwf-imb__mol-nome">Margine operativo lordo</text>
+          <text x={G.cx} y={MOL.y + 47} textAnchor="middle" className={`mwf-imb__mol-val ${ora(2) ? 'mwf-flx__appare mwf-imb__rit' : ''}`}>
+            {fase >= 2 ? `${perdita ? '−' : ''}${fmtCompatto(Math.abs(t.utile))}` : 'in attesa dei ricavi'}
+          </text>
+
+          <path d={`M${G.cx - G.r},${G.cy} A${G.r},${G.r} 0 0 1 ${G.cx + G.r},${G.cy}`} className="mwf-imb__arco" />
+          {fase >= 2 && qMol > 0 && (
+            <path d={`M${G.cx - G.r},${G.cy} A${G.r},${G.r} 0 0 1 ${fineArco.x},${fineArco.y}`} stroke={colMol}
+              className={`mwf-imb__arco-val ${ora(2) ? 'mwf-flx__appare mwf-imb__rit' : ''}`} />
+          )}
+          {[0, 0.25, 0.5, 0.75, 1].map(q => {
+            const a = punto(q, G.r - 12)
+            const b = punto(q, G.r + 6)
+            return <line key={q} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="mwf-imb__tacca" />
+          })}
+          {[0.25, 0.5, 0.75].map(q => {
+            const p = punto(q, G.r + 16)
+            return <text key={q} x={p.x} y={p.y + 3} textAnchor="middle" className="mwf-imb__scala">{q * 100}%</text>
+          })}
+          <line x1={MOL.x + 16} y1={G.cy} x2={MOL.x + MOL.w - 16} y2={G.cy} className="mwf-imb__base" />
+          <text x={G.cx - G.r} y={G.cy + 15} textAnchor="middle" className="mwf-imb__scala">0%</text>
+          <text x={G.cx + G.r} y={G.cy + 15} textAnchor="middle" className="mwf-imb__scala">100%</text>
+          <g transform={`translate(${G.cx} ${G.cy})`}>
+            <g transform={`rotate(${angolo})`} className="mwf-imb__lancetta-rot">
+              <line x1={0} y1={10} x2={0} y2={-(G.r - 16)} className="mwf-imb__lancetta" />
+            </g>
+            <circle r={6} className="mwf-imb__mozzo" />
+          </g>
+          <text x={G.cx} y={G.cy + 36} textAnchor="middle"
+            className={`mwf-imb__mol-pct ${perdita && fase >= 2 ? 'mwf-imb__mol-pct--neg' : ''} ${ora(2) ? 'mwf-flx__appare mwf-imb__rit' : ''}`}>
+            {fase >= 2 ? fmtPct(t.utile / R, 1) : '—'}
+          </text>
+          <text x={G.cx} y={G.cy + 51} textAnchor="middle" className="mwf-imb__scala">dei ricavi</text>
 
           {fase === 0 && (
             <>
               <text x={CASSONI.cv} y={C_TOP + 22} textAnchor="middle" className="mwf-imb__attesa">costi variabili</text>
-              <text x={CASSONI.ut} y={C_TOP + 22} textAnchor="middle" className="mwf-imb__attesa">utile</text>
               <text x={CASSONI.cf} y={C_TOP + 22} textAnchor="middle" className="mwf-imb__attesa">costi fissi</text>
             </>
           )}
