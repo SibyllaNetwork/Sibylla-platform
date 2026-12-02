@@ -3,7 +3,7 @@
 //  non riuscito, prova dall'editor):
 //  • con il Portal configurato (REACT_APP_API_URL) la mail parte davvero:
 //    `POST /Sibylla/sales/preventivi/Invia` con HTML, testo e immagini interne
-//    (docs/portal-invio-mail-mailchimp.md § 3, o la variante Postmark § 4);
+//    (docs/portal-invio-mail-mailgun.md § 4: il Portal spedisce con Mailgun);
 //  • senza Portal (demo su Vercel, sviluppo) si scarica il file .eml conforme,
 //    da aprire e spedire dal programma di posta.
 //  La mail passa sempre da `preparaMail`: se `controllaMail` trova problemi,

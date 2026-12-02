@@ -9,11 +9,9 @@ Indice della documentazione per sviluppatori.
   del rilascio.
 - **[portal-magazzino-ristorazione.md](./portal-magazzino-ristorazione.md)**: Magazzino della Ristorazione nel database
   di Sibylla. Scheda completa per il Portal: azioni, modello dati, configurazione e rilascio, script SQL, contratto.
-- **[portal-invio-mail-postmark.md](./portal-invio-mail-postmark.md)**: invio delle mail del Portal con Postmark
-  (Crea preventivo e servizio comune): DNS su Aruba, mittente e Reply-To, endpoint, immagini, pagina di
-  accettazione, webhook dei rimbalzi, prove antispam.
-- **[portal-invio-mail-mailchimp.md](./portal-invio-mail-mailchimp.md)**: variante della scheda precedente con
-  Mailchimp Transactional (Mandrill): DNS, invio con immagini interne, webhook firmati, codice .NET.
+- **[portal-invio-mail-mailgun.md](./portal-invio-mail-mailgun.md)**: invio delle mail del Portal con Mailgun
+  (regione UE): Crea preventivo e servizio comune. DNS su Aruba, mittente e Reply-To, endpoint già chiamato dalla
+  pagina, immagini interne, webhook firmati, codice .NET, prove antispam.
 - **[guida-sviluppatori.md](./guida-sviluppatori.md)** — punto d'ingresso operativo:
   come installare, avviare e riprodurre da zero front-end e back-end (prerequisiti,
   env, comandi, auth, service layer, smoke test, troubleshooting).

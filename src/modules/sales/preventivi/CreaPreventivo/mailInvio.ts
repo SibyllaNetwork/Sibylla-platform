@@ -4,8 +4,8 @@
 //  • immagini: niente `data:` né SVG (Gmail e Outlook non li mostrano). Ogni
 //    immagine si ritaglia alla misura esatta in cui compare (Outlook ignora
 //    object-fit), si converte in JPEG/PNG e viaggia come parte "inline" con
-//    Content-ID; nell'invio dal Portal le stesse immagini si caricano e
-//    diventano indirizzi https (docs/portal-invio-mail-postmark.md § 6);
+//    Content-ID, sia nel file .eml sia nell'invio dal Portal (Mailgun `inline`,
+//    docs/portal-invio-mail-mailgun.md § 4.4);
 //  • versione in testo semplice accanto all'HTML (multipart/alternative);
 //  • intestazioni complete: Date, Message-ID, MIME-Version, Content-Language,
 //    oggetto e nomi codificati RFC 2047, corpo in quoted-printable;
@@ -150,7 +150,7 @@ export function testoDaHtml(html: string) {
 
 /**
  * Le regole di consegna verificate sull'HTML finale (stesse del § 4.3 / § 5 della
- * scheda per il Portal). `inline`: le immagini cid: sono ammesse (file .eml).
+ * scheda per il Portal, docs/portal-invio-mail-mailgun.md). `inline`: le immagini cid: sono ammesse (file .eml).
  */
 export function controllaMail(html: string, opz: { inline?: boolean } = {}) {
   const p: string[] = []

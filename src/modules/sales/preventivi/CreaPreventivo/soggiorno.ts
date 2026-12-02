@@ -179,7 +179,7 @@ export function testoTemplate(s: string, pr: PreventivoSoggiorno, extra: Record<
  * `data-accetta` con l'id della proposta: l'anteprima intercetta il click.
  * `invio`: la mail che parte davvero. I pulsanti non sono più ancore
  * dell'anteprima ma risposte all'hotel con l'oggetto già scritto (finché non
- * c'è la pagina pubblica di accettazione, docs/portal-invio-mail-postmark.md § 7);
+ * c'è la pagina pubblica di accettazione, docs/portal-invio-mail-mailgun.md § 7);
  * immagini, testo semplice e intestazioni li completa `mailInvio.ts`.
  */
 export function mailHtml(pr: PreventivoSoggiorno, opts: {
