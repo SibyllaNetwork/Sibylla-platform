@@ -110,6 +110,7 @@ in fondo l'elenco delle cose da fare nel Portal.
 |---|---|---|
 | [human-resources/README.md](human-resources/README.md) e [01-modello-dati-e-api.md](human-resources/01-modello-dati-e-api.md) | Human Resources: entità, regole di business, API da realizzare; ogni scheda pagina ha la sua sezione "backend" | Il servizio Sibylla HR passa dal Proxy con `/Hr/{**path}` ([portal-proxy/HrController.cs](portal-proxy/HrController.cs), § 0.1) |
 | [integrazione paghe/README.md](integrazione%20paghe/README.md) e `Tracciato_RILPRE.pdf` | File presenze per TeamSystem (RILPRE) | Oggi lo genera il frontend; da portare sul server se l'esportazione dovrà essere lato backend |
+| [portal-invio-mail-postmark.md](portal-invio-mail-postmark.md) | **Invio delle mail con Postmark**: servizio comune `IServizioEmail` (preventivi, ordini ai fornitori, notifiche), DNS del sottodominio `mail.sibyllanetwork.com`, endpoint di Crea preventivo, immagini, pagina pubblica di accettazione, webhook | Account, DPA e DNS si possono fare subito |
 | [food-beverage.md](food-beverage.md) | Food & Beverage di Platform = **Outlet Manager**, backend Flask separato (`outlet.sibyllanetwork.it`) | In produzione l'instradamento di `/api/*` verso Outlet Manager va configurato sul web server, con l'iniezione del token SSO |
 
 ---
