@@ -177,6 +177,10 @@ export function testoTemplate(s: string, pr: PreventivoSoggiorno, extra: Record<
  * delle foto, font, colori, dimensioni, bordi e angoli.
  * `stampa`: senza pulsanti di accettazione. Ogni pulsante porta
  * `data-accetta` con l'id della proposta: l'anteprima intercetta il click.
+ * `invio`: la mail che parte davvero. I pulsanti non sono più ancore
+ * dell'anteprima ma risposte all'hotel con l'oggetto già scritto (finché non
+ * c'è la pagina pubblica di accettazione, docs/portal-invio-mail-postmark.md § 7);
+ * immagini, testo semplice e intestazioni li completa `mailInvio.ts`.
  */
 export function mailHtml(pr: PreventivoSoggiorno, opts: {
   stampa?: boolean; template?: TemplateSoggiorno; termini?: Termini | null
@@ -184,6 +188,7 @@ export function mailHtml(pr: PreventivoSoggiorno, opts: {
   tipo?: 'preventivo' | 'conferma' | 'rifiuto'
   /** Mail di pagamento non riuscito: importo e motivo (già nella lingua). */
   rifiuto?: { importo: number; motivo: string }
+  invio?: boolean
 } = {}) {
   const T = opts.template ?? TEMPLATE_DEFAULT
   const conferma = opts.tipo === 'conferma'
@@ -226,8 +231,27 @@ export function mailHtml(pr: PreventivoSoggiorno, opts: {
   const griglia = L.disposizione === 'griglia' && multi
   const t = (s: string, extra?: Record<string, string>) => testoTemplate(s, pr, extra)
 
-  const foto = (src: string, alt: string, w: number | '100%', h: number) =>
-    `<img src="${src}" alt="${esc(alt)}" width="${w === '100%' ? '' : w}" height="${h}" style="display:block;width:${w === '100%' ? '100%' : w + 'px'};height:${h}px;object-fit:cover;border-radius:${S.raggioFoto}px;border:0">`
+  // Pulsanti: nell'anteprima ancore intercettate dalla pagina; nella mail vera
+  // una risposta all'hotel con l'oggetto già scritto (niente link finti).
+  const mailStruttura = emailStruttura(pr, T)
+  const rispondi = (oggetto: string) =>
+    `mailto:${mailStruttura}?subject=${encodeURIComponent(oggetto)}&body=${encodeURIComponent(`${oggetto}.\n\n`)}`
+  const attrAccetta = (id: string, lettera: string) => (opts.invio
+    ? (mailStruttura ? `href="${esc(rispondi(M.accettoProposta(lettera, pr.codice)))}"` : '')
+    : `href="#accetta-${id}" data-accetta="${id}"`)
+  const attrPaga = opts.invio
+    ? (mailStruttura ? `href="${esc(rispondi(`${M.rifiutoPulsante} · ${pr.codice}`))}"` : '')
+    : `href="#paga-${pr.accettata ?? ''}" data-paga="1"`
+
+  // Larghezza in pixel del contenuto di una card: Outlook ignora width:100% e
+  // vuole l'attributo numerico; serve anche a ritagliare la foto per l'invio.
+  const largCard = griglia
+    ? Math.floor((S.larghezza - 2 * pad - 16) / 2) - 32 - 2 * S.bordo
+    : S.larghezza - 2 * pad - 44 - 2 * S.bordo
+  const foto = (src: string, alt: string, w: number | '100%', h: number) => {
+    const px = w === '100%' ? largCard : w
+    return `<img src="${src}" alt="${esc(alt)}" width="${px}" height="${h}" style="display:block;width:${w === '100%' ? '100%' : px + 'px'};max-width:${px}px;height:${h}px;object-fit:cover;border-radius:${S.raggioFoto}px;border:0">`
+  }
 
   const card = (p: PropostaSoggiorno, i: number) => {
     const isScelta = scelta === p.id
@@ -257,9 +281,9 @@ export function mailHtml(pr: PreventivoSoggiorno, opts: {
       const sep = j ? `border-top:1px solid ${C.bordo};` : ''
       if (fotoPos === 'nascosta') return `<tr><td style="padding:12px 0;${sep}">${info}</td></tr>`
       if (fotoPos === 'sopra') {
-        return `<tr><td style="padding:12px 0;${sep}">${foto(fotoCamera(c), c.tipologia, '100%', griglia ? 130 : 200)}<div style="height:10px;line-height:10px">&nbsp;</div>${info}</td></tr>`
+        return `<tr><td style="padding:12px 0;${sep}">${foto(fotoCamera(c), L_(c.tipologia), '100%', griglia ? 130 : 200)}<div style="height:10px;line-height:10px">&nbsp;</div>${info}</td></tr>`
       }
-      const img = `<td width="170" style="vertical-align:top;${fotoPos === 'sinistra' ? 'padding-right:16px' : 'padding-left:16px'}">${foto(fotoCamera(c), c.tipologia, 170, 120)}</td>`
+      const img = `<td width="170" style="vertical-align:top;${fotoPos === 'sinistra' ? 'padding-right:16px' : 'padding-left:16px'}">${foto(fotoCamera(c), L_(c.tipologia), 170, 120)}</td>`
       const txt = `<td style="vertical-align:top">${info}</td>`
       return `<tr><td style="padding:12px 0;${sep}">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>${fotoPos === 'sinistra' ? img + txt : txt + img}</tr></table>
@@ -275,8 +299,10 @@ export function mailHtml(pr: PreventivoSoggiorno, opts: {
     }).join('')
     const voce = (l: string, v: string, css = '') =>
       `<tr><td style="padding:4px 0;color:${C.tenue};font-size:${tx}px">${l}</td><td style="padding:4px 0;text-align:right;color:${C.testo};font-size:${tx}px;${css}">${v}</td></tr>`
-    const cta = opts.stampa || scelta || conferma ? '' :
-      `<a href="#accetta-${p.id}" data-accetta="${p.id}" style="display:block;margin-top:16px;padding:13px 18px;border-radius:${S.raggioPulsante}px;background:${C.pulsante};color:${C.testoPulsante};text-align:center;text-decoration:none;font-weight:700;font-size:${tx + 2}px;font-family:${fTxt}">${t(X('pulsante'), { lettera: multi ? lettera : '' }).trim()}</a>`
+    const azione = attrAccetta(p.id, multi ? lettera : '')
+    const cta = opts.stampa || scelta || conferma ? '' : !azione
+      ? `<div style="margin-top:16px;padding:12px 14px;border:1px dashed ${C.pulsante};border-radius:${S.raggioPulsante}px;color:${C.testo};text-align:center;font-size:${tx}px;font-family:${fTxt}">${esc(M.rispondiPerAccettare(multi ? lettera : ''))}</div>` :
+      `<a ${azione} style="display:block;margin-top:16px;padding:13px 18px;border-radius:${S.raggioPulsante}px;background:${C.pulsante};color:${C.testoPulsante};text-align:center;text-decoration:none;font-weight:700;font-size:${tx + 2}px;font-family:${fTxt}">${t(X('pulsante'), { lettera: multi ? lettera : '' }).trim()}</a>`
     const ribbon = conferma
       ? `<div style="margin-bottom:12px;padding:8px 12px;border-radius:8px;background:${OK_SOFT};color:${OK};font-weight:700;font-size:${tx}px">${M.confermata}${pr.codice ? ` · ${esc(pr.codice)}` : ''}</div>`
       : isScelta
@@ -365,7 +391,7 @@ export function mailHtml(pr: PreventivoSoggiorno, opts: {
         return `<tr><td style="padding:${pad - 4}px ${pad}px 8px">
           ${X('saluto') ? `<div style="${titoloCss}font-size:${tx + 3}px;color:${C.testo}">${t(X('saluto'))}</div>` : ''}
           <div style="font-size:${tx + 1}px;color:${C.testo};line-height:${F.interlinea};margin-top:8px">${esc(M.rifiutoTesto(eur(r.importo), r.motivo))}</div>
-          ${opts.stampa ? '' : `<a href="#paga-${pr.accettata ?? ''}" data-paga="1" style="display:inline-block;margin-top:16px;padding:13px 22px;border-radius:${S.raggioPulsante}px;background:${C.pulsante};color:${C.testoPulsante};text-decoration:none;font-weight:700;font-size:${tx + 2}px;font-family:${fTxt}">${M.rifiutoPulsante}</a>`}
+          ${opts.stampa ? '' : !attrPaga ? `<div style="font-size:${tx}px;color:${C.testo};line-height:${F.interlinea};margin-top:12px">${esc(M.rispondiPerRiprovare)}</div>` : `<a ${attrPaga} style="display:inline-block;margin-top:16px;padding:13px 22px;border-radius:${S.raggioPulsante}px;background:${C.pulsante};color:${C.testoPulsante};text-decoration:none;font-weight:700;font-size:${tx + 2}px;font-family:${fTxt}">${M.rifiutoPulsante}</a>`}
         </td></tr>`
       }
       const intro = conferma ? t(X('confermaLettera')) : t(L_(pr.messaggio || ''))
@@ -428,47 +454,43 @@ export function mailHtml(pr: PreventivoSoggiorno, opts: {
   const fontLink = google.length
     ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${google.map((g) => `family=${g}`).join('&')}&display=swap">` : ''
 
-  return `<!doctype html><html lang="${lingua}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  // Testo d'anteprima (preheader): la riga che i client mostrano dopo l'oggetto.
+  const preheader = rifiuto ? `${M.rifiutoTitolo} · ${pr.codice} · ${pr.struttura}`
+    : conferma ? `${M.titoloConferma} ${pr.codice} · ${pr.struttura}`
+    : `${M.titoloMail} ${pr.codice} · ${pr.struttura} · ${M.soluzioni(pr.proposte.length)}`
+
+  return `<!DOCTYPE html>
+<html lang="${lingua}" dir="ltr" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="format-detection" content="telephone=no,address=no,email=no,date=no,url=no">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
 <title>${rifiuto ? M.rifiutoTitolo : conferma ? M.titoloConferma : M.titoloMail} ${esc(pr.codice)} · ${esc(pr.struttura)}</title>${fontLink}
-<style>@media print{body{background:#fff!important}}@media (max-width:560px){.sib-col td{display:block!important;width:100%!important;padding:0 0 16px!important}}</style></head>
-<body style="margin:0;padding:0;background:${C.sfondo};font-family:${fTxt};color:${C.testo}">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${C.sfondo}"><tr><td align="center" style="padding:28px 14px">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:${S.larghezza}px;background:${C.superficie};border:${bordo};border-radius:${S.raggioContenitore}px;overflow:hidden;border-collapse:separate;${ombra}">
+<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
+<style>:root{color-scheme:light;supported-color-schemes:light}@media print{body{background:#fff!important}}@media (max-width:560px){.sib-col td{display:block!important;width:100%!important;padding:0 0 16px!important}}</style>
+</head>
+<body style="margin:0;padding:0;background:${C.sfondo};font-family:${fTxt};color:${C.testo};-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%">
+<div data-preheader="1" style="display:none;max-height:0;max-width:0;overflow:hidden;mso-hide:all">${esc(preheader)}${'&#847;&zwnj;&nbsp;'.repeat(30)}</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:${C.sfondo}"><tr><td align="center" style="padding:28px 14px">
+<!--[if mso]><table role="presentation" width="${S.larghezza}" align="center" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:${S.larghezza}px;background:${C.superficie};border:${bordo};border-radius:${S.raggioContenitore}px;overflow:hidden;border-collapse:separate;${ombra}">
   ${T.blocchi.filter((b) => b.visibile && (!rifiuto || ['intestazione', 'copertina', 'lettera', 'firma', 'footer'].includes(b.id))).map((b) => blocco[b.id]()).join('')}
-</table></td></tr></table></body></html>`
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table>
+</body>
+</html>`
+}
+
+/** Email della struttura (footer del template o anagrafica): Reply-To e pulsanti della mail. */
+export function emailStruttura(pr: PreventivoSoggiorno, template?: TemplateSoggiorno) {
+  return (footerEffettivo((template ?? TEMPLATE_DEFAULT).footer, pr.struttura).email ?? '').trim()
 }
 
 // ─── Mail come file .eml ──────────────────────────────────────────────────────
-//  Finché la piattaforma non ha un servizio di invio, la mail si scarica come
-//  .eml "non inviato" (X-Unsent): Outlook, Apple Mail e Thunderbird lo aprono
-//  come bozza già impaginata, con destinatario e oggetto, pronta da spedire.
-
-const base64Utf8 = (s: string) => {
-  const bytes = new TextEncoder().encode(s)
-  let bin = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...Array.from(bytes.subarray(i, i + 0x8000)))
-  return btoa(bin)
-}
-
-export function emlMail(html: string, to: string, oggetto: string) {
-  const righe = base64Utf8(html).match(/.{1,76}/g) ?? []
-  return [
-    'X-Unsent: 1',
-    `To: ${to}`,
-    `Subject: =?UTF-8?B?${base64Utf8(oggetto)}?=`,
-    'MIME-Version: 1.0',
-    'Content-Type: text/html; charset=UTF-8',
-    'Content-Transfer-Encoding: base64',
-    '',
-    ...righe,
-  ].join('\r\n')
-}
-
-export function scaricaEml(html: string, to: string, oggetto: string, nome: string) {
-  const url = URL.createObjectURL(new Blob([emlMail(html, to, oggetto)], { type: 'message/rfc822' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${nome.replace(/[^\w.-]+/g, '_')}.eml`
-  document.body.appendChild(a); a.click(); a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
+//  Composizione MIME conforme (testo + HTML + immagini incorporate) in mailInvio.ts.
+export { emlMail, scaricaEml } from './mailInvio'

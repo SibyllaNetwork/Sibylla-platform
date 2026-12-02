@@ -22,7 +22,7 @@ import {
 } from '../../../../store/usePreventiviSoggiornoStore'
 import {
   LETTERE, SERVIZI, STRUTTURE, TIPOLOGIE, TRATTAMENTI, UNITA, VALIDITA, comprimiFoto, conto, costoCamera, costoExtra,
-  eur, giornoBreve, mailHtml, notti, scaricaEml, nottiDate, ospitiLabel, periodo, tariffa, tipologia,
+  emailStruttura, eur, giornoBreve, mailHtml, notti, scaricaEml, nottiDate, ospitiLabel, periodo, tariffa, tipologia,
 } from './soggiorno'
 import './PreventivoSoggiorno.sass'
 
@@ -121,9 +121,9 @@ export default function PreventivoSoggiorno({ navigate, preventivoId, templateId
   }
 
   // Invio: la piattaforma non ha ancora un servizio di posta, quindi la mail si
-  // scarica come .eml (bozza pronta nel programma di posta) e il preventivo passa in Inviato.
-  const invia = (oggetto: string) => {
-    scaricaEml(mailHtml(pr, { template }), pr.email, oggetto, `Preventivo ${pr.codice}`)
+  // scarica come .eml (bozza pronta nel programma di posta, la scarica la modale)
+  // e il preventivo passa in Inviato.
+  const invia = () => {
     const inviato: PreventivoSoggiorno = { ...pr, stato: pr.stato === 'Accettato' ? pr.stato : 'Inviato', inviatoIl: ora() }
     setPr(inviato); salva(inviato); setMail(null)
     toast.info('Mail scaricata: aprila nel programma di posta e premi Invia. Il preventivo è segnato come inviato.', `Preventivo ${pr.codice}`)
@@ -761,7 +761,7 @@ type VistaMail =
 
 function MailModal({ pr, template, modo, onClose, onInvia, onAccetta, onRifiuto }: {
   pr: PreventivoSoggiorno; template: TemplateSoggiorno; modo: 'anteprima' | 'invia' | 'conferma' | 'rifiuto'
-  onClose: () => void; onInvia: (oggetto: string) => void
+  onClose: () => void; onInvia: () => void
   onAccetta: (propostaId: string, extraScelti: string[], terminiAccettati?: string, pagamento?: TentativoPagamento) => void
   onRifiuto: (t: TentativoPagamento) => void
 }) {
@@ -772,11 +772,20 @@ function MailModal({ pr, template, modo, onClose, onInvia, onAccetta, onRifiuto 
   const [oggetto, setOggetto] = useState(`${tr(lingua, 'Preventivo di soggiorno')} · ${pr.struttura}`)
   const documenti = useTerminiStore((s) => s.documenti)
   const termini = terminiDi(template.termini.id, documenti)
-  const html = useMemo(() => {
-    if (vista.k === 'conferma') return mailHtml(pr, { template, termini, tipo: 'conferma' })
-    if (vista.k === 'rifiuto') return mailHtml(pr, { template, termini, tipo: 'rifiuto', rifiuto: { importo: vista.t.importo, motivo: motivoIn(vista.t.motivo ?? '', lingua) } })
-    return mailHtml(pr, { template, termini })
-  }, [pr, template, termini, vista, lingua])
+  const opzMail = useMemo((): Parameters<typeof mailHtml>[1] => {
+    if (vista.k === 'conferma') return { template, termini, tipo: 'conferma' }
+    if (vista.k === 'rifiuto') return { template, termini, tipo: 'rifiuto', rifiuto: { importo: vista.t.importo, motivo: motivoIn(vista.t.motivo ?? '', lingua) } }
+    return { template, termini }
+  }, [template, termini, vista, lingua])
+  const html = useMemo(() => mailHtml(pr, opzMail), [pr, opzMail])
+  // La mail che parte: stessa grafica, pulsanti che rispondono all'hotel, poi
+  // immagini incorporate, testo semplice e intestazioni conformi (mailInvio.ts).
+  const scarica = async (ogg: string, nome: string) => {
+    const problemi = await scaricaEml(mailHtml(pr, { ...opzMail, invio: true }), pr.email, ogg, nome, {
+      nomeA: pr.cliente, rispondiA: emailStruttura(pr, template) || undefined, nomeRispondiA: pr.struttura, lingua,
+    })
+    if (problemi.length) toast.warning(problemi.join(' · '), 'Mail da controllare prima di spedirla')
+  }
   // Termini da accettare nella pagina di conferma (se il blocco è nella mail).
   const daAccettare = termini && template.termini.obbligatorio && template.blocchi.some((b) => b.id === 'termini' && b.visibile) ? terminiIn(termini, lingua) : null
   const frame = useRef<HTMLIFrameElement>(null)
@@ -859,12 +868,12 @@ function MailModal({ pr, template, modo, onClose, onInvia, onAccetta, onRifiuto 
           <div className="psog-mail__foot">
             <button type="button" className="sib-btn sib-btn--secondary" onClick={onClose}>{invio ? 'Annulla' : 'Chiudi'}</button>
             {invio && vista.k === 'mail' ? (
-              <button type="button" className="sib-btn sib-btn--primary" onClick={() => onInvia(oggetto)}>
+              <button type="button" className="sib-btn sib-btn--primary" onClick={() => { void scarica(oggetto, `Preventivo ${pr.codice}`); onInvia() }}>
                 <i className="fa-regular fa-download" aria-hidden="true" /> Scarica la mail per {pr.email}
               </button>
             ) : vista.k !== 'mail' && (
               <button type="button" className="sib-btn sib-btn--primary"
-                onClick={() => { scaricaEml(html, pr.email, oggettoMail, `${titoli[vista.k]} ${pr.codice}`); toast.info('Mail scaricata: aprila nel programma di posta e premi Invia') }}>
+                onClick={() => { void scarica(oggettoMail, `${titoli[vista.k]} ${pr.codice}`); toast.info('Mail scaricata: aprila nel programma di posta e premi Invia') }}>
                 <i className="fa-regular fa-download" aria-hidden="true" /> Scarica la mail per {pr.email || 'il cliente'}
               </button>
             )}

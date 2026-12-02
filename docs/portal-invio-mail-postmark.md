@@ -4,7 +4,7 @@
 > (`SibyllaApi` + `SibyllaApiProxy`, .NET) e per chi gestisce il DNS di `sibyllanetwork.com` su Aruba. È
 > **autosufficiente**: dice quale servizio usare, quali record DNS aggiungere, cosa deve fare l'endpoint, come gestire
 > rimbalzi e segnalazioni di spam e come provare che le mail **non finiscono in spam**. Il codice di riferimento è al § 10.
-> Ultimo aggiornamento: **2 dicembre 2026**.
+> Ultimo aggiornamento: **2 dicembre 2026** (§ 9: mail del frontend già conforme).
 >
 > **Oggi il frontend non invia nulla**: in Sales › Preventivi › Crea preventivo (soggiorno) il pulsante "Invia" scarica la
 > mail come file `.eml`, che l'utente apre nel suo programma di posta e spedisce a mano
@@ -52,6 +52,7 @@ Postmark ──webhook (consegna / rimbalzo / spam)──► Proxy ──► Sib
 | Record DNS su Aruba (DKIM e Return-Path del sottodominio) | 🆕 da fare (§ 2) |
 | DKIM del dominio principale `sibyllanetwork.com` | ⚠️ non trovato (§ 2.4): da verificare a parte |
 | Endpoint di invio, immagini, pagina di accettazione, webhook | 🆕 da fare (§ 4–8) |
+| Mail generata dal frontend conforme (HTML, testo, immagini, intestazioni) | ✅ fatto (§ 9) |
 | Collegamento del frontend all'endpoint | 🆕 da fare dopo il Portal (§ 9) |
 
 ---
@@ -332,15 +333,36 @@ Postmark **disattiva da solo** gli indirizzi dopo un rimbalzo permanente o una s
 verso di essi fallisce con `ErrorCode` 406 (§ 4.6). Riattivare un indirizzo (dal pannello o dall'API *Suppressions*)
 si fa solo se il cliente lo chiede esplicitamente, e solo dopo un rimbalzo, **mai** dopo una segnalazione di spam.
 
-## 9. Cosa cambia nel frontend (dopo il Portal)
+## 9. Frontend: cosa fa già e cosa cambia col Portal
+
+**Già fatto (2 dicembre 2026).** La pagina genera la mail da spedire con `mailHtml(pr, { …, invio: true })`
+(`soggiorno.ts`) e la completa con `mailInvio.ts`. Il risultato è conforme alle regole del § 5:
+- `<!DOCTYPE html>`, `lang`, UTF-8, meta per Apple/Outlook, testo d'anteprima (preheader) nascosto, tabella a
+  larghezza fissa per Outlook (commenti `<!--[if mso]>`), immagini con `width`/`height` in pixel e `alt`;
+- pulsanti: niente ancore dell'anteprima. «Accetta la proposta» apre una risposta all'email della struttura, con
+  l'oggetto già scritto («Accetto la proposta A del preventivo PS-…», nelle 6 lingue). Se la struttura non ha
+  un'email, al posto del pulsante c'è la frase «Per accettare la proposta A rispondi a questa mail»;
+- immagini `data:` e SVG ritagliate alla misura in cui compaiono e convertite in JPEG/PNG;
+- versione in testo semplice ricavata dall'HTML (`testoDaHtml`);
+- `controllaMail(html)`: le regole del § 4.3 e del § 5, verificate sull'HTML finale (la pagina avvisa se qualcosa non va).
+
+Finché non c'è il Portal, il file `.eml` scaricato è un messaggio MIME completo:
+- `multipart/alternative` con testo + `multipart/related` (HTML + immagini inline con `Content-ID`);
+- `Date`, `Message-ID`, `Reply-To` della struttura, `Content-Language`;
+- oggetto e nomi codificati RFC 2047, corpo in quoted-printable, righe sotto i 78 caratteri.
+
+Provato su tutti i template pronti × preventivo/conferma/pagamento non riuscito, con e senza email della struttura:
+nessun problema da `controllaMail`, nessun difetto MIME (parser `email` di Python), HTML tra 5 e 22 KB.
+
+**Col Portal** (a carico del team frontend, quando l'endpoint esiste in Staging):
 
 A carico del team frontend, quando l'endpoint esiste in Staging:
 
-1. `invia()` in `PreventivoSoggiorno.tsx`: con `REACT_APP_API_URL` presente
-   - carica le immagini `data:` (§ 6) e le sostituisce con gli indirizzi https;
+1. Invio da `PreventivoSoggiorno.tsx` (`scarica` nella modale): con `REACT_APP_API_URL` presente
+   - carica le immagini `data:` (§ 6) e le sostituisce con gli indirizzi https al posto dei `cid:`;
    - salva il preventivo e ottiene il `token` (§ 7);
-   - genera `mailHtml` coi link veri ai pulsanti;
-   - chiama `POST /Sibylla/sales/preventivi/Invia`.
+   - genera `mailHtml` coi link veri ai pulsanti (pagina pubblica al posto della risposta via mail);
+   - chiama `POST /Sibylla/sales/preventivi/Invia` con `html` e `testo` (`testoDaHtml`).
 
    Senza Portal resta il file `.eml` di oggi.
 2. Stato del preventivo: «Inviato» solo dopo `success: true`. In seguito «Consegnato», «Letto» o «Non recapitato» dai

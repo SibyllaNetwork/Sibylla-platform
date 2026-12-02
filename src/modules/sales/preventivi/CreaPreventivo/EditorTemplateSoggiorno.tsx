@@ -17,7 +17,7 @@ import {
   testoIn, tradotto,
   type BloccoId, type CampoTesto, type ColoriTemplate, type DatiFooter, type FontKey, type TemplateSoggiorno,
 } from './templateSoggiorno'
-import { LETTERE, comprimiFoto, mailHtml, scaricaEml } from './soggiorno'
+import { LETTERE, comprimiFoto, emailStruttura, mailHtml, scaricaEml } from './soggiorno'
 import { ELENCO_LINGUE, LINGUE, tr, type Lingua } from './lingue'
 import { motivoIn } from './PagamentoNexi'
 import FlagCircle from '../../../../core/components/FlagCircle'
@@ -251,7 +251,13 @@ export default function EditorTemplateSoggiorno({ navigate, param = '' }: { navi
   const inviato = (dest: { cliente: string; email: string; oggetto: string; prova: boolean }) => {
     setInvio(false)
     // Nessun servizio di posta collegato: la mail si scarica come .eml (bozza pronta da spedire).
-    scaricaEml(html, dest.email, dest.oggetto, `${dest.prova ? 'Prova' : 'Preventivo'} ${tpl.nome} ${lingua.toUpperCase()}`)
+    const htmlInvio = mailHtml({ ...prAnteprima, cliente: dest.cliente || prAnteprima.cliente, email: dest.email }, {
+      template: tpl, termini, tipo: tipoMail, invio: true,
+      rifiuto: { importo: 250, motivo: motivoIn('Fondi insufficienti', lingua) },
+    })
+    void scaricaEml(htmlInvio, dest.email, dest.oggetto, `${dest.prova ? 'Prova' : 'Preventivo'} ${tpl.nome} ${lingua.toUpperCase()}`, {
+      nomeA: dest.cliente, rispondiA: emailStruttura(prAnteprima, tpl) || undefined, nomeRispondiA: prAnteprima.struttura, lingua,
+    }).then((problemi) => { if (problemi.length) toast.warning(problemi.join(' · '), 'Mail da controllare prima di spedirla') })
     if (dest.prova) { toast.info(`Mail scaricata: aprila nel programma di posta, è già indirizzata a ${dest.email}`, 'Mail di prova'); return }
     salvaTemplate(tpl); setModificato(false)
     const ora = new Date().toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })

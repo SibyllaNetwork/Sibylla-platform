@@ -68,6 +68,11 @@ export interface Messaggi {
   rifiutoTitolo: string
   rifiutoTesto: (importo: string, motivo: string) => string
   rifiutoPulsante: string
+  /** Oggetto (e testo) della risposta con cui il cliente accetta una proposta dalla mail. */
+  accettoProposta: (lettera: string, codice: string) => string
+  /** Al posto del pulsante quando la struttura non ha un'email: si risponde alla mail. */
+  rispondiPerAccettare: (lettera: string) => string
+  rispondiPerRiprovare: string
   pagato: (carta: string) => string
   saldo: string
   // Pagina di conferma del cliente
@@ -101,7 +106,7 @@ export const MESSAGGI: Record<Lingua, Messaggi> = {
     fiscale: { piva: 'P.IVA', cf: 'C.F.', rea: 'REA', capitale: 'Cap. soc.', pec: 'PEC' }, titoloMail: 'Preventivo',
     titoloConferma: 'Conferma prenotazione', confermata: '✓ Prenotazione confermata',
     terminiAccettati: (t, il) => `Hai accettato: ${t}${il ? ` il ${il}` : ''}.`, extraPrenotati: 'Servizi aggiuntivi prenotati',
-    rifiutoTitolo: 'Pagamento non riuscito', rifiutoTesto: (i, m) => `il pagamento di ${i} per la tua prenotazione non è andato a buon fine (${m}). La proposta resta valida: puoi riprovare con la stessa carta o con un'altra.`, rifiutoPulsante: 'Riprova il pagamento', pagato: (c) => `Pagato con ${c}`, saldo: 'Da saldare in struttura',
+    rifiutoTitolo: 'Pagamento non riuscito', rifiutoTesto: (i, m) => `il pagamento di ${i} per la tua prenotazione non è andato a buon fine (${m}). La proposta resta valida: puoi riprovare con la stessa carta o con un'altra.`, rifiutoPulsante: 'Riprova il pagamento', accettoProposta: (l, c) => `Accetto la proposta ${l} del preventivo ${c}`.replace('  ', ' '), rispondiPerAccettare: (l) => `Per accettare ${l ? `la proposta ${l}` : 'la proposta'} rispondi a questa mail: ti confermeremo la prenotazione.`, rispondiPerRiprovare: 'Per riprovare il pagamento rispondi a questa mail: ti invieremo un nuovo collegamento.', pagato: (c) => `Pagato con ${c}`, saldo: 'Da saldare in struttura',
     confTitolo: (c) => `Ottima scelta, ${c}!`, confSottotitolo: (l, t) => `Stai accettando la proposta ${l}${t ? ` · ${t}` : ''}. Vuoi aggiungere qualcosa al tuo soggiorno?`,
     confNessunExtra: 'Questa proposta non prevede servizi aggiuntivi.', confSoggiorno: 'Soggiorno (tassa inclusa)',
     confLeggi: (t) => `Leggi: ${t}`, confAccetto: (t) => `Ho letto e accetto: ${t}`, confPulsante: (l) => `Conferma la proposta ${l}`, confIndietro: 'Torna alla mail',
@@ -125,7 +130,7 @@ export const MESSAGGI: Record<Lingua, Messaggi> = {
     fiscale: { piva: 'VAT no.', cf: 'Tax code', rea: 'REA', capitale: 'Share capital', pec: 'Certified email' }, titoloMail: 'Quote',
     titoloConferma: 'Booking confirmation', confermata: '✓ Booking confirmed',
     terminiAccettati: (t, il) => `You accepted: ${t}${il ? ` on ${il}` : ''}.`, extraPrenotati: 'Extras booked',
-    rifiutoTitolo: 'Payment failed', rifiutoTesto: (i, m) => `the payment of ${i} for your booking was not successful (${m}). The offer is still valid: you can try again with the same card or another one.`, rifiutoPulsante: 'Retry the payment', pagato: (c) => `Paid by ${c}`, saldo: 'Balance due at the property',
+    rifiutoTitolo: 'Payment failed', rifiutoTesto: (i, m) => `the payment of ${i} for your booking was not successful (${m}). The offer is still valid: you can try again with the same card or another one.`, rifiutoPulsante: 'Retry the payment', accettoProposta: (l, c) => `I accept offer ${l} of quote ${c}`.replace('  ', ' '), rispondiPerAccettare: (l) => `To accept ${l ? `offer ${l}` : 'the offer'}, just reply to this email and we will confirm your booking.`, rispondiPerRiprovare: 'To retry the payment, reply to this email and we will send you a new link.', pagato: (c) => `Paid by ${c}`, saldo: 'Balance due at the property',
     confTitolo: (c) => `Great choice, ${c}!`, confSottotitolo: (l, t) => `You are accepting offer ${l}${t ? ` · ${t}` : ''}. Would you like to add anything to your stay?`,
     confNessunExtra: 'This offer has no optional extras.', confSoggiorno: 'Stay (city tax included)',
     confLeggi: (t) => `Read: ${t}`, confAccetto: (t) => `I have read and accept: ${t}`, confPulsante: (l) => `Confirm offer ${l}`, confIndietro: 'Back to the email',
@@ -149,7 +154,7 @@ export const MESSAGGI: Record<Lingua, Messaggi> = {
     fiscale: { piva: 'N° TVA', cf: 'Code fiscal', rea: 'REA', capitale: 'Capital social', pec: 'PEC' }, titoloMail: 'Devis',
     titoloConferma: 'Confirmation de réservation', confermata: '✓ Réservation confirmée',
     terminiAccettati: (t, il) => `Vous avez accepté : ${t}${il ? ` le ${il}` : ''}.`, extraPrenotati: 'Services supplémentaires réservés',
-    rifiutoTitolo: 'Paiement refusé', rifiutoTesto: (i, m) => `le paiement de ${i} pour votre réservation n'a pas abouti (${m}). L'offre reste valable : vous pouvez réessayer avec la même carte ou une autre.`, rifiutoPulsante: 'Réessayer le paiement', pagato: (c) => `Payé par ${c}`, saldo: 'Solde à régler sur place',
+    rifiutoTitolo: 'Paiement refusé', rifiutoTesto: (i, m) => `le paiement de ${i} pour votre réservation n'a pas abouti (${m}). L'offre reste valable : vous pouvez réessayer avec la même carte ou une autre.`, rifiutoPulsante: 'Réessayer le paiement', accettoProposta: (l, c) => `J'accepte l'offre ${l} du devis ${c}`.replace('  ', ' '), rispondiPerAccettare: (l) => `Pour accepter ${l ? `l'offre ${l}` : "l'offre"}, répondez simplement à cet e-mail : nous confirmerons votre réservation.`, rispondiPerRiprovare: 'Pour réessayer le paiement, répondez à cet e-mail : nous vous enverrons un nouveau lien.', pagato: (c) => `Payé par ${c}`, saldo: 'Solde à régler sur place',
     confTitolo: (c) => `Excellent choix, ${c} !`, confSottotitolo: (l, t) => `Vous acceptez l'offre ${l}${t ? ` · ${t}` : ''}. Souhaitez-vous ajouter quelque chose à votre séjour ?`,
     confNessunExtra: 'Cette offre ne prévoit pas de services supplémentaires.', confSoggiorno: 'Séjour (taxe incluse)',
     confLeggi: (t) => `Lire : ${t}`, confAccetto: (t) => `J'ai lu et j'accepte : ${t}`, confPulsante: (l) => `Confirmer l'offre ${l}`, confIndietro: 'Retour à l\'e-mail',
@@ -173,7 +178,7 @@ export const MESSAGGI: Record<Lingua, Messaggi> = {
     fiscale: { piva: 'USt-IdNr.', cf: 'Steuernummer', rea: 'REA', capitale: 'Stammkapital', pec: 'PEC' }, titoloMail: 'Angebot',
     titoloConferma: 'Buchungsbestätigung', confermata: '✓ Buchung bestätigt',
     terminiAccettati: (t, il) => `Sie haben akzeptiert: ${t}${il ? ` am ${il}` : ''}.`, extraPrenotati: 'Gebuchte Zusatzleistungen',
-    rifiutoTitolo: 'Zahlung fehlgeschlagen', rifiutoTesto: (i, m) => `die Zahlung von ${i} für Ihre Buchung ist nicht erfolgt (${m}). Das Angebot bleibt gültig: Sie können es mit derselben oder einer anderen Karte erneut versuchen.`, rifiutoPulsante: 'Zahlung wiederholen', pagato: (c) => `Bezahlt mit ${c}`, saldo: 'Restbetrag vor Ort',
+    rifiutoTitolo: 'Zahlung fehlgeschlagen', rifiutoTesto: (i, m) => `die Zahlung von ${i} für Ihre Buchung ist nicht erfolgt (${m}). Das Angebot bleibt gültig: Sie können es mit derselben oder einer anderen Karte erneut versuchen.`, rifiutoPulsante: 'Zahlung wiederholen', accettoProposta: (l, c) => `Ich nehme Angebot ${l} aus ${c} an`.replace('  ', ' '), rispondiPerAccettare: (l) => `Um ${l ? `Angebot ${l}` : 'das Angebot'} anzunehmen, antworten Sie einfach auf diese E-Mail: Wir bestätigen Ihre Buchung.`, rispondiPerRiprovare: 'Um die Zahlung zu wiederholen, antworten Sie auf diese E-Mail: Wir senden Ihnen einen neuen Link.', pagato: (c) => `Bezahlt mit ${c}`, saldo: 'Restbetrag vor Ort',
     confTitolo: (c) => `Gute Wahl, ${c}!`, confSottotitolo: (l, t) => `Sie nehmen Angebot ${l}${t ? ` · ${t}` : ''} an. Möchten Sie Ihrem Aufenthalt etwas hinzufügen?`,
     confNessunExtra: 'Dieses Angebot sieht keine Zusatzleistungen vor.', confSoggiorno: 'Aufenthalt (inkl. Kurtaxe)',
     confLeggi: (t) => `Lesen: ${t}`, confAccetto: (t) => `Ich habe gelesen und akzeptiere: ${t}`, confPulsante: (l) => `Angebot ${l} bestätigen`, confIndietro: 'Zurück zur E-Mail',
@@ -197,7 +202,7 @@ export const MESSAGGI: Record<Lingua, Messaggi> = {
     fiscale: { piva: 'CIF/NIF', cf: 'Código fiscal', rea: 'REA', capitale: 'Capital social', pec: 'PEC' }, titoloMail: 'Presupuesto',
     titoloConferma: 'Confirmación de reserva', confermata: '✓ Reserva confirmada',
     terminiAccettati: (t, il) => `Has aceptado: ${t}${il ? ` el ${il}` : ''}.`, extraPrenotati: 'Servicios adicionales reservados',
-    rifiutoTitolo: 'Pago no realizado', rifiutoTesto: (i, m) => `el pago de ${i} de tu reserva no se ha completado (${m}). La propuesta sigue siendo válida: puedes reintentarlo con la misma tarjeta o con otra.`, rifiutoPulsante: 'Reintentar el pago', pagato: (c) => `Pagado con ${c}`, saldo: 'Saldo a pagar en el establecimiento',
+    rifiutoTitolo: 'Pago no realizado', rifiutoTesto: (i, m) => `el pago de ${i} de tu reserva no se ha completado (${m}). La propuesta sigue siendo válida: puedes reintentarlo con la misma tarjeta o con otra.`, rifiutoPulsante: 'Reintentar el pago', accettoProposta: (l, c) => `Acepto la propuesta ${l} del presupuesto ${c}`.replace('  ', ' '), rispondiPerAccettare: (l) => `Para aceptar ${l ? `la propuesta ${l}` : 'la propuesta'}, responde a este correo: te confirmaremos la reserva.`, rispondiPerRiprovare: 'Para reintentar el pago, responde a este correo: te enviaremos un nuevo enlace.', pagato: (c) => `Pagado con ${c}`, saldo: 'Saldo a pagar en el establecimiento',
     confTitolo: (c) => `¡Buena elección, ${c}!`, confSottotitolo: (l, t) => `Estás aceptando la propuesta ${l}${t ? ` · ${t}` : ''}. ¿Quieres añadir algo a tu estancia?`,
     confNessunExtra: 'Esta propuesta no incluye servicios adicionales.', confSoggiorno: 'Estancia (tasa incluida)',
     confLeggi: (t) => `Leer: ${t}`, confAccetto: (t) => `He leído y acepto: ${t}`, confPulsante: (l) => `Confirmar la propuesta ${l}`, confIndietro: 'Volver al correo',
@@ -220,7 +225,7 @@ export const MESSAGGI: Record<Lingua, Messaggi> = {
     fiscale: { piva: '增值税号', cf: '税号', rea: 'REA', capitale: '注册资本', pec: '认证邮箱' }, titoloMail: '报价',
     titoloConferma: '预订确认', confermata: '✓ 预订已确认',
     terminiAccettati: (t, il) => `您已接受：${t}${il ? `（${il}）` : ''}。`, extraPrenotati: '已预订的增值服务',
-    rifiutoTitolo: '支付失败', rifiutoTesto: (i, m) => `您预订的${i}付款未成功（${m}）。方案仍然有效：您可以使用同一张卡或其他卡重试。`, rifiutoPulsante: '重新支付', pagato: (c) => `已通过${c}支付`, saldo: '酒店现场待付余额',
+    rifiutoTitolo: '支付失败', rifiutoTesto: (i, m) => `您预订的${i}付款未成功（${m}）。方案仍然有效：您可以使用同一张卡或其他卡重试。`, rifiutoPulsante: '重新支付', accettoProposta: (l, c) => `我接受报价 ${c} 的方案 ${l}`.replace('  ', ' '), rispondiPerAccettare: (l) => `如需接受${l ? `方案 ${l}` : '该方案'}，请直接回复此邮件，我们将为您确认预订。`, rispondiPerRiprovare: '如需重新支付，请回复此邮件，我们将向您发送新的链接。', pagato: (c) => `已通过${c}支付`, saldo: '酒店现场待付余额',
     confTitolo: (c) => `${c}，您的选择非常好！`, confSottotitolo: (l, t) => `您正在接受方案 ${l}${t ? ` · ${t}` : ''}。需要为您的住宿添加其他服务吗？`,
     confNessunExtra: '此方案不含增值服务。', confSoggiorno: '住宿（含旅游税）',
     confLeggi: (t) => `阅读：${t}`, confAccetto: (t) => `我已阅读并接受：${t}`, confPulsante: (l) => `确认方案 ${l}`, confIndietro: '返回邮件',
