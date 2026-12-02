@@ -6,6 +6,9 @@
 > rimbalzi e segnalazioni di spam e come provare che le mail **non finiscono in spam**. Il codice di riferimento è al § 10.
 > Ultimo aggiornamento: **2 dicembre 2026** (§ 9: mail del frontend già conforme).
 >
+> **Variante con Mailchimp Transactional:** [portal-invio-mail-mailchimp.md](portal-invio-mail-mailchimp.md). Si
+> implementa una sola delle due.
+>
 > **Oggi il frontend non invia nulla**: in Sales › Preventivi › Crea preventivo (soggiorno) il pulsante "Invia" scarica la
 > mail come file `.eml`, che l'utente apre nel suo programma di posta e spedisce a mano
 > (`src/modules/sales/preventivi/CreaPreventivo/PreventivoSoggiorno.tsx`, funzione `invia`). Quando l'endpoint del § 4
