@@ -11,6 +11,7 @@
 
 import { apiFetchSibylla, ApiError } from '../../../../services/api'
 import type { PreventivoSoggiorno } from '../../../../store/usePreventiviSoggiornoStore'
+import { configDi, mittenteDi } from '../../../../store/useConfigInvioMailStore'
 import { preparaMail, scaricaEml } from './mailInvio'
 
 export const INVIO_PORTAL = !!process.env.REACT_APP_API_URL
@@ -50,9 +51,12 @@ export const nuovaOperazione = () =>
 
 export async function spedisciMail(s: Spedizione): Promise<EsitoSpedizione> {
   const { pr } = s
+  // Configura servizio della struttura: nome del mittente, Rispondi a, copia nascosta, dominio proprio.
+  const cfg = configDi(pr.struttura)
+  const rispondiA = cfg.rispondiA.trim() || s.rispondiA || ''
   if (!INVIO_PORTAL) {
     const avvisi = await scaricaEml(s.htmlInvio, pr.email, s.oggetto, s.nomeFile, {
-      nomeA: pr.cliente, rispondiA: s.rispondiA || undefined, nomeRispondiA: pr.struttura, lingua: pr.lingua ?? 'it',
+      nomeA: pr.cliente, rispondiA: rispondiA || undefined, nomeRispondiA: pr.struttura, lingua: pr.lingua ?? 'it',
     })
     return { ok: true, via: 'eml', messaggio: `Mail scaricata per ${pr.email}: aprila nel programma di posta e premi Invia.`, avvisi }
   }
@@ -73,7 +77,14 @@ export async function spedisciMail(s: Spedizione): Promise<EsitoSpedizione> {
         oggetto: s.oggetto,
         html: pronta.html,
         testo: pronta.testo,
-        replyTo: s.rispondiA || null,
+        replyTo: rispondiA || null,
+        mittente: {
+          nome: mittenteDi(cfg, pr.struttura).nome,
+          copiaNascosta: cfg.copiaNascosta.trim() || null,
+          // Dominio proprio: il Portal lo usa solo se è verificato in Mailgun, altrimenti mittente di Sibylla.
+          dominio: cfg.dominioProprio && cfg.dominio ? cfg.dominio : null,
+          email: cfg.dominioProprio && cfg.emailMittente ? cfg.emailMittente : null,
+        },
         immagini: pronta.immagini,
       },
     })

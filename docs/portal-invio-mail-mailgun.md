@@ -147,8 +147,9 @@ dig +short TXT _dmarc.mail.sibyllanetwork.com
 
 ### 2.5 Più avanti: il dominio della struttura
 
-La pagina **Gestione dei preventivi › Configura servizio** raccoglie già, per ogni struttura, il **dominio di
-invio** e mostra i record DNS da pubblicare. Con Mailgun questo diventa possibile **nello stesso account**:
+La pagina **Gestione dei preventivi › Configura servizio** ha già, per ogni struttura, l'interruttore **«Spedisci dal
+tuo dominio»**, con sottodominio, indirizzo del mittente e i record DNS nella forma di Mailgun UE (SPF, DKIM, MX,
+tracciamento, DMARC). Il Portal lo rende operativo **nello stesso account**:
 1. il Portal crea il dominio della struttura nella regione UE (`POST https://api.eu.mailgun.net/v4/domains`, con la
    Private API key), ad esempio `mail.miohotel.it`;
 2. legge i record da pubblicare (`GET /v4/domains/{dominio}`: `sending_dns_records`, `receiving_dns_records`) e li
@@ -204,6 +205,8 @@ Nel nome visualizzato vanno tolti `"`, `<`, `>`, `,` e gli a capo.
   "html": "<!DOCTYPE html>… <img src=\"cid:img1.3f9a2c1b@mail.sibyllanetwork.com\" …> …",
   "testo": "Gentile Mario Rossi, …",
   "replyTo": "booking@hotelbellavista.it",
+  "mittente": { "nome": "Hotel Bellavista via Sibylla", "copiaNascosta": "archivio@hotelbellavista.it",
+                "dominio": null, "email": null },
   "immagini": [
     { "cid": "img1.3f9a2c1b@mail.sibyllanetwork.com", "mime": "image/png", "base64": "iVBORw0KGgo…", "nome": "immagine-1.png" }
   ]
@@ -218,7 +221,8 @@ Nel nome visualizzato vanno tolti `"`, `<`, `>`, `,` e gli a capo.
 | `prova` | `true` = mail di prova dall'editor dei template: si spedisce, ma il preventivo non si salva e non cambia stato |
 | `html` | La mail già impaginata e già controllata dalla pagina (`controllaMail`, § 9) |
 | `testo` | Versione in testo semplice, già ricavata dalla pagina |
-| `replyTo` | Email della struttura (§ 3) |
+| `replyTo` | Email per le risposte: *Rispondi a* di Configura servizio, altrimenti l'email della struttura (§ 3) |
+| `mittente` | Da Configura servizio: `nome` già nella forma «… via Sibylla», `copiaNascosta` (→ `bcc`), e il dominio proprio (`dominio`, `email`) se la struttura l'ha attivato. Il Portal usa `dominio`/`email` **solo** se quel dominio è verificato e attivo in Mailgun (§ 2.5); altrimenti il `from` resta `preventivi@mail.sibyllanetwork.com` |
 | `immagini` | Immagini interne già ritagliate e convertite (JPEG/PNG), richiamate nell'HTML con `src="cid:…"` (§ 4.4) |
 
 ### 4.3 Controlli prima dell'invio (il Portal non deve diventare un "relay" aperto)
@@ -449,7 +453,16 @@ prima della chiamata.
 **Da fare lato frontend più avanti:**
 - link alla pagina pubblica (§ 7, fase 2);
 - stati «Consegnato», «Letto» e «Non recapitato», letti dai campi aggiornati dal webhook;
-- in Configura servizio, i record DNS veri del dominio della struttura (§ 2.5).
+- in Configura servizio, i record DNS veri del dominio della struttura e il loro stato di verifica (§ 2.5).
+
+**Configura servizio** (`src/modules/sales/preventivi/ConfiguraServizio/`, store `useConfigInvioMailStore`, v2) è
+allineata al servizio unico:
+- niente casella SMTP, niente scelta del servizio, niente chiavi API: le mail partono sempre dal servizio di
+  Sibylla;
+- per struttura si sceglie nome del mittente, *Rispondi a* e copia nascosta, con l'anteprima di come la mail
+  appare al cliente;
+- facoltativo il dominio proprio;
+- la mail di prova parte dal Portal (o si scarica come `.eml` senza Portal).
 
 ## 10. Codice di riferimento (.NET)
 

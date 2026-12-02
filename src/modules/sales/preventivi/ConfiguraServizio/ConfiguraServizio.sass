@@ -17,22 +17,19 @@
     > :first-child
       width: 280px
 
+  // Stato: icona + testo colorato (niente sfondi a pillola)
   &__stato
     display: inline-flex
     align-items: center
     gap: 7px
     height: 34px
-    padding: 0 12px
-    border-radius: 999px
     font-weight: 600
     font-size: 12.5px
 
     &.is-ok
-      background: $success-light
       color: $success
 
     &.is-warn
-      background: $warning-light
       color: $text-active
 
       i
@@ -114,42 +111,34 @@
     grid-template-columns: repeat(2, minmax(0, 1fr))
     gap: 12px 14px
 
-  &__metodi
+  &__testo
+    margin: 0
+    font-size: 13px
+    color: $text-active
+    line-height: 1.55
+
+  // Come vede la mail il cliente: Da / Rispondi a / Copia nascosta
+  &__anteprima
     display: grid
-    grid-template-columns: repeat(2, minmax(0, 1fr))
-    gap: 10px
-
-  &__metodo
-    display: flex
-    flex-direction: column
-    gap: 4px
-    padding: 12px 14px
+    grid-template-columns: 110px minmax(0, 1fr)
+    gap: 6px 12px
+    margin: 0
+    padding: 10px 12px
     border: 1px solid $border
-    border-radius: 12px
-    background: var(--color-surface)
-    font-family: inherit
-    text-align: left
-    cursor: pointer
+    border-radius: 10px
 
-    i
-      font-size: 16px
-      color: var(--color-primary)
-
-    strong
-      font-size: 13px
-      color: $text-active
-
-    small
+    dt
       font-size: 12px
       color: $text-inactive
-      line-height: 1.45
 
-    &:hover
-      border-color: $primary-300
+    dd
+      margin: 0
+      min-width: 0
+      font-size: 12.5px
+      color: $text-active
 
-    &.is-on
-      border-color: $primary
-      background: $primary-50
+  &__manca
+    color: $warning
 
   &__hint
     margin: 0
@@ -180,19 +169,21 @@
     width: 30%
 
   &__c-stato
-    width: 110px
+    width: 132px
 
   &__c-az
     width: 52px
 
-  &__pill
+  &__verifica
     display: inline-flex
-    padding: 2px 8px
-    border-radius: 999px
-    background: $warning-light
-    color: $text-active
-    font-size: 11.5px
+    align-items: center
+    gap: 5px
+    font-size: 12px
+    color: $text-inactive
     white-space: nowrap
+
+    i
+      color: $warning
 
   &__ico
     i
@@ -305,8 +296,7 @@
     position: static
 
 @container (max-width: 700px)
-  .cfgsrv__grid,
-  .cfgsrv__metodi
+  .cfgsrv__grid
     grid-template-columns: minmax(0, 1fr)
 
   .cfgsrv__urls li

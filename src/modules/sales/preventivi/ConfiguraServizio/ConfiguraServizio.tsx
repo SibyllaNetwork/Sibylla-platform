@@ -7,61 +7,52 @@ import { InputField, RadioGroup, SelectField, ToggleSwitch } from '../../../../c
 import { toast } from '../../../../core/components/Toast/useToast'
 import { useConfirmStore } from '../../../../store/useConfirmStore'
 import { useStrutturaPagina } from '../../../../hooks/useStrutturaCorrente'
-import { PROVIDER_EMAIL } from '../../../operation/FoodBeverage/fb.model'
 import {
-  configDi, useConfigInvioMailStore, type ConfigInvioMail, type ProviderInvio, type Sicurezza,
+  DOMINIO_SIBYLLA, configDi, mittenteDi, useConfigInvioMailStore, type ConfigInvioMail,
 } from '../../../../store/useConfigInvioMailStore'
+import { TEMPLATE_DEFAULT, footerEffettivo } from '../CreaPreventivo/templateSoggiorno'
+import { preventivoEsempio } from '../CreaPreventivo/esempio'
+import { mailHtml } from '../CreaPreventivo/soggiorno'
+import { INVIO_PORTAL, nuovaOperazione, spedisciMail } from '../CreaPreventivo/spedisciMail'
 import './ConfiguraServizio.sass'
 
 /**
- * Configura servizio (Gestione dei preventivi): i dati per attivare l'invio
- * delle mail dei preventivi (preventivo, conferma, pagamento non riuscito) e
- * dei pagamenti con carta. Per struttura.
+ * Configura servizio (Gestione dei preventivi): come partono le mail dei
+ * preventivi (preventivo, conferma, pagamento non riuscito) e i pagamenti con
+ * carta. Per struttura.
  *
- * La piattaforma non ha ancora il servizio di invio sul server: la pagina
- * raccoglie e verifica i dati (formati, campi obbligatori, record DNS da
- * pubblicare) e li tiene pronti; password e chiavi non si salvano nel browser.
- * Finché il server non è collegato le mail si scaricano come .eml.
+ * Le mail partono dal servizio di posta di Sibylla (Mailgun, regione UE,
+ * docs/portal-invio-mail-mailgun.md), già autenticato contro lo spam: la
+ * struttura non inserisce chiavi né caselle, sceglie solo come appare la mail
+ * (nome, Rispondi a, copia nascosta) e, se vuole, un dominio proprio da
+ * verificare. Senza server collegato le mail si scaricano come .eml.
  */
-
-const PROVIDER: Record<ProviderInvio, { label: string; spf: string; regione?: boolean; guida: string }> = {
-  brevo:    { label: 'Brevo',      spf: 'include:spf.brevo.com', guida: 'Impostazioni › SMTP e API › Chiavi API' },
-  sendgrid: { label: 'SendGrid',   spf: 'include:sendgrid.net', guida: 'Settings › API Keys (permesso Mail Send)' },
-  ses:      { label: 'Amazon SES', spf: 'include:amazonses.com', regione: true, guida: 'IAM › utente con permesso ses:SendEmail' },
-  postmark: { label: 'Postmark',   spf: 'include:spf.mtasv.net', guida: 'Server › API Tokens' },
-  mailgun:  { label: 'Mailgun',    spf: 'include:mailgun.org', guida: 'API Security › Private API key' },
-}
-
-const REGIONI_SES = ['eu-south-1', 'eu-west-1', 'eu-central-1', 'us-east-1']
 
 const emailOk = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
 const dominioOk = (s: string) => /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(s.trim())
 const urlOk = (s: string) => /^https:\/\/[^\s/]+\.[^\s]+$/i.test(s.trim())
+// Sottodominio dedicato (mail.miohotel.it): gli MX dei rimbalzi non toccano le caselle dell'hotel.
+const sottodominio = (s: string) => s.trim().split('.').length >= 3
+const radice = (s: string) => s.trim().split('.').slice(-2).join('.')
 
 interface Controllo { ok: boolean; testo: string; sezione: string }
 
-function controlli(c: ConfigInvioMail): Controllo[] {
+function controlli(c: ConfigInvioMail, emailFooter: string): Controllo[] {
   const out: Controllo[] = []
-  if (c.metodo === 'smtp') {
-    out.push({ ok: !!c.smtpHost.trim(), testo: 'Server SMTP', sezione: 'credenziali' })
-    out.push({ ok: c.smtpPorta > 0 && c.smtpPorta < 65536, testo: 'Porta valida', sezione: 'credenziali' })
-    out.push({ ok: !!c.smtpUtente.trim(), testo: 'Utente della casella', sezione: 'credenziali' })
-    out.push({ ok: !!c.smtpPassword || c.smtpPasswordImpostata, testo: 'Password della casella', sezione: 'credenziali' })
-  } else {
-    out.push({ ok: !!c.apiKey || c.apiKeyImpostata, testo: `Chiave API ${PROVIDER[c.provider].label}`, sezione: 'credenziali' })
-    if (PROVIDER[c.provider].regione) out.push({ ok: !!c.regione, testo: 'Regione', sezione: 'credenziali' })
-  }
-  out.push({ ok: !!c.nomeMittente.trim(), testo: 'Nome del mittente', sezione: 'mittente' })
-  out.push({ ok: emailOk(c.emailMittente), testo: 'Indirizzo del mittente', sezione: 'mittente' })
-  if (c.rispondiA) out.push({ ok: emailOk(c.rispondiA), testo: 'Indirizzo "Rispondi a"', sezione: 'mittente' })
-  if (c.metodo === 'provider' || c.dominio) {
+  out.push({
+    ok: c.rispondiA ? emailOk(c.rispondiA) : emailOk(emailFooter),
+    testo: 'Indirizzo per le risposte dei clienti', sezione: 'mittente',
+  })
+  if (c.copiaNascosta) out.push({ ok: emailOk(c.copiaNascosta), testo: 'Indirizzo della copia nascosta', sezione: 'mittente' })
+  if (c.dominioProprio) {
     out.push({ ok: dominioOk(c.dominio), testo: 'Dominio di invio', sezione: 'dominio' })
+    out.push({ ok: dominioOk(c.dominio) && sottodominio(c.dominio), testo: 'Sottodominio dedicato', sezione: 'dominio' })
     out.push({
-      ok: !c.emailMittente.includes('@') || !c.dominio || c.emailMittente.trim().toLowerCase().endsWith('@' + c.dominio.trim().toLowerCase()),
-      testo: 'Mittente sul dominio verificato', sezione: 'dominio',
+      ok: emailOk(c.emailMittente) && !!c.dominio && c.emailMittente.trim().toLowerCase().endsWith('@' + c.dominio.trim().toLowerCase()),
+      testo: 'Mittente sul dominio', sezione: 'dominio',
     })
   }
-  out.push({ ok: urlOk(c.urlPubblico), testo: 'Indirizzo della pagina pubblica (https)', sezione: 'link' })
+  if (c.urlPubblico) out.push({ ok: urlOk(c.urlPubblico), testo: 'Indirizzo della pagina pubblica (https)', sezione: 'link' })
   if (c.nexiAttivo) {
     out.push({ ok: !!c.nexiAlias.trim(), testo: 'Alias Nexi XPay', sezione: 'nexi' })
     out.push({ ok: !!c.nexiChiave || c.nexiChiaveImpostata, testo: 'Chiave segreta (MAC) Nexi', sezione: 'nexi' })
@@ -77,15 +68,20 @@ export default function ConfiguraServizio({ navigate }: { navigate: (p: string) 
   const [c, setC] = useState<ConfigInvioMail>(() => configDi(struttura, salvate))
   const [modificato, setModificato] = useState(false)
   const [prova, setProva] = useState('')
+  const [inProva, setInProva] = useState(false)
 
   // Cambiando struttura si carica la sua configurazione.
   useEffect(() => { setC(configDi(struttura, useConfigInvioMailStore.getState().config)); setModificato(false) }, [struttura])
 
+  // Email della struttura dalla sua scheda: risposte dei clienti se "Rispondi a" è vuoto.
+  const emailFooter = (footerEffettivo(TEMPLATE_DEFAULT.footer, struttura).email ?? '').trim()
   const set = (patch: Partial<ConfigInvioMail>) => { setC((x) => ({ ...x, ...patch })); setModificato(true) }
-  const lista = useMemo(() => controlli(c), [c])
+  const lista = useMemo(() => controlli(c, emailFooter), [c, emailFooter])
   const mancanti = lista.filter((x) => !x.ok)
   const completa = mancanti.length === 0
   const salvata = salvate[struttura]
+  const mitt = mittenteDi(c, struttura)
+  const risposte = c.rispondiA.trim() || emailFooter
 
   const cambiaStruttura = async (s: string) => {
     const ok = !modificato || await confirm({
@@ -95,27 +91,39 @@ export default function ConfiguraServizio({ navigate }: { navigate: (p: string) 
   }
   const salva = () => {
     salvaStore(struttura, c)
-    setC((x) => ({ ...x, smtpPasswordImpostata: x.smtpPasswordImpostata || !!x.smtpPassword, apiKeyImpostata: x.apiKeyImpostata || !!x.apiKey, nexiChiaveImpostata: x.nexiChiaveImpostata || !!x.nexiChiave }))
+    setC((x) => ({ ...x, nexiChiaveImpostata: x.nexiChiaveImpostata || !!x.nexiChiave }))
     setModificato(false)
     toast.success(completa
-      ? 'Configurazione completa e salvata. Password e chiavi restano solo in questa sessione finché il server di invio non è collegato.'
-      : `Configurazione salvata: mancano ${mancanti.length} ${mancanti.length === 1 ? 'dato' : 'dati'} per attivare il servizio.`, struttura)
-  }
-  const applicaPreset = (id: string) => {
-    const p = PROVIDER_EMAIL.find((x) => x.id === id)
-    if (!p) return
-    set({ smtpPreset: id, ...(id === 'custom' ? {} : { smtpHost: p.host, smtpPorta: p.porta, smtpSicurezza: p.ssl ? 'ssl' : p.starttls ? 'starttls' : 'nessuna' }) })
+      ? 'Configurazione completa e salvata.'
+      : `Configurazione salvata: ${mancanti.length === 1 ? 'resta un dato da sistemare' : `restano ${mancanti.length} dati da sistemare`}.`, struttura)
   }
   const copia = (testo: string, cosa: string) => { navigator.clipboard?.writeText(testo); toast.info(`${cosa} copiato`) }
 
-  // Record DNS da pubblicare sul dominio (valori indicativi: quelli esatti li dà il servizio scelto).
-  const dom = c.dominio.trim() || 'tuodominio.it'
-  const spf = c.metodo === 'provider' ? PROVIDER[c.provider].spf
-    : c.smtpPreset === 'gmail' ? 'include:_spf.google.com' : c.smtpPreset === 'outlook' ? 'include:spf.protection.outlook.com' : 'include:<server del provider della casella>'
+  // Mail di prova: il preventivo d'esempio della struttura, spedito (o scaricato) all'indirizzo indicato.
+  const inviaProva = async () => {
+    if (!emailOk(prova) || inProva) return
+    if (modificato) salvaStore(struttura, c)
+    setInProva(true)
+    const pr = { ...preventivoEsempio(struttura, TEMPLATE_DEFAULT.id), cliente: 'Cliente di prova', email: prova.trim() }
+    const esito = await spedisciMail({
+      pr, tipo: 'preventivo', prova: true, oggetto: `Prova · preventivo di ${struttura}`,
+      htmlInvio: mailHtml(pr, { template: TEMPLATE_DEFAULT, invio: true }), rispondiA: risposte,
+      nomeFile: `Prova ${struttura}`, idOperazione: nuovaOperazione(),
+    })
+    setInProva(false)
+    if (esito.ok) toast.success(esito.messaggio, 'Mail di prova')
+    else toast.error(esito.messaggio, 'Mail di prova')
+  }
+
+  // Record DNS del dominio proprio (forma di Mailgun, regione UE): la chiave DKIM la dà il servizio quando aggiunge il dominio.
+  const dom = c.dominio.trim() || 'mail.tuodominio.it'
   const dns = [
-    { tipo: 'TXT', nome: dom, valore: `v=spf1 ${spf} ~all`, scopo: 'SPF: autorizza il servizio a spedire per il dominio' },
-    { tipo: c.metodo === 'provider' && ['sendgrid', 'ses'].includes(c.provider) ? 'CNAME' : 'TXT', nome: `<selettore>._domainkey.${dom}`, valore: 'Fornito dal servizio (chiave DKIM)', scopo: 'DKIM: firma le mail, evita lo spam' },
-    { tipo: 'TXT', nome: `_dmarc.${dom}`, valore: `v=DMARC1; p=none; rua=mailto:dmarc@${dom}`, scopo: 'DMARC: regola per le mail non firmate' },
+    { tipo: 'TXT', nome: dom, valore: 'v=spf1 include:mailgun.org ~all', scopo: 'SPF: autorizza il servizio di Sibylla a spedire per il dominio' },
+    { tipo: 'TXT', nome: `<selettore>._domainkey.${dom}`, valore: 'Chiave DKIM: la fornisce Sibylla quando aggiunge il dominio', scopo: 'DKIM: firma le mail, evita lo spam' },
+    { tipo: 'MX', nome: dom, valore: '10 mxa.eu.mailgun.org', scopo: 'Rimbalzi: notifiche di mancata consegna (solo sul sottodominio)' },
+    { tipo: 'MX', nome: dom, valore: '10 mxb.eu.mailgun.org', scopo: 'Rimbalzi: secondo server' },
+    { tipo: 'CNAME', nome: `email.${dom}`, valore: 'eu.mailgun.org', scopo: 'Tracciamento delle aperture dal tuo dominio' },
+    { tipo: 'TXT', nome: `_dmarc.${dom}`, valore: `v=DMARC1; p=none; rua=mailto:dmarc@${radice(dom)}`, scopo: 'DMARC: regola per le mail non firmate' },
   ]
   const base = c.urlPubblico.trim().replace(/\/+$/, '') || 'https://<pagina pubblica>'
   const urlNexi = [
@@ -140,145 +148,131 @@ export default function ConfiguraServizio({ navigate }: { navigate: (p: string) 
 
   return (
     <div className="cfgsrv">
-      <PageHead title="Configura servizio" subtitle="I dati per attivare l'invio delle mail dei preventivi e i pagamenti con carta"
+      <PageHead title="Configura servizio" subtitle="Come partono le mail dei preventivi e i pagamenti con carta"
         onBack={() => navigate('crea-preventivo')} />
 
       <div className="cfgsrv__top">
         <SelectField name="cfg-struttura" label="Struttura" value={struttura} onChange={(e) => cambiaStruttura(e.target.value)} options={opzioni} />
         <span className={'cfgsrv__stato ' + (completa ? 'is-ok' : 'is-warn')}>
           <i className={'fa-solid ' + (completa ? 'fa-circle-check' : 'fa-circle-exclamation')} aria-hidden="true" />
-          {completa ? 'Dati completi · in attesa del collegamento al server di invio' : `Mancano ${mancanti.length} ${mancanti.length === 1 ? 'dato' : 'dati'}`}
+          {!completa ? `${mancanti.length === 1 ? 'Un dato' : `${mancanti.length} dati`} da sistemare`
+            : INVIO_PORTAL ? 'Pronto: le mail partono dal servizio di posta Sibylla' : 'Dati completi · in attesa del collegamento al server di invio'}
         </span>
         {salvata?.aggiornato && <span className="cfgsrv__agg">Salvata il {salvata.aggiornato}</span>}
-        <ToggleSwitch label="Servizio attivo" checked={c.attivo} disabled={!completa} onChange={(v) => set({ attivo: v })}
-          description={completa ? 'Le mail partiranno dal servizio appena collegato' : 'Completa i dati per attivarlo'} />
       </div>
 
-      <AlertBanner type="info">
-        Il server di invio non è ancora collegato alla piattaforma: questa pagina prepara e verifica i dati, che serviranno al momento del collegamento.
-        Fino ad allora le mail dei preventivi si scaricano come file .eml da spedire dal programma di posta.
-        Password e chiavi non vengono salvate nel browser: restano solo in questa sessione e, a server collegato, saranno conservate cifrate.
-      </AlertBanner>
+      {!INVIO_PORTAL && (
+        <AlertBanner type="info">
+          Il server di invio non è ancora collegato alla piattaforma: fino ad allora le mail dei preventivi si scaricano come file .eml,
+          già conformi, da spedire dal programma di posta. Questa pagina prepara i dati che serviranno al collegamento.
+        </AlertBanner>
+      )}
 
       <div className="cfgsrv__layout">
         <div className="cfgsrv__main">
-          {/* 1. Metodo */}
+          {/* 1. Servizio */}
           <section className="cfgsrv__card">
-            <header className="cfgsrv__head"><Ico ico="fa-paper-plane" /><div><h3>Metodo di invio</h3><span>Da dove partono le mail ai clienti</span></div></header>
+            <header className="cfgsrv__head"><Ico ico="fa-paper-plane" /><div><h3>Servizio di posta Sibylla</h3><span>Da dove partono le mail ai clienti</span></div></header>
             <div className="cfgsrv__body">
-              <div className="cfgsrv__metodi" role="radiogroup" aria-label="Metodo di invio">
-                {([
-                  ['smtp', 'fa-inbox', 'Casella di posta (SMTP)', 'La casella dell\'hotel (Gmail, Outlook, Aruba…): le mail partono dal vostro indirizzo. Adatta a pochi invii al giorno.'],
-                  ['provider', 'fa-paper-plane', 'Servizio di invio', 'Brevo, SendGrid, Amazon SES, Postmark o Mailgun: alta consegnabilità, statistiche di apertura, nessun limite di casella.'],
-                ] as const).map(([v, ico, t, d]) => (
-                  <button key={v} type="button" role="radio" aria-checked={c.metodo === v} className={'cfgsrv__metodo' + (c.metodo === v ? ' is-on' : '')} onClick={() => set({ metodo: v })}>
-                    <i className={`fa-solid ${ico}`} aria-hidden="true" />
-                    <strong>{t}</strong>
-                    <small>{d}</small>
-                  </button>
-                ))}
-              </div>
+              <p className="cfgsrv__testo">
+                Le mail partono dal servizio di posta di Sibylla, con server in Europa, già autenticato contro lo spam (SPF, DKIM e DMARC sul
+                dominio <strong>{DOMINIO_SIBYLLA}</strong>). Non servono chiavi né caselle: rimbalzi e segnalazioni di spam arrivano nel Centro notifiche.
+              </p>
+              <dl className="cfgsrv__anteprima" aria-label="Come vede la mail il cliente">
+                <dt>Da</dt><dd><TruncatedText text={`${mitt.nome} <${mitt.email}>`} /></dd>
+                <dt>Rispondi a</dt><dd>{risposte ? <TruncatedText text={risposte} /> : <span className="cfgsrv__manca">da indicare nel mittente</span>}</dd>
+                {c.copiaNascosta && <><dt>Copia nascosta</dt><dd><TruncatedText text={c.copiaNascosta} /></dd></>}
+              </dl>
             </div>
           </section>
 
-          {/* 2. Credenziali */}
+          {/* 2. Mittente */}
           <section className="cfgsrv__card">
-            <header className="cfgsrv__head"><Ico ico="fa-key" /><div><h3>{c.metodo === 'smtp' ? 'Casella SMTP' : `Credenziali ${PROVIDER[c.provider].label}`} <Ok s="credenziali" /></h3><span>Per autenticarsi al servizio</span></div>
-            </header>
-            <div className="cfgsrv__body">
-              {c.metodo === 'smtp' ? (
-                <div className="cfgsrv__grid">
-                  <SelectField name="smtp-preset" label="Provider della casella" value={c.smtpPreset} onChange={(e) => applicaPreset(e.target.value)}
-                    options={PROVIDER_EMAIL.map((p) => ({ value: p.id, label: p.label }))} />
-                  <InputField name="smtp-host" label="Server SMTP" required value={c.smtpHost} placeholder="smtp.miohotel.it" onChange={(e) => set({ smtpHost: e.target.value })} />
-                  <InputField name="smtp-porta" label="Porta" required type="number" min={1} max={65535} value={c.smtpPorta} onChange={(e) => set({ smtpPorta: Number(e.target.value) || 0 })} />
-                  <SelectField name="smtp-sic" label="Sicurezza" value={c.smtpSicurezza} onChange={(e) => set({ smtpSicurezza: e.target.value as Sicurezza })}
-                    options={[{ value: 'starttls', label: 'STARTTLS (porta 587)' }, { value: 'ssl', label: 'SSL/TLS (porta 465)' }, { value: 'nessuna', label: 'Nessuna (sconsigliato)' }]} />
-                  <InputField name="smtp-user" label="Utente" required value={c.smtpUtente} placeholder="prenotazioni@miohotel.it" autoComplete="off" onChange={(e) => set({ smtpUtente: e.target.value })} />
-                  {segreto('smtp-pwd', 'Password', c.smtpPassword, c.smtpPasswordImpostata, (v) => set({ smtpPassword: v }),
-                    ['gmail', 'outlook'].includes(c.smtpPreset) ? 'Con la verifica in due passaggi serve una "password per le app", non quella dell\'account' : undefined)}
-                </div>
-              ) : (
-                <div className="cfgsrv__grid">
-                  <SelectField name="prov" label="Servizio" value={c.provider} onChange={(e) => set({ provider: e.target.value as ProviderInvio })}
-                    options={(Object.keys(PROVIDER) as ProviderInvio[]).map((k) => ({ value: k, label: PROVIDER[k].label }))} />
-                  {segreto('prov-key', 'Chiave API', c.apiKey, c.apiKeyImpostata, (v) => set({ apiKey: v }), `Dove trovarla: ${PROVIDER[c.provider].guida}`)}
-                  {PROVIDER[c.provider].regione && (
-                    <SelectField name="prov-reg" label="Regione" value={c.regione} onChange={(e) => set({ regione: e.target.value })}
-                      options={REGIONI_SES.map((r) => ({ value: r, label: r }))} />
-                  )}
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* 3. Mittente */}
-          <section className="cfgsrv__card">
-            <header className="cfgsrv__head"><Ico ico="fa-id-card" /><div><h3>Mittente <Ok s="mittente" /></h3><span>Come appare la mail al cliente</span></div></header>
+            <header className="cfgsrv__head"><Ico ico="fa-id-card" /><div><h3>Mittente <Ok s="mittente" /></h3><span>Come appare la mail al cliente e dove arrivano le risposte</span></div></header>
             <div className="cfgsrv__body">
               <div className="cfgsrv__grid">
-                <InputField name="from-nome" label="Nome del mittente" required value={c.nomeMittente} placeholder={struttura} onChange={(e) => set({ nomeMittente: e.target.value })} />
-                <InputField name="from-mail" label="Indirizzo del mittente" required type="email" value={c.emailMittente} placeholder="prenotazioni@miohotel.it"
-                  onChange={(e) => set({ emailMittente: e.target.value })} error={c.emailMittente && !emailOk(c.emailMittente) ? 'Indirizzo non valido' : undefined} />
-                <InputField name="reply" label="Rispondi a" type="email" value={c.rispondiA} placeholder="Se diverso dal mittente"
-                  onChange={(e) => set({ rispondiA: e.target.value })} error={c.rispondiA && !emailOk(c.rispondiA) ? 'Indirizzo non valido' : undefined} />
+                <InputField name="from-nome" label="Nome del mittente" value={c.nomeMittente} placeholder={struttura}
+                  hint='Compare come "Nome via Sibylla"' onChange={(e) => set({ nomeMittente: e.target.value })} />
+                <InputField name="reply" label="Rispondi a" type="email" required={!emailFooter} value={c.rispondiA}
+                  placeholder={emailFooter || 'prenotazioni@miohotel.it'}
+                  hint={emailFooter ? "Vuoto = l'email della struttura. Qui arrivano anche le accettazioni dal pulsante della mail" : 'Qui arrivano le risposte e le accettazioni dal pulsante della mail'}
+                  onChange={(e) => set({ rispondiA: e.target.value.trim() })} error={c.rispondiA && !emailOk(c.rispondiA) ? 'Indirizzo non valido' : undefined} />
                 <InputField name="bcc" label="Copia nascosta all'hotel" type="email" value={c.copiaNascosta} placeholder="Per archiviare ogni mail inviata"
-                  onChange={(e) => set({ copiaNascosta: e.target.value })} />
+                  onChange={(e) => set({ copiaNascosta: e.target.value.trim() })} error={c.copiaNascosta && !emailOk(c.copiaNascosta) ? 'Indirizzo non valido' : undefined} />
               </div>
             </div>
           </section>
 
-          {/* 4. Dominio */}
+          {/* 3. Dominio proprio */}
           <section className="cfgsrv__card">
-            <header className="cfgsrv__head"><Ico ico="fa-globe" /><div><h3>Dominio e consegna <Ok s="dominio" /></h3><span>I record DNS che evitano lo spam</span></div></header>
-            <div className="cfgsrv__body">
-              <InputField name="dominio" label="Dominio di invio" required={c.metodo === 'provider'} value={c.dominio} placeholder="miohotel.it"
-                onChange={(e) => set({ dominio: e.target.value.trim().toLowerCase() })} error={c.dominio && !dominioOk(c.dominio) ? 'Dominio non valido' : undefined}
-                hint="Il dominio dell'indirizzo del mittente: i record qui sotto vanno pubblicati da chi gestisce il DNS (registrar o hosting)" />
-              <div className="sib-table-wrap cfgsrv__dns">
-                <table className="sib-table">
-                  <colgroup><col className="cfgsrv__c-tipo" /><col className="cfgsrv__c-nome" /><col /><col className="cfgsrv__c-stato" /><col className="cfgsrv__c-az" /></colgroup>
-                  <thead><tr><th>Tipo</th><th>Nome</th><th>Valore</th><th>Stato</th><th aria-label="Copia" /></tr></thead>
-                  <tbody>
-                    {dns.map((r) => (
-                      <tr key={r.nome}>
-                        <td>{r.tipo}</td>
-                        <td><TruncatedText text={r.nome} /></td>
-                        <td><TruncatedText text={r.valore} full={`${r.valore} · ${r.scopo}`} /></td>
-                        <td><span className="cfgsrv__pill">Da verificare</span></td>
-                        <td>
-                          <Tooltip text="Copia il valore">
-                            <button type="button" className="sib-btn sib-btn--icon cfgsrv__ico" aria-label={`Copia ${r.tipo} ${r.nome}`} onClick={() => copia(r.valore, 'Valore')}>
-                              <i className="fa-solid fa-copy" aria-hidden="true" />
-                            </button>
-                          </Tooltip>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <header className="cfgsrv__head">
+              <Ico ico="fa-globe" />
+              <div><h3>Spedisci dal tuo dominio {c.dominioProprio && <Ok s="dominio" />}</h3><span>Facoltativo: le mail partono da un indirizzo dell'hotel invece che da Sibylla</span></div>
+              <ToggleSwitch label="Attivo" checked={c.dominioProprio} onChange={(v) => set({ dominioProprio: v })} className="cfgsrv__show" />
+            </header>
+            {c.dominioProprio && (
+              <div className="cfgsrv__body">
+                <div className="cfgsrv__grid">
+                  <InputField name="dominio" label="Dominio di invio" required value={c.dominio} placeholder="mail.miohotel.it"
+                    onChange={(e) => set({ dominio: e.target.value.trim().toLowerCase() })}
+                    error={c.dominio && !dominioOk(c.dominio) ? 'Dominio non valido' : c.dominio && !sottodominio(c.dominio) ? 'Usa un sottodominio dedicato, es. mail.' + c.dominio : undefined}
+                    hint="Un sottodominio dedicato: così le caselle di posta dell'hotel non vengono toccate" />
+                  <InputField name="from-mail" label="Indirizzo del mittente" required type="email" value={c.emailMittente}
+                    placeholder={`prenotazioni@${dom}`} onChange={(e) => set({ emailMittente: e.target.value.trim() })}
+                    error={c.emailMittente && !emailOk(c.emailMittente) ? 'Indirizzo non valido'
+                      : c.emailMittente && c.dominio && !c.emailMittente.toLowerCase().endsWith('@' + c.dominio.toLowerCase()) ? `Deve finire con @${c.dominio}` : undefined} />
+                </div>
+                <span className="cfgsrv__group">Record DNS da pubblicare</span>
+                <div className="sib-table-wrap cfgsrv__dns">
+                  <table className="sib-table">
+                    <colgroup><col className="cfgsrv__c-tipo" /><col className="cfgsrv__c-nome" /><col /><col className="cfgsrv__c-stato" /><col className="cfgsrv__c-az" /></colgroup>
+                    <thead><tr><th>Tipo</th><th>Nome</th><th>Valore</th><th>Stato</th><th aria-label="Copia" /></tr></thead>
+                    <tbody>
+                      {dns.map((r, i) => (
+                        <tr key={i}>
+                          <td>{r.tipo}</td>
+                          <td><TruncatedText text={r.nome} /></td>
+                          <td><TruncatedText text={r.valore} full={`${r.valore} · ${r.scopo}`} /></td>
+                          <td><span className="cfgsrv__verifica"><i className="fa-solid fa-clock" aria-hidden="true" /> Da verificare</span></td>
+                          <td>
+                            <Tooltip text="Copia il valore">
+                              <button type="button" className="sib-btn sib-btn--icon cfgsrv__ico" aria-label={`Copia ${r.tipo} ${r.nome}`} onClick={() => copia(r.valore, 'Valore')}>
+                                <i className="fa-solid fa-copy" aria-hidden="true" />
+                              </button>
+                            </Tooltip>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="cfgsrv__hint">
+                  Li pubblica chi gestisce il DNS dell'hotel (registrar o hosting). La chiave DKIM e la verifica del dominio le fa Sibylla
+                  quando il server di invio è collegato. Fino alla verifica le mail partono da {mitt.email} a nome della struttura.
+                </p>
               </div>
-              <p className="cfgsrv__hint">Valori indicativi: SPF e DMARC sono già pronti per il servizio scelto; la chiave DKIM e il suo selettore li fornisce il servizio al momento della verifica del dominio. La verifica automatica dei record si attiva col server collegato.</p>
-            </div>
+            )}
           </section>
 
-          {/* 5. Link */}
+          {/* 4. Link */}
           <section className="cfgsrv__card">
             <header className="cfgsrv__head"><Ico ico="fa-link" /><div><h3>Link nelle mail <Ok s="link" /></h3><span>La pagina che si apre dai pulsanti Accetta, Paga e Riprova</span></div></header>
             <div className="cfgsrv__body">
               <div className="cfgsrv__grid">
-                <InputField name="url" label="Indirizzo della pagina pubblica" required value={c.urlPubblico} placeholder="https://preventivi.miohotel.it"
+                <InputField name="url" label="Indirizzo della pagina pubblica" value={c.urlPubblico} placeholder="https://preventivi.miohotel.it"
                   onChange={(e) => set({ urlPubblico: e.target.value.trim() })} error={c.urlPubblico && !urlOk(c.urlPubblico) ? 'Serve un indirizzo https://' : undefined}
-                  hint="Un sottodominio dell'hotel puntato alla piattaforma, oppure l'indirizzo fornito da Sibylla" />
+                  hint="Facoltativo: vuoto = l'indirizzo fornito da Sibylla. Finché la pagina pubblica non è attiva, i pulsanti rispondono alla struttura via mail" />
                 <SelectField name="validita" label="Validità dei link" value={String(c.validitaLink)} onChange={(e) => set({ validitaLink: Number(e.target.value) })}
                   options={[7, 15, 30, 60, 90].map((g) => ({ value: String(g), label: `${g} giorni` }))} />
               </div>
             </div>
           </section>
 
-          {/* 6. Nexi */}
+          {/* 5. Nexi */}
           <section className="cfgsrv__card">
-            <header className="cfgsrv__head"><Ico ico="fa-credit-card" /><div><h3>Pagamenti con carta · Nexi XPay {c.nexiAttivo && <Ok s="nexi" />}</h3><span>Caparra o saldo dopo l'accettazione della proposta</span></div>
+            <header className="cfgsrv__head">
+              <Ico ico="fa-credit-card" />
+              <div><h3>Pagamenti con carta · Nexi XPay {c.nexiAttivo && <Ok s="nexi" />}</h3><span>Caparra o saldo dopo l'accettazione della proposta</span></div>
               <ToggleSwitch label="Attivi" checked={c.nexiAttivo} onChange={(v) => set({ nexiAttivo: v })} className="cfgsrv__show" />
             </header>
             {c.nexiAttivo && (
@@ -328,15 +322,12 @@ export default function ConfiguraServizio({ navigate }: { navigate: (p: string) 
 
           <div className="cfgsrv__check">
             <h4>Mail di prova</h4>
-            <InputField name="prova" label="Invia una prova a" type="email" value={prova} placeholder="tuo@indirizzo.it" onChange={(e) => setProva(e.target.value)} />
-            <Tooltip text="Si attiva quando il server di invio è collegato: oggi la piattaforma non può spedire mail">
-              <span className="cfgsrv__tt">
-                <button type="button" className="sib-btn sib-btn--secondary cfgsrv__full" disabled>
-                  <i className="fa-regular fa-paper-plane" aria-hidden="true" /> Invia la prova
-                </button>
-              </span>
-            </Tooltip>
-            <p className="cfgsrv__hint">Intanto puoi provare la mail vera scaricandola dall'editor del template (Invia › mail di prova).</p>
+            <InputField name="prova" label={INVIO_PORTAL ? 'Invia una prova a' : 'Scarica una prova per'} type="email" value={prova} placeholder="tuo@indirizzo.it"
+              onChange={(e) => setProva(e.target.value)} error={prova && !emailOk(prova) ? 'Indirizzo non valido' : undefined} />
+            <button type="button" className="sib-btn sib-btn--secondary cfgsrv__full" disabled={!emailOk(prova) || inProva} onClick={() => void inviaProva()}>
+              <i className={INVIO_PORTAL ? 'fa-regular fa-paper-plane' : 'fa-regular fa-download'} aria-hidden="true" /> {INVIO_PORTAL ? 'Invia la prova' : 'Scarica la prova (.eml)'}
+            </button>
+            <p className="cfgsrv__hint">Un preventivo d'esempio della struttura, col template Classico e il mittente configurato qui.</p>
           </div>
         </aside>
       </div>
