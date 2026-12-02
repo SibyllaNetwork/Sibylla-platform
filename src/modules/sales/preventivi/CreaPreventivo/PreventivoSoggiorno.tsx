@@ -22,8 +22,9 @@ import {
 } from '../../../../store/usePreventiviSoggiornoStore'
 import {
   LETTERE, SERVIZI, STRUTTURE, TIPOLOGIE, TRATTAMENTI, UNITA, VALIDITA, comprimiFoto, conto, costoCamera, costoExtra,
-  emailStruttura, eur, giornoBreve, mailHtml, notti, scaricaEml, nottiDate, ospitiLabel, periodo, tariffa, tipologia,
+  emailStruttura, eur, giornoBreve, mailHtml, notti, nottiDate, ospitiLabel, periodo, tariffa, tipologia,
 } from './soggiorno'
+import { INVIO_PORTAL, nuovaOperazione, spedisciMail } from './spedisciMail'
 import './PreventivoSoggiorno.sass'
 
 /**
@@ -120,13 +121,12 @@ export default function PreventivoSoggiorno({ navigate, preventivoId, templateId
     toast.success(`Preventivo ${pr.codice} salvato`)
   }
 
-  // Invio: la piattaforma non ha ancora un servizio di posta, quindi la mail si
-  // scarica come .eml (bozza pronta nel programma di posta, la scarica la modale)
-  // e il preventivo passa in Inviato.
-  const invia = () => {
+  // Invio riuscito (spedita dal Portal o scaricata come .eml dalla modale):
+  // il preventivo passa in Inviato.
+  const invia = (messaggio: string) => {
     const inviato: PreventivoSoggiorno = { ...pr, stato: pr.stato === 'Accettato' ? pr.stato : 'Inviato', inviatoIl: ora() }
     setPr(inviato); salva(inviato); setMail(null)
-    toast.info('Mail scaricata: aprila nel programma di posta e premi Invia. Il preventivo è segnato come inviato.', `Preventivo ${pr.codice}`)
+    toast.info(`${messaggio} Il preventivo è segnato come inviato.`, `Preventivo ${pr.codice}`)
   }
 
   // Il cliente accetta una proposta (dall'anteprima della mail) con gli extra scelti;
@@ -761,7 +761,7 @@ type VistaMail =
 
 function MailModal({ pr, template, modo, onClose, onInvia, onAccetta, onRifiuto }: {
   pr: PreventivoSoggiorno; template: TemplateSoggiorno; modo: 'anteprima' | 'invia' | 'conferma' | 'rifiuto'
-  onClose: () => void; onInvia: () => void
+  onClose: () => void; onInvia: (messaggio: string) => void
   onAccetta: (propostaId: string, extraScelti: string[], terminiAccettati?: string, pagamento?: TentativoPagamento) => void
   onRifiuto: (t: TentativoPagamento) => void
 }) {
@@ -780,11 +780,23 @@ function MailModal({ pr, template, modo, onClose, onInvia, onAccetta, onRifiuto 
   const html = useMemo(() => mailHtml(pr, opzMail), [pr, opzMail])
   // La mail che parte: stessa grafica, pulsanti che rispondono all'hotel, poi
   // immagini incorporate, testo semplice e intestazioni conformi (mailInvio.ts).
-  const scarica = async (ogg: string, nome: string) => {
-    const problemi = await scaricaEml(mailHtml(pr, { ...opzMail, invio: true }), pr.email, ogg, nome, {
-      nomeA: pr.cliente, rispondiA: emailStruttura(pr, template) || undefined, nomeRispondiA: pr.struttura, lingua,
+  // Una chiave per mail: ripremere dopo un errore non la spedisce due volte.
+  const operazione = useRef(nuovaOperazione())
+  const [inCorso, setInCorso] = useState(false)
+  const spedisci = async (ogg: string, nome: string, dopo?: (messaggio: string) => void) => {
+    if (inCorso) return
+    setInCorso(true)
+    const tipo = vista.k === 'conferma' ? 'conferma' : vista.k === 'rifiuto' ? 'rifiuto' : 'preventivo'
+    const esito = await spedisciMail({
+      pr, tipo, htmlInvio: mailHtml(pr, { ...opzMail, invio: true }), oggetto: ogg,
+      rispondiA: emailStruttura(pr, template), nomeFile: nome, idOperazione: operazione.current,
     })
-    if (problemi.length) toast.warning(problemi.join(' · '), 'Mail da controllare prima di spedirla')
+    setInCorso(false)
+    if (!esito.ok) { toast.error(esito.messaggio, 'Mail non inviata'); return }
+    operazione.current = nuovaOperazione()
+    if (esito.avvisi?.length) toast.warning(esito.avvisi.join(' · '), 'Mail da controllare prima di spedirla')
+    if (dopo) dopo(esito.messaggio)
+    else toast.success(esito.messaggio)
   }
   // Termini da accettare nella pagina di conferma (se il blocco è nella mail).
   const daAccettare = termini && template.termini.obbligatorio && template.blocchi.some((b) => b.id === 'termini' && b.visibile) ? terminiIn(termini, lingua) : null
@@ -855,7 +867,9 @@ function MailModal({ pr, template, modo, onClose, onInvia, onAccetta, onRifiuto 
               <p className="psog-mail__hint"><FlagCircle code={LINGUE[lingua].bandiera} size={16} /> Mail in {LINGUE[lingua].label.toLowerCase()}: testo e oggetto seguono la lingua scelta nel preventivo.</p>
             )}
             {(invio || vista.k !== 'mail') && (
-              <p className="psog-mail__hint"><i className="fa-regular fa-circle-info" aria-hidden="true" /> La piattaforma non è ancora collegata a un servizio di invio: la mail si scarica (.eml) e si apre come bozza nel programma di posta, già impaginata e con destinatario e oggetto, pronta da spedire.</p>
+              <p className="psog-mail__hint"><i className="fa-regular fa-circle-info" aria-hidden="true" /> {INVIO_PORTAL
+                ? `La mail parte dal servizio di posta di Sibylla a nome di ${pr.struttura}: se il cliente risponde, la risposta arriva alla struttura.`
+                : 'La piattaforma non è ancora collegata a un servizio di invio: la mail si scarica (.eml) e si apre come bozza nel programma di posta, già impaginata e con destinatario e oggetto, pronta da spedire.'}</p>
             )}
             {!invio && vista.k === 'mail' && pr.stato === 'Inviato' && (
               <p className="psog-mail__hint"><i className="fa-regular fa-hand-pointer" aria-hidden="true" /> Così la vede il cliente: con "Accetta" sceglie la proposta, aggiunge i servizi extra{template.pagamento.attivo ? ' e paga con carta' : ''}.</p>
@@ -868,13 +882,13 @@ function MailModal({ pr, template, modo, onClose, onInvia, onAccetta, onRifiuto 
           <div className="psog-mail__foot">
             <button type="button" className="sib-btn sib-btn--secondary" onClick={onClose}>{invio ? 'Annulla' : 'Chiudi'}</button>
             {invio && vista.k === 'mail' ? (
-              <button type="button" className="sib-btn sib-btn--primary" onClick={() => { void scarica(oggetto, `Preventivo ${pr.codice}`); onInvia() }}>
-                <i className="fa-regular fa-download" aria-hidden="true" /> Scarica la mail per {pr.email}
+              <button type="button" className="sib-btn sib-btn--primary" disabled={inCorso} onClick={() => void spedisci(oggetto, `Preventivo ${pr.codice}`, onInvia)}>
+                <i className={INVIO_PORTAL ? 'fa-regular fa-paper-plane' : 'fa-regular fa-download'} aria-hidden="true" /> {INVIO_PORTAL ? `Invia a ${pr.email}` : `Scarica la mail per ${pr.email}`}
               </button>
             ) : vista.k !== 'mail' && (
               <button type="button" className="sib-btn sib-btn--primary"
-                onClick={() => { void scarica(oggettoMail, `${titoli[vista.k]} ${pr.codice}`); toast.info('Mail scaricata: aprila nel programma di posta e premi Invia') }}>
-                <i className="fa-regular fa-download" aria-hidden="true" /> Scarica la mail per {pr.email || 'il cliente'}
+                disabled={inCorso} onClick={() => void spedisci(oggettoMail, `${titoli[vista.k]} ${pr.codice}`)}>
+                <i className={INVIO_PORTAL ? 'fa-regular fa-paper-plane' : 'fa-regular fa-download'} aria-hidden="true" /> {INVIO_PORTAL ? `Invia a ${pr.email || 'il cliente'}` : `Scarica la mail per ${pr.email || 'il cliente'}`}
               </button>
             )}
           </div>

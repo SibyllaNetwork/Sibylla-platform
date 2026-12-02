@@ -17,7 +17,8 @@ import {
   testoIn, tradotto,
   type BloccoId, type CampoTesto, type ColoriTemplate, type DatiFooter, type FontKey, type TemplateSoggiorno,
 } from './templateSoggiorno'
-import { LETTERE, comprimiFoto, emailStruttura, mailHtml, scaricaEml } from './soggiorno'
+import { LETTERE, comprimiFoto, emailStruttura, mailHtml } from './soggiorno'
+import { nuovaOperazione, spedisciMail } from './spedisciMail'
 import { ELENCO_LINGUE, LINGUE, tr, type Lingua } from './lingue'
 import { motivoIn } from './PagamentoNexi'
 import FlagCircle from '../../../../core/components/FlagCircle'
@@ -248,25 +249,29 @@ export default function EditorTemplateSoggiorno({ navigate, param = '' }: { navi
     navigate(`editor-template-soggiorno:${conPreventivo('')}`)
   }
   const apriInvio = () => { if (valida()) setInvio(true) }
-  const inviato = (dest: { cliente: string; email: string; oggetto: string; prova: boolean }) => {
+  // Spedita dal Portal o, senza Portal, scaricata come .eml (spedisciMail.ts).
+  const inviato = async (dest: { cliente: string; email: string; oggetto: string; prova: boolean }) => {
     setInvio(false)
-    // Nessun servizio di posta collegato: la mail si scarica come .eml (bozza pronta da spedire).
-    const htmlInvio = mailHtml({ ...prAnteprima, cliente: dest.cliente || prAnteprima.cliente, email: dest.email }, {
+    const ora = new Date().toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    const prev: PreventivoSoggiorno = {
+      ...pr, lingua, ...(prevId ? {} : { codice: dest.prova ? prAnteprima.codice : usePreventiviSoggiornoStore.getState().prossimoCodice(), messaggio: lettera }),
+      cliente: dest.cliente, email: dest.email, templateId: tpl.id, stato: pr.stato === 'Accettato' ? pr.stato : 'Inviato', inviatoIl: ora,
+    }
+    const htmlInvio = mailHtml({ ...prAnteprima, codice: prev.codice, cliente: dest.cliente || prAnteprima.cliente, email: dest.email }, {
       template: tpl, termini, tipo: tipoMail, invio: true,
       rifiuto: { importo: 250, motivo: motivoIn('Fondi insufficienti', lingua) },
     })
-    void scaricaEml(htmlInvio, dest.email, dest.oggetto, `${dest.prova ? 'Prova' : 'Preventivo'} ${tpl.nome} ${lingua.toUpperCase()}`, {
-      nomeA: dest.cliente, rispondiA: emailStruttura(prAnteprima, tpl) || undefined, nomeRispondiA: prAnteprima.struttura, lingua,
-    }).then((problemi) => { if (problemi.length) toast.warning(problemi.join(' · '), 'Mail da controllare prima di spedirla') })
-    if (dest.prova) { toast.info(`Mail scaricata: aprila nel programma di posta, è già indirizzata a ${dest.email}`, 'Mail di prova'); return }
+    const esito = await spedisciMail({
+      pr: { ...prAnteprima, ...prev }, tipo: tipoMail ?? 'preventivo', htmlInvio, oggetto: dest.oggetto, prova: dest.prova,
+      rispondiA: emailStruttura(prAnteprima, tpl), idOperazione: nuovaOperazione(),
+      nomeFile: `${dest.prova ? 'Prova' : 'Preventivo'} ${tpl.nome} ${lingua.toUpperCase()}`,
+    })
+    if (!esito.ok) { toast.error(esito.messaggio, 'Mail non inviata'); return }
+    if (esito.avvisi?.length) toast.warning(esito.avvisi.join(' · '), 'Mail da controllare prima di spedirla')
+    if (dest.prova) { toast.info(esito.messaggio, 'Mail di prova'); return }
     salvaTemplate(tpl); setModificato(false)
-    const ora = new Date().toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-    const prev: PreventivoSoggiorno = {
-      ...pr, lingua, ...(prevId ? {} : { codice: usePreventiviSoggiornoStore.getState().prossimoCodice(), messaggio: lettera }),
-      cliente: dest.cliente, email: dest.email, templateId: tpl.id, stato: pr.stato === 'Accettato' ? pr.stato : 'Inviato', inviatoIl: ora,
-    }
     salvaPreventivo(prev)
-    toast.info(`Mail scaricata per ${dest.email}: aprila nel programma di posta e premi Invia. Il preventivo è segnato come inviato.`, `Preventivo ${prev.codice}`)
+    toast.info(`${esito.messaggio} Il preventivo è segnato come inviato.`, `Preventivo ${prev.codice}`)
     navigate(`crea-preventivo:${prev.id}`)
   }
 

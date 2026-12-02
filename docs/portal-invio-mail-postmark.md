@@ -182,6 +182,8 @@ Vanno aggiunti come mittenti nel Server (o coperti dal dominio verificato, che l
 | `html` | La mail già impaginata dalla pagina (`mailHtml` in `soggiorno.ts`), con immagini già caricate (§ 6) e pulsanti già con i link veri (§ 7) |
 | `testo` | Versione in testo semplice. Se manca, il Portal la ricava dall'HTML: tag tolti, link scritti per esteso |
 | `replyTo` | Vedi § 3 |
+| `prova` | `true` = mail di prova dall'editor dei template: si spedisce, ma il preventivo non si salva e non cambia stato |
+| `immagini` | Immagini interne già pronte (`{ cid, mime, base64, nome }`), richiamate nell'HTML con `src="cid:…"`. Con Postmark diventano `Attachments` con `ContentID` (oppure si caricano come al § 6); con Mailchimp vanno in `images` (variante, § 3) |
 
 ### 4.3 Controlli prima dell'invio (il Portal non deve diventare un "relay" aperto)
 
@@ -357,7 +359,14 @@ Finché non c'è il Portal, il file `.eml` scaricato è un messaggio MIME comple
 Provato su tutti i template pronti × preventivo/conferma/pagamento non riuscito, con e senza email della struttura:
 nessun problema da `controllaMail`, nessun difetto MIME (parser `email` di Python), HTML tra 5 e 22 KB.
 
-**Col Portal** (a carico del team frontend, quando l'endpoint esiste in Staging):
+**Collegamento al Portal: fatto** (`spedisciMail.ts`). Con `REACT_APP_API_URL` la modale «Invia» e l'editor dei
+template chiamano `POST /Sibylla/sales/preventivi/Invia` con il corpo del § 4.2. La mail parte solo se
+`controllaMail` non trova problemi. Lo stato diventa «Inviato» solo con `success: true`; altrimenti il `messaggio`
+del Portal compare in un avviso e il preventivo resta invariato. La stessa `idOperazione` si riusa finché l'invio non
+riesce. Senza Portal resta il file `.eml`. Provato contro un Portal finto: invio riuscito, invio rifiutato e mail
+con pulsanti dell'anteprima bloccata prima della chiamata.
+
+Ancora da fare lato frontend, quando arriva la pagina pubblica (§ 7):
 
 A carico del team frontend, quando l'endpoint esiste in Staging:
 
