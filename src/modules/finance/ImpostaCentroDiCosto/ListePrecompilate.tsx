@@ -8,8 +8,8 @@ import { useConfirmStore } from '../../../store/useConfirmStore'
 import { ripartizioneFoglia, useMatriceCostiStore } from '../../../store/useMatriceCostiStore'
 import { QUADRANTI, Quadrante, Quadranti } from '../BudgetCosti/costiModello'
 import {
-  type Livello, type Nodo, type Tipo, LIBERE, MAX_LIVELLO, NOME_LIBERE, aggiungiFiglio, spostaVoci, eliminaNodo, foglie, impostaTipo, isFoglia,
-  percorsiFoglie, quotaFissa, rinominaNodo, useListeCentriStore,
+  type Livello, type Nodo, LIBERE, MAX_LIVELLO, NOME_LIBERE, aggiungiFiglio, spostaVoci, eliminaNodo, foglie, isFoglia,
+  percorsiFoglie, rinominaNodo, useListeCentriStore,
 } from './listeCentri'
 import './ListePrecompilate.sass'
 
@@ -200,7 +200,8 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
     const open = aperto(livello, n)
     const r = foglia ? rip.get(n.id) ?? null : null
     const daMatrice = foglia && !matAuto && !!matManuale[n.id]
-    const tipo: Tipo | undefined = daMatrice && r ? (quotaFissa(r) >= 50 ? 'fisso' : 'variabile') : n.tipo
+    // Livello 4 = sola consultazione: niente rinomina, azioni o switch
+    const solaLettura = livello === MAX_LIVELLO
     return (
       <li key={n.id} className={`icc-lp__row ${open ? 'icc-lp__row--open' : ''} ${foglia ? 'icc-lp__row--foglia' : ''}`}>
         <div className="icc-lp__row-top">
@@ -220,7 +221,7 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
             />
           ) : (
             <button type="button" className="icc-lp__name" onClick={() => { if (!(foglia && livello === MAX_LIVELLO)) apri(livello, n.id) }}
-              onDoubleClick={() => setInModifica({ id: n.id, nome: n.nome })} aria-expanded={open}>
+              onDoubleClick={() => { if (!solaLettura) setInModifica({ id: n.id, nome: n.nome }) }} aria-expanded={open}>
               <TruncatedText text={n.nome} className="icc-lp__txt" />
               {foglia
                 ? <span className="icc-lp__imp">{fmtK(n.annuo ?? 0)}</span>
@@ -228,8 +229,15 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
               {!(foglia && livello === MAX_LIVELLO) && <i className="fa-solid fa-chevron-right icc-lp__chev" aria-hidden="true" />}
             </button>
           )}
-          {!editing && (
+          {!editing && !solaLettura && (
             <span className="icc-lp__acts">
+              {!foglia && n.id !== LIBERE && (
+              <Tooltip text={`Aggiungi o togli voci in ${n.nome}`}>
+                <button type="button" className="sib-btn sib-btn--icon" aria-label={`Aggiungi o togli voci in ${n.nome}`} onClick={() => setScegliIn({ nodo: n, livello })}>
+                  <i className="fa-solid fa-list-check" />
+                </button>
+              </Tooltip>
+              )}
               {n.id !== LIBERE && (
               <Tooltip text="Rinomina (o doppio clic sul nome)">
                 <button type="button" className="sib-btn sib-btn--icon" aria-label={`Rinomina ${n.nome}`} onClick={() => setInModifica({ id: n.id, nome: n.nome })}>
@@ -254,24 +262,9 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
             </span>
           )}
         </div>
-        {foglia && !editing && (
+        {foglia && !editing && r && (
           <div className="icc-lp__leaf">
-            <Tooltip text={daMatrice ? 'Segue la ripartizione impostata in Matrice costi' : 'Classifica la voce come fissa o variabile'}>
-              <span className="icc-lp__fv" role="group" aria-label={`${n.nome}: fisso o variabile`}>
-                {(['fisso', 'variabile'] as Tipo[]).map(t => (
-                  <button key={t} type="button" className={`icc-lp__fv-btn icc-lp__fv-btn--${t} ${tipo === t ? 'is-on' : ''}`}
-                    aria-pressed={tipo === t} disabled={daMatrice}
-                    onClick={() => {
-                      if (tipo === t) return
-                      setAlbero(a => impostaTipo(a, n.id, t))
-                      if ((t === 'fisso') !== (fv === 'f')) toast.info(`${n.nome} passa fra i costi ${t === 'fisso' ? 'fissi' : 'variabili'}: la trovi lì, nel livello 1.`, 'Liste precompilate')
-                    }}>
-                    {t === 'fisso' ? 'Fisso' : 'Variabile'}
-                  </button>
-                ))}
-              </span>
-            </Tooltip>
-            {r && <Ripartizione rip={r} daMatrice={daMatrice} onApri={onApriMatrice} />}
+            <Ripartizione rip={r} daMatrice={daMatrice} onApri={onApriMatrice} />
           </div>
         )}
       </li>
@@ -402,7 +395,6 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
                   daMatrice={!matAuto && !!matManuale[col.padre!.id]}
                   quota={rip.get(col.padre!.id)?.[q] ?? 0}
                   nomeQ={nomeQ}
-                  onTogli={() => togli(col.padre!)}
                   onApriMatrice={onApriMatrice}
                 />
               ) : (
@@ -412,7 +404,7 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
                     : <li className="icc-lp__empty">{cerca ? 'Nessun risultato' : col.padre ? 'Ancora vuoto: aggiungi le voci della Matrice costi qui sotto' : 'Nessuna macro-categoria: usa «+»'}</li>}
                 </ul>
               )}
-              {col && !scheda && col.padre && (
+              {col && !scheda && col.padre && livello < MAX_LIVELLO && (
                 <button type="button" className="icc-lp__voci-btn" onClick={() => setScegliIn({ nodo: col.padre!, livello: (livello - 1) as Livello })}>
                   <i className="fa-solid fa-list-check" aria-hidden="true" />
                   <span>Aggiungi o togli voci <em>in {col.padre.nome}</em></span>
@@ -472,13 +464,12 @@ function Ripartizione({ rip, daMatrice, onApri }: { rip: Quadranti; daMatrice: b
 }
 
 /** Scheda della voce aperta (ultimo livello del ramo). */
-function SchedaVoce({ voce, rip, daMatrice, quota, nomeQ, onTogli, onApriMatrice }: {
+function SchedaVoce({ voce, rip, daMatrice, quota, nomeQ, onApriMatrice }: {
   voce: Nodo
   quota: number
   nomeQ: string
   rip: Quadranti | null
   daMatrice: boolean
-  onTogli: () => void
   onApriMatrice: () => void
 }) {
   return (
@@ -509,9 +500,6 @@ function SchedaVoce({ voce, rip, daMatrice, quota, nomeQ, onTogli, onApriMatrice
       <div className="icc-lp__scheda-az">
         <button type="button" className="sib-btn sib-btn--primary sib-btn--sm" onClick={onApriMatrice}>
           <i className="fa-solid fa-table-cells-large" aria-hidden="true" /> Modifica in Matrice costi
-        </button>
-        <button type="button" className="sib-btn sib-btn--ghost sib-btn--sm" onClick={onTogli}>
-          <i className="fa-solid fa-arrow-right-from-bracket" aria-hidden="true" /> Togli da questo ramo
         </button>
       </div>
     </div>
