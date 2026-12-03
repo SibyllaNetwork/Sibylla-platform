@@ -130,7 +130,7 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
   const aperto = (livello: Livello, n: Nodo) => colonne.find(c => c.livello === livello + 1)?.padre?.id === n.id
   const briciole = colonne.slice(1).map(c => c.padre!).filter(Boolean)
   const nomeGruppo = (g: 'v' | 'f') => (g === 'v' ? 'Variabili' : 'Fissi')
-  const nomeQ = `${nomeGruppo(fv)} ${di === 'd' ? 'diretti' : 'indiretti'}`
+  const nomeQ = `${nomeGruppo(fv)} ${di === 'd' ? 'dirette' : 'indirette'}`
   const nFoglie = useMemo(() => percorsiFoglie(albero).length, [albero])
 
   const toggleSel = (n: Nodo) => setSelected(prev => {
@@ -316,7 +316,7 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
             </span>
           </header>
           {/* Switch Diretti | Indiretti: cursore che scorre, con importo e quota di ciascun lato */}
-          <div className={`icc-lp__di icc-lp__di--${di}`} role="radiogroup" aria-label="Diretti o indiretti">
+          <div className={`icc-lp__di icc-lp__di--${di}`} role="radiogroup" aria-label="Dirette o indirette">
             <span className="icc-lp__di-thumb" aria-hidden="true" />
             {(['d', 'i'] as const).map(x => {
               const imp = datiGruppo(`v${x}` as Quadrante).imp + datiGruppo(`f${x}` as Quadrante).imp
@@ -326,7 +326,7 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
                   className={`icc-lp__di-btn ${di === x ? 'is-on' : ''}`} onClick={() => setDi(x)}>
                   <i className={`fa-solid ${x === 'd' ? 'fa-bullseye-arrow' : 'fa-diagram-project'} icc-lp__di-ico`} aria-hidden="true" />
                   <span className="icc-lp__di-txt">
-                    <strong>{x === 'd' ? 'Diretti' : 'Indiretti'}</strong>
+                    <strong>{x === 'd' ? 'Dirette' : 'Indirette'}</strong>
                     <em>{fmtK(imp)} · {tot ? Math.round((imp / tot) * 100) : 0}%</em>
                   </span>
                 </button>
