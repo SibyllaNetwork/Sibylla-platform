@@ -7,14 +7,15 @@ import { SelectField } from '../../../core/components/form'
 import Pagination from '../../../core/components/Pagination'
 import TruncatedText from '../../../core/components/TruncatedText'
 import {
-  ANIM, BiPage, BiVerticalTabs, ChartCard, ChartTooltip, KpiTile, barEndLabel,
-  CHART, cursorProps, fmtAxisNum, fmtDelta, fmtEur, fmtEurK, fmtPct, gridProps,
+  ANIM, BiPage, BiTreeFilter, BiVerticalTabs, ChartCard, ChartTooltip, KpiTile, barEndLabel,
+  CHART, cursorProps, fmtAxisNum, fmtEur, fmtEurK, fmtPct, gridProps,
   reducedMotion, series, useFitRows, xAxisProps, yAxisProps,
 } from '../../../core/bi'
 import { apiFetchSibylla } from '../../../services/api'
 import {
   FAMIGLIE_COSTO, buildFinance, computeCosti, type FamigliaCosto, type FinanceData,
 } from '../_data/financeMock'
+import { GERARCHIA_CENTRI, valoriCentri, type NodoCentro } from '../_data/centriCosto'
 import './CostAnalysis.sass'
 import { useStrutturaIdRevenue } from '../../../hooks/useStrutturaCorrente'
 
@@ -46,6 +47,11 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
   const mock = useMemo(() => buildFinance(anno, strutturaId), [anno, strutturaId])
   const data: FinanceData = useMemo(() => ({ ...mock, ...(remoto ?? {}) }), [mock, remoto])
   const kpi = useMemo(() => computeCosti(data), [data])
+  // Anno precedente per il confronto LY delle card in testa (personale, food
+  // cost, costo per camera non hanno una serie LY propria nel conto economico)
+  const kpiLY = useMemo(() => computeCosti(buildFinance(anno - 1, strutturaId)), [anno, strutturaId])
+  const mesiSpark = useMemo(() => data.mesi.map((m) => `${m.label} ${data.anno}`), [data])
+  const varPct = (a: number, b: number) => (b ? ((a - b) / b) * 100 : 0)
 
   useEffect(() => {
     let annullato = false
@@ -91,6 +97,52 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
     return [-estremo, estremo] as [number, number]
   }, [kpi])
 
+  // ── Filtro a imbuto sui centri di costo (4 livelli, come Imposta centro di
+  // costo). Senza scelta il grafico mostra le classi di spesa; con una o più
+  // voci scelte, una serie per voce. Se si sceglie un gruppo E un suo
+  // discendente, il gruppo mostra solo la parte non già mostrata dal figlio
+  // («· altro»), così la pila resta il totale reale senza doppi conteggi.
+  const [centri, setCentri] = useState<string[]>([])
+  const alberoFiltro = useMemo(() => {
+    const conv = (n: NodoCentro): { id: string; label: string; children?: any[] } => ({
+      id: n.id, label: n.nome, children: n.figli?.map(conv),
+    })
+    return GERARCHIA_CENTRI.map(conv)
+  }, [])
+  const valCentri = useMemo(() => valoriCentri(data), [data])
+  const serieCentri = useMemo(() => {
+    if (!centri.length) return []
+    const sel = new Set(centri)
+    const nodi = new Map<string, NodoCentro>()
+    const visita = (n: NodoCentro) => { nodi.set(n.id, n); n.figli?.forEach(visita) }
+    GERARCHIA_CENTRI.forEach(visita)
+    // Discendenti scelti più vicini (senza un altro scelto in mezzo)
+    const coperti = (n: NodoCentro): string[] => (n.figli ?? []).flatMap((f) => (sel.has(f.id) ? [f.id] : coperti(f)))
+    // Ordine dell'albero, non dell'ordine di clic
+    const ordine: string[] = []
+    const ord = (n: NodoCentro) => { ordine.push(n.id); n.figli?.forEach(ord) }
+    GERARCHIA_CENTRI.forEach(ord)
+    return ordine.filter((id) => sel.has(id)).map((id) => {
+      const n = nodi.get(id)!
+      const sotto = coperti(n)
+      const v = (valCentri[id] ?? []).map((x, i) => x - sotto.reduce((acc, c) => acc + (valCentri[c]?.[i] ?? 0), 0))
+      return { key: `cc_${id}`, label: sotto.length ? `${n.nome} · altro` : n.nome, valori: v }
+    }).filter((x) => x.valori.some((v) => Math.abs(v) > 0.5))
+  }, [centri, valCentri])
+  const datiCentri = useMemo(() => kpi.perMese.map((m, i) => serieCentri.reduce<Record<string, any>>((acc, sr) => {
+    acc[sr.key] = sr.valori[i]
+    return acc
+  }, { label: m.label })), [kpi, serieCentri])
+  const conCentri = serieCentri.length > 0
+  const nomiCentri = serieCentri.reduce<Record<string, string>>((acc, sr) => {
+    acc[sr.key] = sr.label
+    return acc
+  }, {})
+  const coloreCentro = (i: number) => series(i % 8)
+  const legendaCentri = serieCentri.map((sr, i) => ({
+    key: sr.key, name: sr.label, color: coloreCentro(i), off: spente.includes(sr.key),
+  }))
+
   const nomiFamiglie = FAMIGLIE_COSTO.reduce<Record<string, string>>((acc, f) => {
     acc[f.key] = f.label
     return acc
@@ -134,36 +186,48 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
       {/* ── Indicatori ────────────────────────────────────────────────────── */}
       <div className="ca__kpis">
         <KpiTile
-          label="Costi totali" icon="fa-scissors" slot={0} index={0}
+          label="Costi totali" icon="fa-scissors" slot={5} index={0}
           value={kpi.costi} format={(n) => fmtEurK(n)}
-          delta={kpi.deltaCosti} invertDelta spark={kpi.sparkCosti}
-          info="Costi operativi dell'anno (diretti di reparto, indistribuiti, affitti e ammortamenti), confrontati con l'anno precedente."
+          delta={kpi.deltaCosti} invertDelta spark={kpi.sparkCosti} sparkLabels={mesiSpark}
+          sparkVariant="background"
+          compare={{ label: 'LY', value: kpi.costiLY }}
+          info={`Costi operativi dell'anno (diretti di reparto, indistribuiti, affitti e ammortamenti), a confronto con il ${data.anno - 1} (LY); un aumento è segnato in rosso. Passa col mouse sulla curva per il valore di ogni mese.`}
         />
         <KpiTile
           label="Incidenza sui ricavi" icon="fa-percent" slot={1} index={1}
           value={kpi.incidenza} format={(n) => fmtPct(n)}
-          delta={kpi.incidenza - kpi.incidenzaLY}
-          deltaLabel={fmtDelta(kpi.incidenza - kpi.incidenzaLY, ' pt')}
-          invertDelta spark={kpi.sparkIncidenza}
-          info="Costi totali diviso ricavi totali: quanta parte del ricavo viene assorbita dalla gestione. Il confronto è in punti percentuali sull'anno precedente."
+          delta={kpi.incidenza - kpi.incidenzaLY} deltaSuffix=" pt"
+          invertDelta spark={kpi.sparkIncidenza} sparkLabels={mesiSpark}
+          sparkVariant="background"
+          compare={{ label: 'LY', value: kpi.incidenzaLY }}
+          info={`Costi totali diviso ricavi totali: quanta parte del ricavo viene assorbita dalla gestione. La variazione è in punti percentuali sul ${data.anno - 1} (LY). Passa col mouse sulla curva per il valore di ogni mese.`}
         />
         <KpiTile
           label="Costo del personale" icon="fa-users" slot={2} index={2}
           value={kpi.incidenzaPersonale} format={(n) => fmtPct(n)}
-          spark={kpi.sparkPersonale} invertDelta
-          info="Costo del personale di reparto e di amministrazione sui ricavi totali. Nell'hotellerie è la prima voce di costo."
+          delta={kpi.incidenzaPersonale - kpiLY.incidenzaPersonale} deltaSuffix=" pt"
+          invertDelta spark={kpi.sparkPersonale} sparkLabels={mesiSpark}
+          sparkVariant="background"
+          compare={{ label: 'LY', value: kpiLY.incidenzaPersonale }}
+          info={`Costo del personale di reparto e di amministrazione sui ricavi totali: nell'hotellerie è la prima voce di costo. Variazione in punti sul ${data.anno - 1} (LY). Passa col mouse sulla curva per il valore di ogni mese.`}
         />
         <KpiTile
           label="Food cost" icon="fa-utensils" slot={3} index={3}
           value={kpi.foodCostPct} format={(n) => fmtPct(n)}
-          spark={kpi.sparkFood} invertDelta
-          info="Materie prime food & beverage sui ricavi F&B (non sui ricavi totali): è l'indicatore con cui si giudica la marginalità della cucina."
+          delta={kpi.foodCostPct - kpiLY.foodCostPct} deltaSuffix=" pt"
+          invertDelta spark={kpi.sparkFood} sparkLabels={mesiSpark}
+          sparkVariant="background"
+          compare={{ label: 'LY', value: kpiLY.foodCostPct }}
+          info={`Materie prime food & beverage sui ricavi F&B (non sui ricavi totali): è l'indicatore con cui si giudica la marginalità della cucina. Variazione in punti sul ${data.anno - 1} (LY). Passa col mouse sulla curva per il valore di ogni mese.`}
         />
         <KpiTile
-          label="Costo per camera" icon="fa-bed" slot={4} index={4}
+          label="Costo per camera" icon="fa-bed" slot={6} index={4}
           value={kpi.costoPerCamera} format={(n) => fmtEur(n, 0)}
-          spark={kpi.sparkPerCamera} invertDelta
-          info="Costi totali diviso camere occupate: quanto costa servire una camera, comprese le quote fisse."
+          delta={varPct(kpi.costoPerCamera, kpiLY.costoPerCamera)}
+          invertDelta spark={kpi.sparkPerCamera} sparkLabels={mesiSpark}
+          sparkVariant="background"
+          compare={{ label: 'LY', value: kpiLY.costoPerCamera }}
+          info={`Costi totali diviso camere occupate: quanto costa servire una camera, comprese le quote fisse. A confronto con il ${data.anno - 1} (LY). Passa col mouse sulla curva per il valore di ogni mese.`}
         />
       </div>
 
@@ -174,18 +238,29 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
         title={`Costi per mese · ${data.anno}`}
         subtitle={vista === 'budget'
           ? 'Consuntivo contro budget, mese per mese'
-          : 'Composizione per famiglia di spesa'}
+          : conCentri && vista === 'composizione'
+            ? 'Composizione per centro di costo scelto'
+            : 'Composizione per classe di spesa'}
         badge={fmtEurK(kpi.costi)}
-        legend={vista === 'composizione' ? legendaFamiglie : vista === 'budget' ? [
-          { key: 'totale', name: 'Costi TY', color: series(0) },
-          { key: 'budget', name: 'Budget', color: CHART.forecast, dashed: true },
+        actions={vista === 'composizione' ? (
+          <BiTreeFilter
+            nodes={alberoFiltro}
+            selected={centri}
+            onChange={(v) => { setCentri(v); setSpente([]) }}
+            title="Centri di costo"
+            levels={4}
+          />
+        ) : undefined}
+        legend={vista === 'composizione' ? (conCentri ? legendaCentri : legendaFamiglie) : vista === 'budget' ? [
+          { key: 'totale', name: `Costo totale ${fmtEurK(kpi.costi)}`, color: series(0) },
+          { key: 'budget', name: `Budget ${fmtEurK(kpi.budget)}`, color: CHART.forecast, dashed: true },
         ] : undefined}
         onLegendToggle={vista === 'composizione' ? toggle : undefined}
         // In vista Dettaglio niente piede: lo spazio serve alle righe della tabella
         rail={(
           <BiVerticalTabs
             tabs={[
-              { id: 'composizione', label: 'Famiglie' },
+              { id: 'composizione', label: 'Classi' },
               { id: 'budget', label: 'Budget' },
               { id: 'dettaglio', label: 'Dettaglio' },
             ]}
@@ -202,15 +277,24 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
             <ResponsiveContainer width="100%" height="100%">
               {/* Barre impilate: l'altezza totale è il costo del mese, i segmenti
                   sono le famiglie di spesa nell'ordine fisso degli slot. */}
-              <BarChart data={kpi.perMese} margin={{ top: 6, right: 8, left: -4, bottom: 0 }} barCategoryGap="18%">
+              <BarChart data={conCentri ? datiCentri : kpi.perMese} margin={{ top: 6, right: 8, left: -4, bottom: 0 }} barCategoryGap="18%">
                 <CartesianGrid {...gridProps} />
                 <XAxis dataKey="label" {...xAxisProps} interval={0} />
                 <YAxis {...yAxisProps} tickFormatter={fmtAxisNum} />
                 <RTooltip
                   cursor={{ fill: 'transparent' }}
-                  content={<ChartTooltip names={nomiFamiglie} format={(v) => fmtEur(v, 0)} />}
+                  content={<ChartTooltip names={conCentri ? nomiCentri : nomiFamiglie} format={(v) => fmtEur(v, 0)} />}
                 />
-                {FAMIGLIE_COSTO.map((f, i) => (
+                {conCentri && serieCentri.map((sr, i) => (
+                  !spente.includes(sr.key) ? (
+                    <Bar
+                      key={sr.key} dataKey={sr.key} stackId="centri" fill={coloreCentro(i)} maxBarSize={34}
+                      isAnimationActive={!still} animationBegin={ANIM.begin(i)}
+                      animationDuration={ANIM.duration} animationEasing={ANIM.easing}
+                    />
+                  ) : null
+                ))}
+                {!conCentri && FAMIGLIE_COSTO.map((f, i) => (
                   accesa(f.key) ? (
                     <Bar
                       key={f.key} dataKey={f.key} stackId="costi" fill={series(i)} maxBarSize={34}
@@ -233,7 +317,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
                 <YAxis {...yAxisProps} tickFormatter={fmtAxisNum} />
                 <RTooltip
                   cursor={{ fill: 'transparent' }}
-                  content={<ChartTooltip names={{ totale: 'Costi TY', budget: 'Budget' }} format={(v) => fmtEur(v, 0)} />}
+                  content={<ChartTooltip names={{ totale: 'Costo totale', budget: 'Budget' }} format={(v) => fmtEur(v, 0)} />}
                 />
                 {/* Barre in colore di serie, non di stato: qui stare sopra il budget
                     non è di per sé un errore (si è venduto più del previsto). Il
@@ -271,7 +355,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
                 <thead>
                   <tr>
                     <th>Voce di costo</th>
-                    <th>Famiglia</th>
+                    <th>Classe</th>
                     <th className="ca__num">Consuntivo</th>
                     <th className="ca__num">Budget</th>
                     <th className="ca__num">Efficienza</th>
@@ -358,7 +442,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
         className="ca__scost"
         index={2}
         title="Efficienza rispetto al budget"
-        subtitle="Scostamento a parità di volumi venduti, famiglia per famiglia"
+        subtitle="Scostamento a parità di volumi venduti, classe per classe"
         badge={fmtEurK(kpi.effettoEfficienza)}
         footer={`Scostamento totale ${fmtEurK(kpi.scostamento)}: ${fmtEurK(kpi.effettoVolume)} da volumi, ${fmtEurK(kpi.effettoEfficienza)} da efficienza.`}
       >

@@ -14,6 +14,7 @@ import Potenziometro from '../../../core/components/Potenziometro'
 import { useConfirmStore } from '../../../store/useConfirmStore'
 import MatriceCosti from './MatriceCosti'
 import './ImpostaCentroDiCosto.sass'
+import { GERARCHIA_CENTRI as GERARCHIA, type NodoCentro as Nodo } from '../_data/centriCosto'
 
 /**
  * Imposta centro di costo — gestione dei centri di costo per strutture
@@ -71,92 +72,12 @@ const FALLBACK: CentroCosto[] = [
 // SOLO l'ultimo livello del ramo (la foglia) è classificato fisso/variabile.
 type Livello = 1 | 2 | 3 | 4
 const MAX_LIVELLO = 4
-interface Nodo {
-  id: string
-  nome: string
-  /** Solo sulle foglie (ultimo livello del ramo): quota fissa in % (il resto è variabile). */
-  fisso?: number
-  figli?: Nodo[]
-}
-
 const LIV_META: Record<Livello, { label: string; variant: 'neutral' | 'info' | 'success' | 'warning' }> = {
   1: { label: 'L1', variant: 'neutral' },
   2: { label: 'L2', variant: 'info' },
   3: { label: 'L3', variant: 'success' },
   4: { label: 'L4', variant: 'warning' },
 }
-
-const F = (id: string, nome: string, fisso: number): Nodo => ({ id, nome, fisso })
-const N = (id: string, nome: string, figli: Nodo[]): Nodo => ({ id, nome, figli })
-
-const GERARCHIA: Nodo[] = [
-  N('n-pers', 'Costi del personale', [
-    N('n-rec', 'Reception / Front Office', [
-      F('n-stip-rec', 'Stipendi receptionist', 100),
-      F('n-contr', 'Contributi e oneri', 100),
-      F('n-form', 'Formazione del personale', 80),
-    ]),
-    N('n-hk-p', 'Housekeeping', [F('n-stip-hk', 'Stipendi cameriere ai piani', 85)]),
-    N('n-stag', 'Personale extra & stagionale', [
-      F('n-stag-p', 'Personale stagionale', 10),
-      F('n-extra', 'Straordinari', 0),
-    ]),
-  ]),
-  N('n-ut', 'Utenze', [
-    N('n-str', 'Struttura', [
-      N('n-en', 'Energia', [
-        F('n-en-quota', 'Quota fissa e potenza impegnata', 100),
-        F('n-en-cons', 'Consumi elettrici', 20),
-      ]),
-      F('n-acq', 'Acqua', 30),
-      F('n-gas', 'Gas / Riscaldamento', 40),
-      F('n-net', 'Connettività / Internet', 100),
-    ]),
-  ]),
-  N('n-mn', 'Manutenzioni', [
-    N('n-cam', 'Camere', [
-      N('n-arredi', 'Arredi', [
-        F('n-mat', 'Materassi', 20),
-        F('n-tende', 'Tende e tessili', 30),
-      ]),
-      F('n-lamp', 'Lampadine', 15),
-    ]),
-    N('n-aree', 'Aree comuni', [
-      F('n-asc', 'Ascensore (contratto)', 100),
-      F('n-clima', 'Impianto di climatizzazione', 70),
-      F('n-pisc', 'Piscina e giardino', 60),
-    ]),
-  ]),
-  N('n-op', 'Spese operative', [
-    N('n-rist', 'Ristorante & Bar', [
-      F('n-mp', 'Materie prime alimentari', 0),
-      F('n-bev', 'Bevande', 0),
-      F('n-stov', 'Stoviglie e monouso', 10),
-    ]),
-    N('n-hk-v', 'Housekeeping', [
-      F('n-pul', 'Prodotti per la pulizia', 10),
-      F('n-bianc', 'Biancheria', 20),
-      F('n-amen', 'Cortesia camera (amenities)', 0),
-    ]),
-    N('n-spa', 'SPA & Wellness', [
-      F('n-tratt', 'Prodotti per trattamenti', 0),
-      F('n-teli', 'Teli e accappatoi', 25),
-    ]),
-  ]),
-  N('n-comm', 'Commerciale & Marketing', [
-    N('n-dist', 'Distribuzione', [
-      F('n-ota', 'Commissioni OTA', 0),
-      F('n-cc', 'Commissioni carte di credito', 0),
-    ]),
-    F('n-mkt', 'Marketing e advertising', 60),
-  ]),
-  N('n-amm', 'Amministrazione & generali', [
-    F('n-assic', 'Assicurazioni', 100),
-    F('n-commerc', 'Commercialista', 100),
-    F('n-pms', 'Software gestionale (PMS)', 90),
-  ]),
-  F('n-ammort', 'Ammortamenti', 100),
-]
 
 const isFoglia = (n: Nodo) => !n.figli?.length
 function foglie(n: Nodo): string[] {

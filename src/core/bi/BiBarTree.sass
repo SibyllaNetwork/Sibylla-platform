@@ -6,7 +6,7 @@
 .btree
   display: flex
   flex-direction: column
-  gap: 8px
+  gap: 6px
   min-height: 0
 
   &__root
@@ -19,7 +19,7 @@
     display: flex
     align-items: center
     gap: 6px
-    padding: 0 2px 4px
+    padding: 0 2px 2px
     border-bottom: 1px solid var(--color-border)
 
   &__head-ico
@@ -111,8 +111,8 @@
     column-gap: 8px
     flex: 1
     min-width: 0
-    min-height: 22px
-    padding: 2px 6px
+    min-height: 20px
+    padding: 1px 6px
     border: 0
     border-radius: var(--radius-sm)
     background: none
@@ -189,14 +189,6 @@
 
     .btree__eye
       color: var(--color-text-disabled)
-
-  &__sr
-    position: absolute
-    width: 1px
-    height: 1px
-    overflow: hidden
-    clip: rect(0 0 0 0)
-    white-space: nowrap
 
 @media (prefers-reduced-motion: reduce)
   .btree__chev i,

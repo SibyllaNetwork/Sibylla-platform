@@ -57,3 +57,6 @@ export {
 
 export { default as BiBarTree, foglieDi } from './BiBarTree'
 export type { BiBarTreeNode, BiBarTreeRoot, BiBarTreeProps } from './BiBarTree'
+
+export { default as BiTreeFilter, nodiDiLivello } from './BiTreeFilter'
+export type { BiTreeFilterNode, BiTreeFilterProps } from './BiTreeFilter'

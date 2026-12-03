@@ -228,8 +228,8 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
   // le etichette: fissi/variabili oppure diretti/indiretti.
   const [vistaCosti, setVistaCosti] = useState<'fv' | 'di'>('fv')
   const vistaCostiOpz: VistaOpzione<'fv' | 'di'>[] = [
-    { value: 'fv', label: 'Fissi / variabili', icon: 'fa-lock' },
-    { value: 'di', label: 'Diretti / indiretti', icon: 'fa-sitemap' },
+    { value: 'fv', label: 'Fissi / Var.', icon: 'fa-lock' },
+    { value: 'di', label: 'Dir. / Ind.', icon: 'fa-sitemap' },
   ]
   const costiDiretti = data.mesi.reduce((acc, m) => acc + m.costiDiretti, 0)
   const molTY = useMemo(() => (vistaCosti === 'fv'
@@ -583,10 +583,14 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
         title="MOL (Margine operativo lordo)"
         subtitle="Quota dei ricavi che resta dopo i costi operativi"
         footer={`Percentuali sui ricavi ${data.anno} (${fmtEurK(kpi.ricavi)}) · MOL ${data.anno - 1}: ${fmtEurK(kpi.gopLY)}`}
+        actions={(
+          <Tooltip text="Ripartizione dei costi: fissi / variabili oppure diretti / indiretti">
+            <div className="fo__mol-tabs">
+              <VistaSwitch value={vistaCosti} options={vistaCostiOpz} onChange={setVistaCosti} ariaLabel="Ripartizione dei costi: fissi / variabili oppure diretti / indiretti" />
+            </div>
+          </Tooltip>
+        )}
       >
-        <div className="fo__mol-tabs">
-          <VistaSwitch value={vistaCosti} options={vistaCostiOpz} onChange={setVistaCosti} ariaLabel="Ripartizione dei costi" />
-        </div>
         <div className="fo__mol-body">
         <div className="fo__donut">
           <ResponsiveContainer width="100%" height="100%">

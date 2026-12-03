@@ -97,6 +97,7 @@ export default function BiBarTree({
             type="button"
             className="btree__hit"
             aria-pressed={all ? true : none ? false : 'mixed'}
+            aria-label={`${azione} ${n.label}: ${format(tot)}`}
             onClick={() => imposta(ids, !all)}
           >
             <TruncatedText text={n.label} className="btree__lbl" />
@@ -107,7 +108,6 @@ export default function BiBarTree({
             <span className="btree__eye" aria-hidden="true">
               <i className={clsx('fa-solid', all ? 'fa-eye' : none ? 'fa-eye-slash' : 'fa-circle-half-stroke')} />
             </span>
-            <span className="btree__sr">{azione} {n.label}</span>
           </button>
         </div>
         {gruppo && open && (

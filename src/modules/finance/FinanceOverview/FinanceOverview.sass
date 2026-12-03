@@ -221,10 +221,21 @@
   &__donut-center
     gap: 2px
 
+  // Selettore della ripartizione, in alto a destra della card: compatto
+  // (senza icone) perché stia accanto al titolo
   &__mol-tabs
     display: flex
-    justify-content: center
     flex: none
+
+    .vsw .vsw__ico
+      display: none
+
+    .vsw .vsw__opt
+      padding-inline: 5px
+      gap: 0
+
+    .vsw .vsw__label
+      font-size: 10.5px
 
   &__mol-body
     display: flex
