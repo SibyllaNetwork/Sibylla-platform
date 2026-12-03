@@ -5,6 +5,7 @@ import {
 } from 'recharts'
 import { SelectField } from '../../../core/components/form'
 import Pagination from '../../../core/components/Pagination'
+import ColFilters from '../../../core/components/ColFilters'
 import TruncatedText from '../../../core/components/TruncatedText'
 import {
   ANIM, useBiPrint, BiPage, BiTreeFilter, DeltaBadge, BiVerticalTabs, ChartCard, ChartTooltip, KpiTile, barEndLabel,
@@ -14,9 +15,11 @@ import {
 import Tooltip from '../../../core/components/Tooltip'
 import { apiFetchSibylla } from '../../../services/api'
 import {
-  FAMIGLIE_COSTO, buildFinance, computeCosti, type FamigliaCosto, type FinanceData,
+  FAMIGLIE_COSTO, buildFinance, buildFinanceStrutture, computeCosti, type FamigliaCosto, type FinanceData,
 } from '../_data/financeMock'
-import { GERARCHIA_CENTRI, valoriCentri, type NodoCentro } from '../_data/centriCosto'
+import {
+  GERARCHIA_CENTRI, foglieCentro, pesiVociDaFoglie, valoriCentri, type NodoCentro,
+} from '../_data/centriCosto'
 import './CostAnalysis.sass'
 import { useStrutturaIdRevenue } from '../../../hooks/useStrutturaCorrente'
 
@@ -35,6 +38,50 @@ import { useStrutturaIdRevenue } from '../../../hooks/useStrutturaCorrente'
 
 type Vista = 'composizione' | 'budget' | 'dettaglio'
 
+// Indicatori delle card in testa calcolati sulla selezione del grafico: ogni
+// voce del conto economico pesa per la quota selezionata (1 = tutta, 0 = esclusa).
+function indicatoriSelezione(d: FinanceData, pesi: Record<string, number>) {
+  const personale = new Set(FAMIGLIE_COSTO[0].voci)
+  const pct = (a: number, b: number) => (b ? (a / b) * 100 : 0)
+  const mesi = d.mesi.map((m) => {
+    let costi = 0; let fissi = 0; let diretti = 0; let food = 0; let pers = 0
+    for (const c of m.costi) {
+      const w = pesi[c.key] ?? 0
+      if (!w) continue
+      costi += c.valore * w
+      fissi += c.fisso * w
+      if (c.reparto) diretti += c.valore * w
+      if (c.key === 'food-cost') food += c.valore * w
+      if (personale.has(c.key)) pers += c.valore * w
+    }
+    return { costi, fissi, diretti, food, pers, camere: m.camereVendute, ricaviFb: m.ricaviFb, ricavi: m.ricaviTotali }
+  })
+  const tot = (k: keyof (typeof mesi)[number]) => mesi.reduce((acc, m) => acc + m[k], 0)
+  const costi = tot('costi')
+  const fissi = tot('fissi')
+  const diretti = tot('diretti')
+  return {
+    costi,
+    fissi,
+    variabili: costi - fissi,
+    fissiPct: pct(fissi, costi),
+    diretti,
+    indiretti: costi - diretti,
+    direttiPct: pct(diretti, costi),
+    perCamera: tot('camere') ? costi / tot('camere') : 0,
+    foodPct: pct(tot('food'), tot('ricaviFb')),
+    personalePct: pct(tot('pers'), tot('ricavi')),
+    spark: {
+      costi: mesi.map((m) => m.costi),
+      fissiPct: mesi.map((m) => pct(m.fissi, m.costi)),
+      direttiPct: mesi.map((m) => pct(m.diretti, m.costi)),
+      perCamera: mesi.map((m) => (m.camere ? m.costi / m.camere : 0)),
+      foodPct: mesi.map((m) => pct(m.food, m.ricaviFb)),
+      personalePct: mesi.map((m) => pct(m.pers, m.ricavi)),
+    },
+  }
+}
+
 export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: string) => void }) {
   // Parte dalla struttura selezionata in alto e la segue.
   const [strutturaId, setStrutturaId] = useStrutturaIdRevenue()
@@ -45,12 +92,21 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
   const [loading, setLoading] = useState(false)
   const [remoto, setRemoto] = useState<Partial<FinanceData> | null>(null)
 
-  const mock = useMemo(() => buildFinance(anno, strutturaId), [anno, strutturaId])
+  // Strutture scelte con l'imbuto (nessuna = tutto il gruppo). Parte dalla
+  // struttura selezionata in alto; con una sola scelta la tiene allineata.
+  const [strSel, setStrSel] = useState<number[]>(() => (strutturaId != null ? [strutturaId] : []))
+  const [strOpen, setStrOpen] = useState<string | null>(null)
+  useEffect(() => {
+    setStrSel((cur) => (cur.length <= 1 ? (strutturaId != null ? [strutturaId] : []) : cur))
+  }, [strutturaId])
+  const scegliStrutture = (ids: number[]) => {
+    setStrSel(ids)
+    if (ids.length === 1) setStrutturaId(ids[0])
+    else if (ids.length === 0) setStrutturaId(null)
+  }
+  const mock = useMemo(() => buildFinanceStrutture(anno, strSel), [anno, strSel])
   const data: FinanceData = useMemo(() => ({ ...mock, ...(remoto ?? {}) }), [mock, remoto])
   const kpi = useMemo(() => computeCosti(data), [data])
-  // Anno precedente per il confronto LY delle card in testa (personale, food
-  // cost, costo per camera non hanno una serie LY propria nel conto economico)
-  const kpiLY = useMemo(() => computeCosti(buildFinance(anno - 1, strutturaId)), [anno, strutturaId])
   const mesiSpark = useMemo(() => data.mesi.map((m) => `${m.label} ${data.anno}`), [data])
   const varPct = (a: number, b: number) => (b ? ((a - b) / b) * 100 : 0)
 
@@ -59,13 +115,13 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
     setLoading(true)
     apiFetchSibylla<Partial<FinanceData>>('finance/GetContoEconomico', {
       method: 'POST',
-      body: { strutturaId, anno },
+      body: { strutturaId, strutturaIds: strSel, anno },
     })
-      .then((d) => { if (!annullato && d) setRemoto(d) })
+      .then((d) => { if (!annullato && d && strSel.length <= 1) setRemoto(d) })
       .catch(() => { if (!annullato) setRemoto(null) })
       .finally(() => { if (!annullato) setLoading(false) })
     return () => { annullato = true }
-  }, [strutturaId, anno])
+  }, [strutturaId, anno, strSel]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { setPagina(1) }, [strutturaId, anno])
 
@@ -127,7 +183,10 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
       const n = nodi.get(id)!
       const sotto = coperti(n)
       const v = (valCentri[id] ?? []).map((x, i) => x - sotto.reduce((acc, c) => acc + (valCentri[c]?.[i] ?? 0), 0))
-      return { key: `cc_${id}`, label: sotto.length ? `${n.nome} · altro` : n.nome, valori: v }
+      // Foglie che la serie rappresenta davvero (senza quelle dei figli scelti)
+      const escluse = new Set(sotto.flatMap((c) => foglieCentro(nodi.get(c)!)))
+      const foglie = foglieCentro(n).filter((f) => !escluse.has(f))
+      return { key: `cc_${id}`, label: sotto.length ? `${n.nome} · altro` : n.nome, valori: v, foglie }
     }).filter((x) => x.valori.some((v) => Math.abs(v) > 0.5))
   }, [centri, valCentri])
   const datiCentri = useMemo(() => kpi.perMese.map((m, i) => serieCentri.reduce<Record<string, any>>((acc, sr) => {
@@ -135,6 +194,86 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
     return acc
   }, { label: m.label })), [kpi, serieCentri])
   const conCentri = serieCentri.length > 0
+  // ── Selezione del grafico → card in testa ──────────────────────────────────
+  // Peso di ogni voce del conto economico nella selezione attuale: classi accese
+  // in legenda, oppure centri di costo scelti con l'imbuto (e accesi).
+  const pesiSel = useMemo<Record<string, number>>(() => {
+    if (conCentri) {
+      const foglie = serieCentri.filter((sr) => !spente.includes(sr.key)).flatMap((sr) => sr.foglie)
+      return pesiVociDaFoglie(foglie)
+    }
+    const out: Record<string, number> = {}
+    FAMIGLIE_COSTO.filter((f) => !spente.includes(f.key)).forEach((f) => f.voci.forEach((v) => { out[v] = 1 }))
+    return out
+  }, [conCentri, serieCentri, spente])
+  const selParziale = conCentri || spente.length > 0
+  const dataLY = useMemo(() => buildFinanceStrutture(anno - 1, strSel), [anno, strSel])
+  const sel = useMemo(() => indicatoriSelezione(data, pesiSel), [data, pesiSel])
+  // LY: stessa selezione sull'anno precedente, riportata sui costi LY del conto
+  // economico (gli stessi di Finance overview), così i due confronti coincidono
+  const selLY = useMemo(() => {
+    const tutte: Record<string, number> = {}
+    FAMIGLIE_COSTO.forEach((f) => f.voci.forEach((v) => { tutte[v] = 1 }))
+    const pieno = indicatoriSelezione(dataLY, tutte)
+    const k = pieno.costi ? kpi.costiLY / pieno.costi : 1
+    const r = indicatoriSelezione(dataLY, pesiSel)
+    return { ...r, costi: r.costi * k, perCamera: r.perCamera * k }
+  }, [dataLY, pesiSel, kpi])
+
+  // Card in basso a sinistra: costo per camera oppure istogramma delle
+  // strutture (si apre da solo quando con l'imbuto se ne scelgono due o più)
+  const [camVista, setCamVista] = useState<'camera' | 'strutture'>('camera')
+  useEffect(() => { if (strSel.length >= 2) setCamVista('strutture') }, [strSel.length])
+  const costiStrutture = useMemo(() => {
+    const tutte: Record<string, number> = {}
+    FAMIGLIE_COSTO.forEach((f) => f.voci.forEach((v) => { tutte[v] = 1 }))
+    const ids = strSel.length ? strSel : data.strutture.map((x) => x.id)
+    return ids.map((id) => {
+      const ty = buildFinance(anno, id)
+      const ly = buildFinance(anno - 1, id)
+      const tyVal = indicatoriSelezione(ty, pesiSel).costi
+      // LY sui costi LY del conto economico, per la quota della selezione
+      const quotaLY = indicatoriSelezione(ly, tutte).costi
+      const lyVal = computeCosti(ty).costiLY * (quotaLY ? indicatoriSelezione(ly, pesiSel).costi / quotaLY : 0)
+      // Costo per camera, voce per voce, contro l'anno precedente (stessa scala LY)
+      const k = quotaLY ? computeCosti(ty).costiLY / quotaLY : 1
+      const camTY = ty.mesi.reduce((acc, m) => acc + m.camereVendute, 0)
+      const camLY = ly.mesi.reduce((acc, m) => acc + m.camereVendute, 0)
+      const vociMap = new Map<string, { key: string; label: string; ty: number; ly: number }>()
+      const somma = (d: FinanceData, campo: 'ty' | 'ly', fattore: number, camere: number) => {
+        for (const m of d.mesi) {
+          for (const c of m.costi) {
+            const w = pesiSel[c.key] ?? 0
+            if (!w || !camere) continue
+            const cur = vociMap.get(c.key) ?? { key: c.key, label: c.label, ty: 0, ly: 0 }
+            cur[campo] += (c.valore * w * fattore) / camere
+            vociMap.set(c.key, cur)
+          }
+        }
+      }
+      somma(ty, 'ty', 1, camTY)
+      somma(ly, 'ly', k, camLY)
+      const voci = Array.from(vociMap.values())
+        .map((v) => ({ ...v, diff: v.ty - v.ly }))
+        .sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff))
+      const cameraTY = voci.reduce((acc, v) => acc + v.ty, 0)
+      const cameraLY = voci.reduce((acc, v) => acc + v.ly, 0)
+      return {
+        id,
+        nome: data.strutture.find((x) => x.id === id)?.nome ?? String(id),
+        ty: tyVal,
+        ly: lyVal,
+        delta: lyVal ? ((tyVal - lyVal) / lyVal) * 100 : 0,
+        cameraTY,
+        cameraLY,
+        voci,
+      }
+    })
+  }, [strSel, data.strutture, anno, pesiSel])
+  // Struttura aperta nel dettaglio (clic sulla sua barra); default la prima
+  const [strDett, setStrDett] = useState<number | null>(null)
+  const dettaglio = costiStrutture.find((x) => x.id === strDett) ?? costiStrutture[0]
+
   const nomiCentri = serieCentri.reduce<Record<string, string>>((acc, sr) => {
     acc[sr.key] = sr.label
     return acc
@@ -179,16 +318,31 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
       gridClassName="ca__grid"
       toolbar={(
         <>
-          <SelectField
-            name="struttura" label="Struttura"
-            value={strutturaId ?? ''}
-            onChange={(e) => setStrutturaId(e.target.value ? Number(e.target.value) : null)}
-            options={[
-              { value: '', label: 'Tutte le strutture' },
-              ...data.strutture.map((s) => ({ value: s.id, label: s.nome })),
-            ]}
-            className="ca__filter ca__filter--wide"
-          />
+          {/* Strutture: imbuto a scelta multipla (nessuna scelta = tutto il gruppo) */}
+          <div className="ca__str">
+            <span className="ca__str-lbl">Strutture</span>
+            <div className="ca__str-box">
+              <span className="ca__str-val">
+                {strSel.length === 0
+                  ? 'Tutte le strutture'
+                  : strSel.length === 1
+                    ? data.strutture.find((x) => x.id === strSel[0])?.nome
+                    : `${strSel.length} strutture`}
+              </span>
+              <ColFilters
+                colKey="str" label="strutture"
+                cfg={{ options: data.strutture.map((x) => x.nome) }}
+                text={{}} multi={{ str: data.strutture.filter((x) => strSel.includes(x.id)).map((x) => x.nome) }}
+                sort={null} open={strOpen} onOpen={setStrOpen}
+                onText={() => {}} onToggleSort={() => {}}
+                onToggleMulti={(_, nome) => {
+                  const id = data.strutture.find((x) => x.nome === nome)?.id
+                  if (id == null) return
+                  scegliStrutture(strSel.includes(id) ? strSel.filter((x) => x !== id) : [...strSel, id])
+                }}
+              />
+            </div>
+          </div>
           <SelectField
             name="anno" label="Anno" value={anno}
             onChange={(e) => setAnno(Number(e.target.value))}
@@ -207,47 +361,59 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
       <div className="ca__kpis">
         <KpiTile
           label="Costi totali" icon="fa-scissors" slot={5} index={0}
-          value={kpi.costi} format={(n) => fmtEurK(n)}
-          delta={kpi.deltaCosti} invertDelta spark={kpi.sparkCosti} sparkLabels={mesiSpark}
-          sparkVariant="background"
-          compare={{ label: 'LY', value: kpi.costiLY }}
-          info={`Costi operativi dell'anno (diretti di reparto, indistribuiti, affitti e ammortamenti), a confronto con il ${data.anno - 1} (LY); un aumento è segnato in rosso. Passa col mouse sulla curva per il valore di ogni mese.`}
+          value={sel.costi} format={(n) => fmtEurK(n)}
+          delta={varPct(sel.costi, selLY.costi)} invertDelta
+          spark={sel.spark.costi} sparkLabels={mesiSpark} sparkVariant="background"
+          compare={{ label: 'LY', value: selLY.costi }}
+          info={`Costi ${selParziale ? 'delle voci accese nel grafico Costi per mese' : 'operativi dell\'anno (diretti di reparto, indistribuiti, affitti e ammortamenti)'}, a confronto con il ${data.anno - 1} (LY); un aumento è segnato in rosso. Passa col mouse sulla curva per il valore di ogni mese.`}
         />
         <KpiTile
-          label="Incidenza sui ricavi" icon="fa-percent" slot={1} index={1}
-          value={kpi.incidenza} format={(n) => fmtPct(n)}
-          delta={kpi.incidenza - kpi.incidenzaLY} deltaSuffix=" pt"
-          invertDelta spark={kpi.sparkIncidenza} sparkLabels={mesiSpark}
-          sparkVariant="background"
-          compare={{ label: 'LY', value: kpi.incidenzaLY }}
-          info={`Costi totali diviso ricavi totali: quanta parte del ricavo viene assorbita dalla gestione. La variazione è in punti percentuali sul ${data.anno - 1} (LY). Passa col mouse sulla curva per il valore di ogni mese.`}
+          label="Fissi / variabili" icon="fa-lock" slot={1} index={1}
+          value={sel.fissiPct} format={(n) => `${fmtPct(n, 0)} fissi`}
+          split={[
+            { label: 'Fissi', value: fmtEurK(sel.fissi), share: fmtPct(sel.fissiPct, 0) },
+            { label: 'Variabili', value: fmtEurK(sel.variabili), share: fmtPct(100 - sel.fissiPct, 0) },
+          ]}
+          delta={sel.fissiPct - selLY.fissiPct} deltaSuffix=" pt" invertDelta
+          spark={sel.spark.fissiPct} sparkLabels={mesiSpark} sparkVariant="background"
+          compare={{ label: 'LY', value: selLY.fissiPct }}
+          info={`Quota fissa · quota variabile dei costi ${selParziale ? 'selezionati nel grafico' : 'dell\'anno'}: fissi ${fmtEurK(sel.fissi)}, variabili ${fmtEurK(sel.variabili)}. La variazione è in punti sulla quota fissa del ${data.anno - 1} (più costi fissi = gestione più rigida).`}
         />
         <KpiTile
-          label="Costo del personale" icon="fa-users" slot={2} index={2}
-          value={kpi.incidenzaPersonale} format={(n) => fmtPct(n)}
-          delta={kpi.incidenzaPersonale - kpiLY.incidenzaPersonale} deltaSuffix=" pt"
-          invertDelta spark={kpi.sparkPersonale} sparkLabels={mesiSpark}
-          sparkVariant="background"
-          compare={{ label: 'LY', value: kpiLY.incidenzaPersonale }}
-          info={`Costo del personale di reparto e di amministrazione sui ricavi totali: nell'hotellerie è la prima voce di costo. Variazione in punti sul ${data.anno - 1} (LY). Passa col mouse sulla curva per il valore di ogni mese.`}
+          label="Diretti / indiretti" icon="fa-sitemap" slot={2} index={2}
+          value={sel.direttiPct} format={(n) => `${fmtPct(n, 0)} diretti`}
+          split={[
+            { label: 'Diretti', value: fmtEurK(sel.diretti), share: fmtPct(sel.direttiPct, 0) },
+            { label: 'Indiretti', value: fmtEurK(sel.indiretti), share: fmtPct(100 - sel.direttiPct, 0) },
+          ]}
+          delta={sel.direttiPct - selLY.direttiPct} deltaSuffix=" pt"
+          spark={sel.spark.direttiPct} sparkLabels={mesiSpark} sparkVariant="background"
+          compare={{ label: 'LY', value: selLY.direttiPct }}
+          info={`Quota diretta (attribuita a un reparto) · quota indiretta (indistribuiti, affitti e ammortamenti) dei costi ${selParziale ? 'selezionati nel grafico' : 'dell\'anno'}: diretti ${fmtEurK(sel.diretti)}, indiretti ${fmtEurK(sel.indiretti)}. Variazione in punti sulla quota diretta del ${data.anno - 1}.`}
         />
         <KpiTile
-          label="Food cost" icon="fa-utensils" slot={3} index={3}
-          value={kpi.foodCostPct} format={(n) => fmtPct(n)}
-          delta={kpi.foodCostPct - kpiLY.foodCostPct} deltaSuffix=" pt"
-          invertDelta spark={kpi.sparkFood} sparkLabels={mesiSpark}
-          sparkVariant="background"
-          compare={{ label: 'LY', value: kpiLY.foodCostPct }}
-          info={`Materie prime food & beverage sui ricavi F&B (non sui ricavi totali): è l'indicatore con cui si giudica la marginalità della cucina. Variazione in punti sul ${data.anno - 1} (LY). Passa col mouse sulla curva per il valore di ogni mese.`}
+          label="Costo camera" icon="fa-bed" slot={6} index={3}
+          value={sel.perCamera} format={(n) => fmtEur(n, 0)}
+          delta={varPct(sel.perCamera, selLY.perCamera)} invertDelta
+          spark={sel.spark.perCamera} sparkLabels={mesiSpark} sparkVariant="background"
+          compare={{ label: 'LY', value: selLY.perCamera }}
+          info={`Costi ${selParziale ? 'selezionati nel grafico' : 'totali'} diviso camere occupate: quanto costa servire una camera, comprese le quote fisse. A confronto con il ${data.anno - 1} (LY).`}
         />
         <KpiTile
-          label="Costo per camera" icon="fa-bed" slot={6} index={4}
-          value={kpi.costoPerCamera} format={(n) => fmtEur(n, 0)}
-          delta={varPct(kpi.costoPerCamera, kpiLY.costoPerCamera)}
-          invertDelta spark={kpi.sparkPerCamera} sparkLabels={mesiSpark}
-          sparkVariant="background"
-          compare={{ label: 'LY', value: kpiLY.costoPerCamera }}
-          info={`Costi totali diviso camere occupate: quanto costa servire una camera, comprese le quote fisse. A confronto con il ${data.anno - 1} (LY). Passa col mouse sulla curva per il valore di ogni mese.`}
+          label="Food cost" icon="fa-utensils" slot={3} index={4}
+          value={sel.foodPct} format={(n) => fmtPct(n)}
+          delta={sel.foodPct - selLY.foodPct} deltaSuffix=" pt" invertDelta
+          spark={sel.spark.foodPct} sparkLabels={mesiSpark} sparkVariant="background"
+          compare={{ label: 'LY', value: selLY.foodPct }}
+          info={`Materie prime food & beverage sui ricavi F&B (non sui ricavi totali)${selParziale ? ', per la parte compresa nella selezione del grafico' : ''}. Variazione in punti sul ${data.anno - 1} (LY).`}
+        />
+        <KpiTile
+          label="Costo del personale" icon="fa-users" slot={4} index={5}
+          value={sel.personalePct} format={(n) => fmtPct(n)}
+          delta={sel.personalePct - selLY.personalePct} deltaSuffix=" pt" invertDelta
+          spark={sel.spark.personalePct} sparkLabels={mesiSpark} sparkVariant="background"
+          compare={{ label: 'LY', value: selLY.personalePct }}
+          info={`Costo del personale (reparti e amministrazione) sui ricavi totali${selParziale ? ', per la parte compresa nella selezione del grafico' : ''}: nell'hotellerie è la prima voce di costo. Variazione in punti sul ${data.anno - 1} (LY).`}
         />
       </div>
 
@@ -488,18 +654,117 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
       </div>
       {stampa.menu}
 
-      {/* ── Costo per camera occupata ────────────────────────────────────── */}
+      {/* ── Costo per camera Hotel / Costi per struttura ──────────────────── */}
       <ChartCard
         className="ca__cam"
         index={1}
-        title="Costo per camera occupata"
-        subtitle="Quanto pesa la parte fissa nei mesi vuoti"
-        legend={[
+        title={camVista === 'strutture' ? `Costi per struttura · ${data.anno} e ${data.anno - 1}` : 'Costo per camera Hotel'}
+        subtitle={camVista === 'strutture'
+          ? `${strSel.length ? 'Strutture scelte con l\'imbuto' : 'Tutte le strutture'}${selParziale ? ', voci accese nel grafico Costi per mese' : ''}`
+          : 'Quanto pesa la parte fissa nei mesi vuoti'}
+        legend={camVista === 'strutture' ? [
+          { key: 'ty', name: String(data.anno), color: series(5) },
+          { key: 'ly', name: `LY ${data.anno - 1}`, color: CHART.ly },
+        ] : [
           { key: 'var', name: 'Variabile', color: series(4) },
           { key: 'fis', name: 'Fisso', color: series(0) },
         ]}
-        footer={`Costi fissi ${fmtPct(kpi.fissiPct, 0)} del totale: nei mesi vuoti si spalmano su meno camere. Media dell'anno ${fmtEur(kpi.costoPerCamera, 0)}.`}
+        rail={(
+          <BiVerticalTabs
+            tabs={[
+              { id: 'camera', label: 'Camera' },
+              { id: 'strutture', label: 'Strutture' },
+            ]}
+            active={camVista}
+            onChange={(id) => setCamVista(id as 'camera' | 'strutture')}
+          />
+        )}
+        footer={camVista === 'strutture'
+          ? `Totale ${fmtEurK(costiStrutture.reduce((acc, x) => acc + x.ty, 0))} contro ${fmtEurK(costiStrutture.reduce((acc, x) => acc + x.ly, 0))} del ${data.anno - 1}. Clic su una struttura per il dettaglio del costo camera.`
+          : `Costi fissi ${fmtPct(kpi.fissiPct, 0)} del totale: nei mesi vuoti si spalmano su meno camere. Media dell'anno ${fmtEur(kpi.costoPerCamera, 0)}.`}
       >
+        {camVista === 'strutture' ? (
+          <div className="ca__str-body">
+          <div className="ca__chart">
+            <ResponsiveContainer width="100%" height="100%">
+              {/* Istogramma: per ogni struttura il costo dell'anno accanto a quello LY */}
+              <BarChart
+                data={costiStrutture} margin={{ top: 18, right: 8, left: -4, bottom: 0 }} barGap={3} barCategoryGap="28%"
+                onClick={(st: any) => {
+                  const i = st?.activeTooltipIndex
+                  const r = typeof i === 'number' || typeof i === 'string' ? costiStrutture[Number(i)] : undefined
+                  if (r) setStrDett(r.id)
+                }}
+              >
+                <CartesianGrid {...gridProps} />
+                <XAxis dataKey="nome" {...xAxisProps} interval={0} />
+                <YAxis {...yAxisProps} tickFormatter={fmtAxisNum} />
+                <RTooltip
+                  cursor={{ fill: 'transparent' }}
+                  content={(
+                    <ChartTooltip
+                      names={{ ty: `Costi ${data.anno}`, ly: `Costi ${data.anno - 1}` }}
+                      format={(v) => fmtEur(v, 0)}
+                    />
+                  )}
+                />
+                <Bar
+                  dataKey="ty" fill={series(5)} radius={[3, 3, 0, 0]} maxBarSize={34} cursor="pointer"
+                  isAnimationActive={!still}
+                  animationDuration={ANIM.duration} animationEasing={ANIM.easing}
+                >
+                  {costiStrutture.map((x) => (
+                    <Cell key={x.id} fillOpacity={dettaglio && x.id !== dettaglio.id ? 0.45 : 1} />
+                  ))}
+                  <LabelList
+                    dataKey="delta"
+                    position="top"
+                    content={({ x, y, width, value }: any) => (
+                      <text
+                        x={Number(x) + Number(width) / 2} y={Number(y) - 5}
+                        textAnchor="middle" fontSize={10} fontWeight={700}
+                        fill={value > 0 ? CHART.bad : CHART.good}
+                      >
+                        {`${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toLocaleString('it-IT', { maximumFractionDigits: 1 })}%`}
+                      </text>
+                    )}
+                  />
+                </Bar>
+                <Bar
+                  dataKey="ly" fill={CHART.ly} radius={[3, 3, 0, 0]} maxBarSize={34}
+                  isAnimationActive={!still} animationBegin={ANIM.begin(1)}
+                  animationDuration={ANIM.duration} animationEasing={ANIM.easing}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          {dettaglio && (
+            // Dettaglio della struttura: costo per camera e voci che lo spostano
+            <div className="ca__dett" aria-live="polite">
+              <div className="ca__dett-head">
+                <span className="ca__dett-nome">{dettaglio.nome}</span>
+                <span className="ca__dett-cam">
+                  Costo camera <strong>{fmtEur(dettaglio.cameraTY, 0)}</strong>
+                  <DeltaBadge value={dettaglio.cameraLY ? ((dettaglio.cameraTY - dettaglio.cameraLY) / dettaglio.cameraLY) * 100 : 0} invert size="sm" />
+                  <span className="ca__dett-ly">LY {fmtEur(dettaglio.cameraLY, 0)}</span>
+                </span>
+              </div>
+              <ul className="ca__dett-list">
+                {dettaglio.voci.map((v) => (
+                  <li key={v.key} className="ca__dett-row">
+                    <TruncatedText text={v.label} className="ca__dett-lbl" />
+                    <span className="ca__dett-val">{fmtEur(v.ty, 1)}</span>
+                    <span className={`ca__dett-diff ${v.diff > 0.05 ? 'ca__dett-diff--up' : v.diff < -0.05 ? 'ca__dett-diff--down' : ''}`}>
+                      <i className={`fa-solid ${v.diff > 0.05 ? 'fa-arrow-up' : v.diff < -0.05 ? 'fa-arrow-down' : 'fa-minus'}`} aria-hidden="true" />
+                      {`${v.diff > 0 ? '+' : v.diff < 0 ? '−' : ''}${fmtEur(Math.abs(v.diff), 1)}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          </div>
+        ) : (
         <div className="ca__chart">
           <ResponsiveContainer width="100%" height="100%">
             {/* Aree impilate: la somma è il costo pieno di una camera occupata */}
@@ -534,6 +799,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
             </AreaChart>
           </ResponsiveContainer>
         </div>
+        )}
       </ChartCard>
 
       {/* ── Scostamento dal budget ───────────────────────────────────────── */}

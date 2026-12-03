@@ -436,6 +436,91 @@ export function buildFinance(
   }
 }
 
+/**
+ * Conto economico di PIÙ strutture insieme: somma mese per mese volumi, ricavi,
+ * costi (voce per voce) e cassa delle strutture indicate, e ricalcola i rapporti
+ * (occupazione, ADR, marginalità, GOPPAR). Nessuna struttura = tutto il gruppo.
+ */
+export function buildFinanceStrutture(anno: number, ids: number[], oggi = new Date()): FinanceData {
+  if (ids.length === 0) return buildFinance(anno, null, oggi)
+  if (ids.length === 1) return buildFinance(anno, ids[0], oggi)
+  const lista = ids.map((id) => buildFinance(anno, id, oggi))
+  const primo = lista[0]
+  const sommaVoci = (voci: VoceCostoMese[][]) => {
+    const mappa = new Map<string, VoceCostoMese>()
+    for (const elenco of voci) {
+      for (const c of elenco) {
+        const cur = mappa.get(c.key)
+        if (cur) {
+          cur.valore += c.valore
+          cur.fisso += c.fisso
+          cur.variabile += c.variabile
+          cur.budget += c.budget
+          cur.budgetFlex += c.budgetFlex
+        } else {
+          mappa.set(c.key, { ...c })
+        }
+      }
+    }
+    return Array.from(mappa.values())
+  }
+  const mesi: MeseFinance[] = primo.mesi.map((m0, i) => {
+    const tutti = lista.map((d) => d.mesi[i])
+    const somma = (k: keyof MeseFinance) => tutti.reduce((acc, m) => acc + (m[k] as number), 0)
+    const camereDisponibili = somma('camereDisponibili')
+    const camereVendute = somma('camereVendute')
+    const ricaviCamere = somma('ricaviCamere')
+    const ricaviTotali = somma('ricaviTotali')
+    const gop = somma('gop')
+    const costiVariabili = somma('costiVariabili')
+    return {
+      ...m0,
+      camereDisponibili,
+      camereVendute,
+      occ: camereDisponibili ? (camereVendute / camereDisponibili) * 100 : 0,
+      adr: camereVendute ? ricaviCamere / camereVendute : 0,
+      ricaviCamere,
+      ricaviFb: somma('ricaviFb'),
+      ricaviAltri: somma('ricaviAltri'),
+      ricaviTotali,
+      ricaviLY: somma('ricaviLY'),
+      ricaviBudget: somma('ricaviBudget'),
+      costi: sommaVoci(tutti.map((m) => m.costi)),
+      costiDiretti: somma('costiDiretti'),
+      costiIndistribuiti: somma('costiIndistribuiti'),
+      costiStruttura: somma('costiStruttura'),
+      costiTotali: somma('costiTotali'),
+      costiBudget: somma('costiBudget'),
+      costiBudgetFlex: somma('costiBudgetFlex'),
+      costiFissi: somma('costiFissi'),
+      costiVariabili,
+      cvu: camereVendute ? costiVariabili / camereVendute : 0,
+      contribuzione: somma('contribuzione'),
+      gop,
+      gopPct: ricaviTotali ? (gop / ricaviTotali) * 100 : 0,
+      goppar: camereDisponibili ? gop / camereDisponibili : 0,
+      gopLY: somma('gopLY'),
+      incassi: somma('incassi'),
+      pagamenti: somma('pagamenti'),
+      cassa: somma('cassa'),
+      saldoCumulato: somma('saldoCumulato'),
+    }
+  })
+  const reparti: MargineReparto[] = primo.reparti.map((r0, i) => {
+    const ricavi = lista.reduce((acc, d) => acc + d.reparti[i].ricavi, 0)
+    const costi = lista.reduce((acc, d) => acc + d.reparti[i].costi, 0)
+    return { ...r0, ricavi, costi, margine: ricavi - costi, marginePct: ricavi ? ((ricavi - costi) / ricavi) * 100 : 0 }
+  })
+  return {
+    ...primo,
+    strutturaId: null,
+    camereDisponibili: lista.reduce((acc, d) => acc + d.camereDisponibili, 0),
+    mesi,
+    reparti,
+    costiPerNatura: sommaVoci(lista.map((d) => d.costiPerNatura)).sort((a, b) => b.valore - a.valore),
+  }
+}
+
 // ─── Indicatori d'anno ──────────────────────────────────────────────────────────
 
 export interface FinanceKpi {

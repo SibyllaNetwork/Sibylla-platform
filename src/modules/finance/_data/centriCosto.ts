@@ -123,3 +123,19 @@ export function valoriCentri(d: FinanceData, nodi: NodoCentro[] = GERARCHIA_CENT
   nodi.forEach(visita)
   return out
 }
+
+/** Foglie (id) sotto un nodo, il nodo stesso se è una foglia. */
+export function foglieCentro(n: NodoCentro): string[] {
+  return n.figli?.length ? n.figli.flatMap(foglieCentro) : [n.id]
+}
+
+/** Peso di ogni voce del conto economico coperto da un insieme di foglie (0…1). */
+export function pesiVociDaFoglie(foglie: Iterable<string>): Record<string, number> {
+  const set = new Set(foglie)
+  const out: Record<string, number> = {}
+  for (const [voce, quote] of Object.entries(QUOTE_VOCI)) {
+    const w = quote.reduce((acc, [f, q]) => acc + (set.has(f) ? q : 0), 0)
+    if (w > 0) out[voce] = w
+  }
+  return out
+}

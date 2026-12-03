@@ -14,6 +14,14 @@ import './KpiTile.sass'
 //  NON è la vecchia "riga di stat-card" vietata dalle regole: porta valore +
 //  variazione + serie storica, ed è ammessa nelle sole pagine BI (regole_ui.md §13).
 
+export interface KpiSplitPart {
+  label: string
+  /** Valore già formattato (es. «2,5M €»). */
+  value: string
+  /** Quota già formattata (es. «61%»). */
+  share?: string
+}
+
 export interface KpiTileProps {
   label: string
   /** Valore numerico: viene animato da 0 e formattato con `format`. */
@@ -45,6 +53,9 @@ export interface KpiTileProps {
   icon?: string
   /** Testo della tooltip informativa (come si calcola, su cosa è confrontato). */
   info?: string
+  /** Due valori affiancati (es. Fissi / Variabili) al posto del valore unico:
+   *  ognuno con etichetta, importo e quota. */
+  split?: [KpiSplitPart, KpiSplitPart]
   /** Rende il riquadro cliccabile (es. apre la pagina di dettaglio). */
   onClick?: () => void
   /** Testo dell'azione mostrato all'hover (es. 'Apri Sales overview'). */
@@ -56,7 +67,7 @@ export interface KpiTileProps {
 
 export default function KpiTile({
   label, value, format, delta, deltaLabel, deltaSuffix, invertDelta, spark, sparkVariant = 'inline',
-  compare, sparkLabels, sparkFormat, slot = 0, icon, info, onClick, clickHint, index = 0, className,
+  compare, sparkLabels, sparkFormat, slot = 0, icon, info, split, onClick, clickHint, index = 0, className,
 }: KpiTileProps) {
   const shown = useCountUp(value)
   // Punto della curva sotto il mouse (variante di sfondo): il riquadro ne
@@ -134,9 +145,23 @@ export default function KpiTile({
 
       <div className="kpi-tile__body">
         <div className="kpi-tile__figures">
-          <span className="kpi-tile__val">
-            {puntoAttivo !== null ? (sparkFormat ?? format)(spark![puntoAttivo]) : format(shown)}
-          </span>
+          {split && puntoAttivo === null ? (
+            <span className="kpi-tile__split">
+              {split.map((p) => (
+                <span className="kpi-tile__split-part" key={p.label}>
+                  <span className="kpi-tile__split-lbl">
+                    {p.label}
+                    {p.share && <span className="kpi-tile__split-share">{p.share}</span>}
+                  </span>
+                  <span className="kpi-tile__split-val">{p.value}</span>
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span className="kpi-tile__val">
+              {puntoAttivo !== null ? (sparkFormat ?? format)(spark![puntoAttivo]) : format(shown)}
+            </span>
+          )}
           {puntoAttivo !== null ? (
             <span className="kpi-tile__sub">
               <span className="kpi-tile__point">

@@ -14,7 +14,7 @@
   &__kpis
     grid-area: kpi
     display: grid
-    grid-template-columns: repeat(5, minmax(0, 1fr))
+    grid-template-columns: repeat(6, minmax(0, 1fr))
     gap: 10px
     min-width: 0
 
@@ -43,6 +43,133 @@
 
     &--wide
       width: 210px
+
+  // Filtro strutture: etichetta standard + riquadro alto quanto i campi, con
+  // il riepilogo della scelta e l'imbuto
+  &__str
+    display: flex
+    flex-direction: column
+    gap: 4px
+
+  &__str-lbl
+    font-family: var(--font-heading)
+    font-size: 12px
+    font-weight: 600
+    color: var(--color-primary)
+
+  &__str-box
+    display: flex
+    align-items: center
+    justify-content: space-between
+    gap: 6px
+    width: 210px
+    height: 34px
+    padding: 0 6px 0 12px
+    border: 1px solid var(--color-border)
+    border-radius: var(--radius-md, 6px)
+    background: var(--color-surface)
+
+  &__str-val
+    min-width: 0
+    overflow: hidden
+    text-overflow: ellipsis
+    white-space: nowrap
+    font-size: 14px
+    color: var(--color-text)
+
+  // ── Strutture: istogramma + dettaglio del costo camera ───────────────────
+  &__str-body
+    display: flex
+    flex: 1
+    gap: 14px
+    min-width: 0
+    min-height: 0
+
+    .ca__chart
+      flex: 1
+      min-width: 0
+
+  &__dett
+    display: flex
+    flex-direction: column
+    flex: none
+    width: 270px
+    min-height: 0
+    padding-left: 14px
+    border-left: 1px solid var(--color-border)
+
+  &__dett-head
+    display: flex
+    flex-direction: column
+    gap: 2px
+    padding-bottom: 6px
+    margin-bottom: 4px
+    border-bottom: 1px solid var(--color-border)
+
+  &__dett-nome
+    font-family: var(--font-heading)
+    font-size: 13px
+    font-weight: 700
+    color: var(--color-primary)
+
+  &__dett-cam
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    font-size: 12px
+    color: var(--color-text-inactive)
+    white-space: nowrap
+
+    strong
+      font-family: var(--font-heading)
+      font-size: 14px
+      color: var(--color-text)
+
+  &__dett-ly
+    font-size: 11px
+
+  &__dett-list
+    flex: 1
+    min-height: 0
+    margin: 0
+    padding: 0
+    overflow-y: auto
+    list-style: none
+
+  &__dett-row
+    display: grid
+    grid-template-columns: minmax(0, 1fr) auto 70px
+    align-items: center
+    gap: 8px
+    min-height: 22px
+    font-size: 12px
+
+  &__dett-lbl
+    min-width: 0
+    color: var(--color-text)
+
+  &__dett-val
+    font-variant-numeric: tabular-nums
+    color: var(--color-text)
+
+  // Variazione sul LY: icona + testo colorato, senza sfondo
+  &__dett-diff
+    display: inline-flex
+    align-items: center
+    justify-content: flex-end
+    gap: 3px
+    font-weight: 700
+    font-variant-numeric: tabular-nums
+    color: var(--color-text-inactive)
+
+    i
+      font-size: 9px
+
+    &--up
+      color: var(--chart-bad)
+
+    &--down
+      color: var(--chart-good)
 
   &__note
     display: inline-flex
