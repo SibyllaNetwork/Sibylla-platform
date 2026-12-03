@@ -428,7 +428,7 @@ export default function GiornaleImpresa({ navigate }: { navigate: (p: string) =>
     {
       cat:'Tecnologia', fonte:'HotelMag', tempo:'6h',
       img:'https://images.unsplash.com/photo-1541370976299-4d24ebbc9077?w=400&q=70&auto=format&fit=crop',
-      titolo:'Revenue management: l\'AI cambia le tariffe dinamiche',
+      titolo:'Revenue management: gli algoritmi cambiano le tariffe dinamiche',
     },
     {
       cat:'Mercato', fonte:'Largo Consumo', tempo:'8h',

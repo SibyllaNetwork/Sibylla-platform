@@ -19,12 +19,12 @@ import { useStrutturaPagina } from '../../../../hooks/useStrutturaCorrente'
 import './ScreeningOpenPrice.sass'
 
 /**
- * Screening open price — tariffa suggerita dall'AI per ogni tipologia camera e
+ * Screening open price — tariffa suggerita da Sibylla per ogni tipologia camera e
  * giorno, confrontata con il prezzo aperto attuale. A sinistra la copertura del
  * periodo (calendari a mappa di calore: quante tipologie hanno un prezzo aperto
  * per giorno, cliccabili per filtrare), a destra il dettaglio con lenti
  * Da alzare / Da abbassare / Da aprire, selezione e Applica. Il suggerimento
- * apre l'analisi giorno per giorno (Strategie · AI · LY).
+ * apre l'analisi giorno per giorno (Strategie · Sibylla · LY).
  */
 
 const ROOMS = [
@@ -357,7 +357,7 @@ export default function ScreeningOpenPrice({ navigate }: { navigate: (p: string)
                   <th>Giorno</th>
                   <th>Tipologia</th>
                   <th className="sop__r">Attuale</th>
-                  <th className="sop__r">Suggerita AI</th>
+                  <th className="sop__r">Suggerita</th>
                   <th>Variazione</th>
                 </tr>
               </thead>
@@ -422,7 +422,7 @@ export default function ScreeningOpenPrice({ navigate }: { navigate: (p: string)
       </div>
 
       {/* ── Analisi del suggerimento ── */}
-      <Modal open={!!modalRow} onClose={() => setModalRow(null)} title="Analisi suggerimento AI" size="lg" className="sop-modal">
+      <Modal open={!!modalRow} onClose={() => setModalRow(null)} title="Analisi del suggerimento" size="lg" className="sop-modal">
         {modalRow && cur && (
           <>
             <div className="sop-modal__sub">
@@ -439,7 +439,7 @@ export default function ScreeningOpenPrice({ navigate }: { navigate: (p: string)
               </button>
               <BiLegend className="sop-modal__legend" items={[
                 { key: 'str', name: 'Strategie pricing', color: series(0), value: fmtEur(cur.str, 0) },
-                { key: 'ai', name: 'AI', color: series(1), value: fmtEur(cur.ai, 0) },
+                { key: 'ai', name: 'Sibylla', color: series(1), value: fmtEur(cur.ai, 0) },
                 { key: 'ly', name: 'Anno precedente', color: CHART.ly, value: fmtEur(cur.ly, 0), dashed: true },
               ]} />
             </div>
@@ -463,7 +463,7 @@ export default function ScreeningOpenPrice({ navigate }: { navigate: (p: string)
                   <YAxis {...yAxisProps} tickFormatter={(v: number) => `${v} €`} />
                   <RTooltip cursor={cursorProps}
                     content={(p: any) => <ChartTooltip {...p} title={p.label ? dataLunga(String(p.label)) : undefined}
-                      names={{ str: 'Strategie pricing', ai: 'AI', ly: 'Anno precedente' }} format={(v) => fmtEur(v, 0)} />} />
+                      names={{ str: 'Strategie pricing', ai: 'Sibylla', ly: 'Anno precedente' }} format={(v) => fmtEur(v, 0)} />} />
                   <ReferenceLine x={cur.iso} stroke={CHART.ink} strokeDasharray="4 3" />
                   <Area type="monotone" dataKey="str" stroke={series(0)} strokeWidth={2} fill="url(#sop-g-str)"
                     isAnimationActive={anim} animationDuration={ANIM.duration} animationBegin={ANIM.begin(0)} dot={false} activeDot={{ r: 4 }} />

@@ -1,5 +1,5 @@
 // ─── Decision tree · motore ─────────────────────────────────────────────────
-//  domanda → PIANO (interprete AI via /api/decision-tree, o locale) →
+//  domanda → PIANO (interprete remoto via /api/decision-tree, o locale) →
 //  `sanifica` (controlli: corregge gli errori meccanici dell'interprete) →
 //  `calcola` (la BI: KPI, albero, grafico) sui dati di Sibylla.
 //  I numeri escono SOLO da `genera`/`conto` di Margin waterfall: stesso
@@ -46,7 +46,7 @@ const nomeCamera = (id: string) => CAMERE.find(c => c.id === id)?.nome ?? id
 const nomeSegmento = (id: string) => SEGMENTI.find(s => s.id === id)?.nome ?? id
 
 // ── Controlli sul piano ──────────────────────────────────────────────────────
-//  Correggono gli errori meccanici visti nel test di Haiku: livelli vuoti,
+//  Correggono gli errori meccanici visti nei test dell'interprete remoto: livelli vuoti,
 //  livello già fissato da un solo filtro, anno fuori dati, valori fuori catalogo.
 export function sanifica(p: Partial<Piano>, elenco: string[]): Piano {
   const strutture = (p.strutture ?? []).filter(s => elenco.includes(s))
@@ -86,7 +86,7 @@ export function sanifica(p: Partial<Piano>, elenco: string[]): Piano {
   }
 }
 
-// ── Interprete locale (riserva: sviluppo, demo senza chiave, AI non raggiungibile)
+// ── Interprete locale (riserva: sviluppo, demo senza chiave, servizio non raggiungibile)
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 const PAROLE_VUOTE = new Set(['hotel', 'resort', 'sibylla', 'grand', 'spa', 'house', 'country', 'boutique', 'relais', 'villa', 'palazzo'])
 
@@ -282,7 +282,7 @@ export function formatta(m: Metrica): (n: number) => string {
   }
 }
 
-// ── Interprete: AI se configurata, altrimenti locale ─────────────────────────
+// ── Interprete: remoto se configurato, altrimenti locale ─────────────────────────
 export type Fonte = 'ai' | 'locale'
 
 // Con il Portal configurato (REACT_APP_API_URL) l'interprete è l'endpoint del

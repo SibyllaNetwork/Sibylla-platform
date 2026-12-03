@@ -220,7 +220,7 @@ export default function Assegnazione({ navigate }: { navigate: (p: string) => vo
 
   return (
     <div className="assegnazione">
-      <PageHead title="Assegnazione" subtitle="Visualizzazione dell'assegnazione delle camere proposte dall'AI di Sibylla e possibilità di modifica"/>
+      <PageHead title="Assegnazione" subtitle="Visualizzazione dell'assegnazione delle camere proposte da Sibylla e possibilità di modifica"/>
 
       {/* ── Filtri ── */}
       <div className="assegnazione__filters">

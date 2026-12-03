@@ -1,6 +1,6 @@
-# Sibylla Platform — Briefing per Claude (Desktop)
+# Sibylla Platform — Briefing di progetto
 
-> File di onboarding da incollare/allegare a un nuovo agente Claude.
+> File di onboarding per chi entra nel progetto.
 > Contiene **stack tecnico**, **struttura del progetto**, **design system completo**
 > (token, temi, tipografia, componenti) e **regole di stile tassative**.
 >
@@ -462,5 +462,4 @@ Per aggiungere una nuova pagina nativa:
 
 ---
 
-*Briefing generato da Claude Code per onboarding rapido di un nuovo agente.*
 *Fonte: lettura diretta del repo `sibylla-platform` — Maggio 2026.*

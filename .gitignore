@@ -41,6 +41,6 @@ yarn-error.log*
 # Export generati (PowerPoint SSPI, ecc.)
 *.pptx
 
-# Claude Code local config/worktrees
+# Config locale degli strumenti di sviluppo
 .claude/
 figma.zip

@@ -18,7 +18,7 @@ export const PAGE_SUBTITLES: Record<string, string> = {
   "area-merceologica": "Classificazione e gestione delle categorie merceologiche",
   "arrivi-partenze": "Gestione operativa dei movimenti in struttura",
   "assegna-obiettivo": "Definisci obiettivi chiari e incentiva il team al loro raggiungimento",
-  "assegnazione-book": "Visualizzazione dell'assegnazione delle camere proposte dall'AI di Sibylla e possibilità di modifica",
+  "assegnazione-book": "Visualizzazione dell'assegnazione delle camere proposte da Sibylla e possibilità di modifica",
   "assegnazioni-incarichi": "Creazione rapida e gestione di task operative con assegnazione automatica o manuale delle attività al personale disponibile",
   "benchmark-fin": "Analisi comparativa dei dati finanziari per identificare punti di forza e aree di miglioramento",
   "bilanciamento-scorte": "Riequilibrio delle giacenze fra magazzino centrale e reparti sui livelli par, con trasferimenti e riordino",

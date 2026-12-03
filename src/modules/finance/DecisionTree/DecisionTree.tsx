@@ -20,7 +20,7 @@ import './DecisionTree.sass'
 //  dati ("qual è la camera che fa più margine?") e Sibylla costruisce una BI
 //  dedicata: risposta, KPI, albero (domanda → primo livello → secondo livello,
 //  col percorso migliore evidenziato) e grafico con il confronto sull'anno prima.
-//  L'interprete è Claude Haiku 5.5 via /api/decision-tree (chiave solo sul
+//  L'interprete è il servizio /api/decision-tree (chiave solo sul
 //  server); senza chiave, o in sviluppo, l'interprete locale. I numeri li
 //  calcola sempre `dtMotore` dai dati di Sibylla.
 
@@ -209,7 +209,7 @@ function Bi({ risposta: r, fonte }: { risposta: Risposta; fonte: Fonte }) {
         <p className="dtq__risposta-sub">{r.sintesi}</p>
         <p className="dtq__capita">
           <i className={`fa-solid ${fonte === 'ai' ? 'fa-wand-magic-sparkles' : 'fa-gears'}`} aria-hidden="true" />
-          {fonte === 'ai' ? 'Interpretata dall’AI di Sibylla' : 'Interpretata da Sibylla'}
+          {fonte === 'ai' ? 'Interpretata da Sibylla' : 'Interpretata da Sibylla'}
           <span className="dtq__capita-sep">·</span>{met.nome}
           <span className="dtq__capita-sep">·</span>{p.dimensioni.map(d => DIMENSIONI[d].nome).join(' › ')}
           <span className="dtq__capita-sep">·</span><TruncatedText text={r.ambito} className="dtq__capita-ambito" />

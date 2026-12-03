@@ -5,7 +5,7 @@
 //   • Codice a barre — ogni lettura aggiunge la riga o somma la quantità che
 //     vale il codice (il cartone da 10); codice sconosciuto → Nuovo articolo
 //     con l'EAN già scritto;
-//   • Da bolla — foto o PDF del DDT letti da Claude in Op (BollaLettura).
+//   • Da bolla — foto o PDF del DDT letti dal servizio di Op (BollaLettura).
 //  Un solo `registra` di tipo `carico`, con la sua `id_operazione` riusata nei
 //  "Riprova". Alla fine il riepilogo con gli avvisi di sotto scorta.
 

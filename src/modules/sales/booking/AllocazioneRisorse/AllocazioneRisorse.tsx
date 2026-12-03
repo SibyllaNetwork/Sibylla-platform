@@ -14,7 +14,7 @@ interface Prenotazione {
   endISO: string    // YYYY-MM-DD (esclusivo)
   badge: number
   row: number
-  ai?: boolean      // prenotazione generata dall'AI Sibylla
+  ai?: boolean      // prenotazione generata da Sibylla
 }
 
 interface DettaglioRiga {
@@ -257,8 +257,8 @@ function Panel({ data, onChange, expanded, onToggleExpand }: PanelProps) {
               >
                 <span className="alloc-risorse__bar-badge">{p.badge}</span>
                 {p.ai && (
-                  <Tooltip text="Prenotazione generata dall'AI Sibylla">
-                    <span className="alloc-risorse__bar-ai" aria-label="Generata dall'AI Sibylla">
+                  <Tooltip text="Prenotazione generata da Sibylla">
+                    <span className="alloc-risorse__bar-ai" aria-label="Generata da Sibylla">
                       <i className="fa-solid fa-wand-magic-sparkles" />
                     </span>
                   </Tooltip>
@@ -278,7 +278,7 @@ function Panel({ data, onChange, expanded, onToggleExpand }: PanelProps) {
       <Modal open={!!detail} onClose={() => setDetail(null)} title="Dettaglio prenotazione" size="xl">
         {detail?.ai && (
           <div className="alloc-risorse__detail-ai">
-            <i className="fa-solid fa-wand-magic-sparkles" /> Prenotazione generata dall'AI Sibylla
+            <i className="fa-solid fa-wand-magic-sparkles" /> Prenotazione generata da Sibylla
           </div>
         )}
         <div className="sib-table-wrap alloc-risorse__detail-table">

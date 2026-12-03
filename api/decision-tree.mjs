@@ -1,16 +1,16 @@
-// ─── Decision tree · interprete AI (funzione serverless Vercel) ──────────────
+// ─── Decision tree · interprete della domanda (funzione serverless Vercel) ──────────────
 //  POST /api/decision-tree  { domanda, strutture }  →  { piano }
 //
-//  Claude (Haiku 5.5) traduce la domanda in un PIANO di analisi: metrica,
+//  Il modello linguistico traduce la domanda in un PIANO di analisi: metrica,
 //  livelli dell'albero, filtri, anno, confronto. Non risponde alla domanda e
-//  non vede numeri: la BI la calcola la pagina dai dati di Sibylla. Ad
-//  Anthropic arrivano solo la domanda e i nomi di strutture, camere e segmenti.
+//  non vede numeri: la BI la calcola la pagina dai dati di Sibylla. Al
+//  fornitore arrivano solo la domanda e i nomi di strutture, camere e segmenti.
 //
 //  La chiave sta SOLO qui, nella variabile d'ambiente ANTHROPIC_API_KEY del
 //  progetto Vercel (mai REACT_APP_*, finirebbe nel bundle del browser). Senza
 //  chiave risponde 503 e la pagina usa l'interprete locale.
 //  Test del 25/11/2026 su 20 domande: ~0,00024 $ a domanda, ~1,4 s; gli errori
-//  meccanici residui di Haiku li corregge `sanifica` in dtMotore.ts.
+//  meccanici residui del modello li corregge `sanifica` in dtMotore.ts.
 
 import Anthropic from '@anthropic-ai/sdk'
 
@@ -64,7 +64,7 @@ const schema = (strutture) => ({
 })
 
 // Freno contro l'abuso della demo pubblica (per istanza; il tetto vero è il
-// limite di spesa del workspace Anthropic della chiave).
+// limite di spesa dell'account del fornitore).
 const LIMITE_MINUTO = 20
 const richieste = new Map()
 function troppe(ip) {
@@ -84,7 +84,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ errore: 'Solo POST.' })
   }
   if (!process.env.ANTHROPIC_API_KEY) {
-    return res.status(503).json({ errore: 'Interprete AI non configurato.' })
+    return res.status(503).json({ errore: 'Interprete non configurato.' })
   }
   const ip = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() || 'sconosciuto'
   if (troppe(ip)) return res.status(429).json({ errore: 'Troppe domande in poco tempo: riprova fra un minuto.' })
@@ -111,10 +111,10 @@ export default async function handler(req, res) {
     const testo = r.content.filter(b => b.type === 'text').map(b => b.text).join('')
     return res.status(200).json({ piano: JSON.parse(testo), modello: MODELLO })
   } catch (e) {
-    if (e instanceof SyntaxError) return res.status(502).json({ errore: 'Risposta AI non leggibile.' })
-    if (e instanceof Anthropic.AuthenticationError) return res.status(503).json({ errore: 'Chiave AI non valida.' })
-    if (e instanceof Anthropic.RateLimitError) return res.status(429).json({ errore: 'Servizio AI occupato: riprova fra poco.' })
-    if (e instanceof Anthropic.APIError) return res.status(502).json({ errore: `Servizio AI non disponibile (${e.status ?? 'rete'}).` })
+    if (e instanceof SyntaxError) return res.status(502).json({ errore: 'Risposta non leggibile.' })
+    if (e instanceof Anthropic.AuthenticationError) return res.status(503).json({ errore: 'Chiave del servizio non valida.' })
+    if (e instanceof Anthropic.RateLimitError) return res.status(429).json({ errore: 'Servizio occupato: riprova fra poco.' })
+    if (e instanceof Anthropic.APIError) return res.status(502).json({ errore: `Servizio non disponibile (${e.status ?? 'rete'}).` })
     return res.status(500).json({ errore: 'Errore inatteso dell\'interprete.' })
   }
 }

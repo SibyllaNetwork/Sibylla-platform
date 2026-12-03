@@ -1,6 +1,6 @@
 // ─── Ricevi merce › Da bolla ─────────────────────────────────────────────────
 //  § 8.8 della scheda 17. Si caricano da 1 a 3 foto o un PDF del DDT; Op li fa
-//  leggere a Claude (la chiave Anthropic sta solo sul server di Op) e propone
+//  leggere al servizio di lettura documenti (la chiave sta solo sul server di Op) e propone
 //  fornitore e righe abbinate agli articoli. L'utente controlla e corregge:
 //  righe abbinate in verde, da abbinare in giallo ("Scegli articolo" oppure
 //  "Crea «…»"). Alla conferma, in quest'ordine:
@@ -95,7 +95,7 @@ export default function BollaLettura({ ctx, articoli, onArticoliCambiati, onRegi
   const input = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<FileCaricato[]>([])
   const [fase, setFase] = useState<'carica' | 'lettura' | 'revisione'>('carica')
-  /** Passi dell'attesa animata: 0 carico le pagine, 1 l'AI legge, 2 abbino, 3 fatto. */
+  /** Passi dell'attesa animata: 0 carico le pagine, 1 Sibylla legge, 2 abbino, 3 fatto. */
   const [passoLettura, setPassoLettura] = useState(0)
   const [trascina, setTrascina] = useState(false)
   const [fotocamera, setFotocamera] = useState(false)
@@ -300,7 +300,7 @@ export default function BollaLettura({ ctx, articoli, onArticoliCambiati, onRegi
   // ── Vista ───────────────────────────────────────────────────────────────────
   if (fase === 'lettura') {
     const prima = file[0]
-    const passi = ['Carico le pagine', 'L’AI di Sibylla legge il documento', 'Abbino fornitore e articoli']
+    const passi = ['Carico le pagine', 'Sibylla legge il documento', 'Abbino fornitore e articoli']
     return (
       <div className="magbol__lettura" aria-live="polite">
         <div className="magbol__scanner">
@@ -312,8 +312,8 @@ export default function BollaLettura({ ctx, articoli, onArticoliCambiati, onRegi
           {file.length > 1 && <span className="magbol__scan-pagine">{file.length} pagine</span>}
         </div>
         <div className="magbol__passi">
-          <span className="magbol__ai"><i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" /> AI di Sibylla</span>
-          <h3 className="magbol__passi-tit">L’AI di Sibylla sta leggendo la bolla…</h3>
+          <span className="magbol__ai"><i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" /> Lettura automatica</span>
+          <h3 className="magbol__passi-tit">Sibylla sta leggendo la bolla…</h3>
           <ol className="magbol__passi-lista">
             {passi.map((t, i) => {
               const stato = passoLettura > i ? 'fatto' : passoLettura === i ? 'attivo' : 'dopo'
@@ -360,7 +360,7 @@ export default function BollaLettura({ ctx, articoli, onArticoliCambiati, onRegi
               </button>
             </span>
           )}
-          <span className="magbol__ai"><i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" /> Letta dall’AI di Sibylla: controlli e confermi tu, niente si registra prima</span>
+          <span className="magbol__ai"><i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" /> Letta da Sibylla: controlli e confermi tu, niente si registra prima</span>
           <input
             ref={input} type="file" className="magbol__input" accept="image/jpeg,image/png,application/pdf" multiple capture="environment"
             onChange={e => aggiungi(e.target.files)}
@@ -400,7 +400,7 @@ export default function BollaLettura({ ctx, articoli, onArticoliCambiati, onRegi
             {file.length === 0 ? 'Nessuna pagina caricata' : `${file.length === 1 ? '1 pagina' : `${file.length} pagine`} · ${pesoTot < 1024 * 1024 ? `${Math.max(1, Math.round(pesoTot / 1024))} KB` : `${(pesoTot / 1024 / 1024).toLocaleString('it-IT', { maximumFractionDigits: 1 })} MB`}`}
           </span>
           <button type="button" className="sib-btn sib-btn--primary magbol__leggi" disabled={file.length === 0} onClick={leggi}>
-            <i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" /> Leggi la bolla con l’AI di Sibylla
+            <i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" /> Leggi la bolla in automatico
           </button>
         </footer>
       </div>
@@ -464,7 +464,7 @@ export default function BollaLettura({ ctx, articoli, onArticoliCambiati, onRegi
       )}
 
       <p className="magbol__conta">
-        <span className="magbol__ai"><i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" /> Letta dall’AI di Sibylla: controlla prima di confermare</span>
+        <span className="magbol__ai"><i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" /> Letta da Sibylla: controlla prima di confermare</span>
         <span className="magbol__conta-voci">
           <strong>{incluse.length === 1 ? '1 riga' : `${incluse.length} righe`}</strong>
           <span className="magbol__leg magbol__leg--ok"><span className="magbol__dot" aria-hidden="true" />{abbinate} abbinate</span>
