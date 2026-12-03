@@ -14,7 +14,10 @@ export interface SparklineProps {
   values: number[]
   /** Colore della linea: default slot 1 della palette categoriale. */
   color?: string
-  height?: number
+  /** Altezza in px, o '100%' per riempire il contenitore (sparkline di sfondo). */
+  height?: number | '100%'
+  /** Opacità iniziale della sfumatura sotto la linea. */
+  fillOpacity?: number
   /** Ritardo d'ingresso (per l'effetto a cascata su una fila di KPI). */
   delay?: number
   /** Serie di confronto (es. anno precedente), tratteggiata e neutra. */
@@ -23,7 +26,7 @@ export interface SparklineProps {
 }
 
 export default function Sparkline({
-  values, color = seriesColor(0), height = 40, delay = 0, compare, className,
+  values, color = seriesColor(0), height = 40, fillOpacity = 0.28, delay = 0, compare, className,
 }: SparklineProps) {
   const gid = useMemo(() => `spark-grad-${++uid}`, [])
   const data = useMemo(() => values.map((v, i) => ({ i, v, c: compare?.[i] })), [values, compare])
@@ -35,7 +38,7 @@ export default function Sparkline({
         <ComposedChart data={data} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
           <defs>
             <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity={0.28} />
+              <stop offset="0%" stopColor={color} stopOpacity={fillOpacity} />
               <stop offset="100%" stopColor={color} stopOpacity={0} />
             </linearGradient>
           </defs>

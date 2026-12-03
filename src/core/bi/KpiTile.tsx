@@ -27,6 +27,9 @@ export interface KpiTileProps {
   invertDelta?: boolean
   /** Serie per il micro-andamento. */
   spark?: number[]
+  /** 'inline' = piccolo a destra del valore (default); 'background' = occupa
+   *  tutto il riquadro dietro i numeri, con la sfumatura sotto la curva. */
+  sparkVariant?: 'inline' | 'background'
   /** Confronto con un riferimento (es. anno precedente): valore, etichetta e,
    *  se c'è, la sua serie tratteggiata nel micro-andamento. */
   compare?: { label: string; value: number; spark?: number[] }
@@ -41,7 +44,7 @@ export interface KpiTileProps {
 }
 
 export default function KpiTile({
-  label, value, format, delta, deltaLabel, invertDelta, spark, compare,
+  label, value, format, delta, deltaLabel, invertDelta, spark, sparkVariant = 'inline', compare,
   slot = 0, icon, info, index = 0, className,
 }: KpiTileProps) {
   const shown = useCountUp(value)
@@ -50,23 +53,35 @@ export default function KpiTile({
   // Posizione del valore dentro il proprio minimo-massimo di periodo: dice se il
   // numero che stai leggendo è alto o basso PER TE, non solo quanto vale.
   // Sostituisce la vecchia banda colorata decorativa con un'informazione.
+  const sfondo = sparkVariant === 'background'
   const range = React.useMemo(() => {
-    if (!spark || spark.length < 3) return null
+    if (sfondo || !spark || spark.length < 3) return null
     const min = Math.min(...spark)
     const max = Math.max(...spark)
     if (!Number.isFinite(min) || !Number.isFinite(max) || max === min) return null
     const ultimo = spark[spark.length - 1]
     const pos = Math.max(0, Math.min(100, ((ultimo - min) / (max - min)) * 100))
     return { min, max, pos }
-  }, [spark])
+  }, [spark, sfondo])
 
   return (
     <div
-      className={clsx('kpi-tile', className)}
+      className={clsx('kpi-tile', sfondo && 'kpi-tile--spark-bg', className)}
       /* --kpi-c = colore dello slot categoriale, --kpi-i = posizione per lo
          sfasamento dell'animazione d'ingresso (valori runtime, non stili) */
       style={{ ['--kpi-c' as any]: color, ['--kpi-i' as any]: index }}
     >
+      {sfondo && spark && spark.length > 1 && (
+        <Sparkline
+          values={spark}
+          color={color}
+          height="100%"
+          fillOpacity={0.32}
+          delay={index * 90}
+          className="kpi-tile__spark-bg"
+        />
+      )}
+
       <div className="kpi-tile__head">
         {icon && (
           <span className="kpi-tile__ico">
@@ -85,17 +100,21 @@ export default function KpiTile({
       <div className="kpi-tile__body">
         <div className="kpi-tile__figures">
           <span className="kpi-tile__val">{format(shown)}</span>
-          {delta !== undefined && (
-            <DeltaBadge value={delta} label={deltaLabel} invert={invertDelta} size="sm" />
-          )}
-          {compare && (
-            <span className="kpi-tile__cmp">
-              <span className="kpi-tile__cmp-lbl">{compare.label}</span>
-              <span className="kpi-tile__cmp-val">{format(compare.value)}</span>
+          {(delta !== undefined || compare) && (
+            <span className="kpi-tile__sub">
+              {delta !== undefined && (
+                <DeltaBadge value={delta} label={deltaLabel} invert={invertDelta} size="sm" />
+              )}
+              {compare && (
+                <span className="kpi-tile__cmp">
+                  <span className="kpi-tile__cmp-lbl">{compare.label}</span>
+                  <span className="kpi-tile__cmp-val">{format(compare.value)}</span>
+                </span>
+              )}
             </span>
           )}
         </div>
-        {spark && spark.length > 1 && (
+        {!sfondo && spark && spark.length > 1 && (
           <Sparkline
             values={spark}
             color={color}

@@ -87,10 +87,40 @@
     width: 92px
     flex: none
 
+  // ── Variante con l'andamento come sfondo del riquadro ─────────────────────
+  // La curva parte dal basso a sinistra e corre lungo tutto il riquadro, dietro
+  // valore, variazione e confronto; la sfumatura sotto la curva tiene leggibili
+  // i numeri.
+  &__spark-bg
+    position: absolute
+    inset: 28px 0 0
+    pointer-events: none
+    opacity: 0.85
+
+  &--spark-bg
+    .kpi-tile__head,
+    .kpi-tile__body
+      position: relative
+      z-index: 1
+
+    .kpi-tile__body
+      flex: 1
+      align-items: flex-end
+
+    .kpi-tile__val
+      text-shadow: 0 0 6px var(--color-surface)
+
+  // Variazione e confronto sulla stessa riga, sotto il valore
+  &__sub
+    display: flex
+    align-items: center
+    gap: 8px
+    min-width: 0
+
   // Confronto col riferimento (anno precedente): etichetta + valore, sotto la
   // variazione. La sua serie è la linea tratteggiata nel micro-andamento.
   &__cmp
-    display: flex
+    display: inline-flex
     align-items: baseline
     gap: 4px
     min-width: 0

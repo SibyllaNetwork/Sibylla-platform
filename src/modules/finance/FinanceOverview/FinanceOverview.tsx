@@ -163,20 +163,22 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
           label="Ricavi totali" icon="fa-sack-dollar" slot={0} index={0}
           value={kpi.ricavi} format={(n) => fmtEurK(n)}
           delta={kpi.deltaRicavi} spark={kpi.sparkRicavi}
-          compare={{ label: `${data.anno - 1}:`, value: kpi.ricaviLY, spark: kpi.sparkRicaviLY }}
-          info={`Ricavi di tutti i reparti (camere, food & beverage, altri servizi) nell'anno selezionato, a confronto con il ${data.anno - 1}: la variazione è sull'anno precedente, la linea tratteggiata è il suo andamento mese per mese.`}
+          sparkVariant="background"
+          compare={{ label: 'LY', value: kpi.ricaviLY }}
+          info={`Ricavi di tutti i reparti (camere, food & beverage, altri servizi) nell'anno selezionato, a confronto con il ${data.anno - 1}: LY è il totale dell'anno precedente e la variazione è calcolata su quello; la curva di sfondo è l'andamento mese per mese.`}
         />
         <KpiTile
           label="Costi totali" icon="fa-scissors" slot={5} index={1}
           value={kpi.costi} format={(n) => fmtEurK(n)}
           delta={kpi.deltaCosti} invertDelta spark={kpi.sparkCosti}
-          compare={{ label: `${data.anno - 1}:`, value: kpi.costiLY, spark: kpi.sparkCostiLY }}
-          info={`Costi diretti di reparto più i costi indistribuiti (amministrazione, marketing, energia, struttura), a confronto con il ${data.anno - 1}: un aumento dei costi è segnato in rosso; la linea tratteggiata è l'andamento dell'anno precedente.`}
+          sparkVariant="background"
+          compare={{ label: 'LY', value: kpi.costiLY }}
+          info={`Costi diretti di reparto più i costi indistribuiti (amministrazione, marketing, energia, struttura), a confronto con il ${data.anno - 1}: LY è il totale dell'anno precedente; un aumento dei costi è segnato in rosso. La curva di sfondo è l'andamento mese per mese.`}
         />
         <KpiTile
           label="MOL" icon="fa-chart-pie" slot={4} index={2}
           value={kpi.gop} format={(n) => fmtEurK(n)}
-          delta={kpi.deltaGop} spark={kpi.sparkGop}
+          delta={kpi.deltaGop} spark={kpi.sparkGop} sparkVariant="background"
           info="Margine operativo lordo: ricavi totali meno tutti i costi operativi."
         />
         <KpiTile
