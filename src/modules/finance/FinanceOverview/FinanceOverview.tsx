@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import html2canvas from 'html2canvas'
 import {
   Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Line, Pie, PieChart,
   ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis,
 } from 'recharts'
-import { SelectField } from '../../../core/components/form'
+import { CheckboxField, SelectField } from '../../../core/components/form'
 import VistaSwitch, { type VistaOpzione } from '../../../core/components/VistaSwitch'
 import Tooltip from '../../../core/components/Tooltip'
 import Pagination from '../../../core/components/Pagination'
@@ -16,6 +17,7 @@ import { apiFetchSibylla } from '../../../services/api'
 import {
   buildFinance, computeBep, computeFinanceKpi, type FinanceData,
 } from '../_data/financeMock'
+import { exportElementToPdf } from '../../sales/booking/GrigliaDisponibilita/exportGriglia'
 import './FinanceOverview.sass'
 import { useStrutturaIdRevenue } from '../../../hooks/useStrutturaCorrente'
 
@@ -67,18 +69,6 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
 
   const still = reducedMotion()
 
-  // Costi per natura: le prime sette voci. NON si aggrega il resto in un "Altri
-  // costi": in una classifica quella barra risulterebbe la più lunga e ingannerebbe
-  // la lettura. Quanto resta fuori è dichiarato nel piede della card.
-  const costiTop = useMemo(
-    () => data.costiPerNatura.slice(0, 7).map((c) => ({ label: c.label, valore: c.valore })),
-    [data],
-  )
-  const costiResto = useMemo(() => {
-    const fuori = data.costiPerNatura.slice(7)
-    return { voci: fuori.length, valore: fuori.reduce((s, c) => s + c.valore, 0) }
-  }, [data])
-
   // Grafico mensile: anno selezionato o anno precedente (interruttore come in
   // Cabina di controllo). Le serie LY hanno gli stessi nomi, così barre, linea e
   // tooltip restano identici e cambia solo il dato.
@@ -88,12 +78,83 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
     { value: 'ty', label: String(data.anno), icon: 'fa-calendar' },
     { value: 'ly', label: String(data.anno - 1), icon: 'fa-clock-rotate-left' },
   ]
-  const mesiGrafico = useMemo(() => (periodo === 'ty' ? data.mesi : data.mesi.map((m) => ({
-    ...m,
-    ricaviTotali: m.ricaviLY,
-    costiTotali: m.ricaviLY - m.gopLY,
-    gop: m.gopLY,
-  }))), [data, periodo])
+  const mesiGrafico = useMemo(() => (periodo === 'ty'
+    ? data.mesi.map((m) => ({
+      ...m,
+      // Andamento dell'anno precedente, tratteggiato sopra le barre
+      ricaviLYT: m.ricaviLY,
+      costiLYT: m.ricaviLY - m.gopLY,
+      gopLYT: m.gopLY,
+    }))
+    : data.mesi.map((m) => ({
+      ...m,
+      ricaviTotali: m.ricaviLY,
+      costiTotali: m.ricaviLY - m.gopLY,
+      gop: m.gopLY,
+    }))), [data, periodo])
+
+  // Serie accese nel grafico principale (caselle sopra il grafico)
+  const [serie, setSerie] = useState({ ric: true, cos: true, gop: true, ly: true })
+  const flip = (k: keyof typeof serie) => setSerie((s) => ({ ...s, [k]: !s[k] }))
+  const trendLY = serie.ly && periodo === 'ty'
+
+  // Costi per struttura: il totale dei costi dell'anno di ogni struttura, dal
+  // più alto. La struttura scelta in alto resta evidenziata, le altre sfumano.
+  const costiStrutture = useMemo(
+    () => data.strutture
+      .map((st) => ({
+        id: st.id,
+        label: st.nome,
+        valore: buildFinance(anno, st.id).mesi.reduce((acc, m) => acc + m.costiTotali, 0),
+      }))
+      .sort((x, y) => y.valore - x.valore),
+    [data.strutture, anno],
+  )
+  const costiStruttureTot = costiStrutture.reduce((acc, c) => acc + c.valore, 0)
+
+  // Menu del tasto destro sul grafico principale: stampa o PDF della card
+  const mainRef = useRef<HTMLDivElement>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    if (!menu) return
+    const chiudi = () => setMenu(null)
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') chiudi() }
+    window.addEventListener('click', chiudi)
+    window.addEventListener('scroll', chiudi, true)
+    window.addEventListener('keydown', esc)
+    return () => {
+      window.removeEventListener('click', chiudi)
+      window.removeEventListener('scroll', chiudi, true)
+      window.removeEventListener('keydown', esc)
+    }
+  }, [menu])
+  const titoloStampa = `Ricavi, costi e margine ${annoGrafico}`
+  async function stampaGrafico() {
+    setMenu(null)
+    const el = mainRef.current
+    if (!el) return
+    const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff' })
+    const frame = document.createElement('iframe')
+    frame.className = 'fo__print-frame'
+    document.body.appendChild(frame)
+    const doc = frame.contentDocument
+    if (!doc) { frame.remove(); return }
+    doc.open()
+    doc.write(`<!DOCTYPE html><html><head><title>${titoloStampa}</title><style>@page{size:A4 landscape;margin:12mm}body{margin:0}img{width:100%;height:auto}</style></head><body><img src="${canvas.toDataURL('image/png')}"/></body></html>`)
+    doc.close()
+    const img = doc.querySelector('img')
+    const vai = () => {
+      frame.contentWindow?.focus()
+      frame.contentWindow?.print()
+      setTimeout(() => frame.remove(), 1000)
+    }
+    if (img && !img.complete) img.onload = vai
+    else vai()
+  }
+  function pdfGrafico() {
+    setMenu(null)
+    exportElementToPdf(mainRef.current, `finance-overview-ricavi-costi-${annoGrafico}.pdf`, titoloStampa)
+  }
 
   const struttura = useMemo(() => [
     { label: 'Costi fissi', valore: kpi.costiFissi },
@@ -194,8 +255,14 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
       </div>
 
       {/* ── Ricavi, costi e margine per mese ──────────────────────────────── */}
-      <ChartCard
+      {/* Tasto destro sulla card: Stampa / Salva PDF del grafico */}
+      <div
         className="fo__main"
+        ref={mainRef}
+        onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }) }}
+      >
+      <ChartCard
+        className="fo__main-card"
         index={0}
         title={`Ricavi, costi e margine · ${annoGrafico}`}
         subtitle={periodo === 'ly'
@@ -211,9 +278,10 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
           />
         ) : undefined}
         legend={[
-          { key: 'ric', name: 'Ricavi', color: series(0) },
-          { key: 'cos', name: 'Costi', color: series(5) },
-          { key: 'gop', name: 'MOL', color: series(4) },
+          { key: 'ric', name: 'Ricavi', color: series(0), off: !serie.ric },
+          { key: 'cos', name: 'Costi', color: series(5), off: !serie.cos },
+          { key: 'gop', name: 'MOL', color: series(4), off: !serie.gop },
+          ...(trendLY ? [{ key: 'ly', name: `${data.anno - 1}`, color: CHART.inkMuted, dashed: true }] : []),
         ]}
         rail={(
           <BiVerticalTabs
@@ -227,6 +295,16 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
         )}
       >
         {vista === 'trend' ? (
+          <div className="fo__trend">
+          <div className="fo__serie" role="group" aria-label="Serie mostrate nel grafico">
+            <CheckboxField name="fo-ric" label="Ricavi" checked={serie.ric} onChange={() => flip('ric')} />
+            <CheckboxField name="fo-cos" label="Costi" checked={serie.cos} onChange={() => flip('cos')} />
+            <CheckboxField name="fo-gop" label="MOL" checked={serie.gop} onChange={() => flip('gop')} />
+            <CheckboxField
+              name="fo-ly" label={`Trend ${data.anno - 1}`}
+              checked={trendLY} disabled={periodo === 'ly'} onChange={() => flip('ly')}
+            />
+          </div>
           <div className="fo__chart">
             <ResponsiveContainer width="100%" height="100%">
               {/* Un solo asse dei valori: ricavi, costi e MOL sono tutti in € */}
@@ -238,30 +316,44 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
                   cursor={cursorProps}
                   content={(
                     <ChartTooltip
-                      names={{ ricaviTotali: 'Ricavi', costiTotali: 'Costi', gop: 'MOL' }}
+                      names={{ ricaviTotali: 'Ricavi', costiTotali: 'Costi', gop: 'MOL', ricaviLYT: `Ricavi ${data.anno - 1}`, costiLYT: `Costi ${data.anno - 1}`, gopLYT: `MOL ${data.anno - 1}` }}
                       format={(v) => fmtEur(v, 0)}
                     />
                   )}
                 />
-                <Bar
+                {serie.ric && <Bar
                   dataKey="ricaviTotali" fill={series(0)} radius={[4, 4, 0, 0]} maxBarSize={18}
                   isAnimationActive={!still} animationBegin={ANIM.begin(0)}
                   animationDuration={ANIM.duration} animationEasing={ANIM.easing}
-                />
-                <Bar
+                />}
+                {serie.cos && <Bar
                   dataKey="costiTotali" fill={series(5)} radius={[4, 4, 0, 0]} maxBarSize={18}
                   isAnimationActive={!still} animationBegin={ANIM.begin(1)}
                   animationDuration={ANIM.duration} animationEasing={ANIM.easing}
-                />
-                <Line
+                />}
+                {serie.gop && <Line
                   type="monotone" dataKey="gop" stroke={series(4)} strokeWidth={2.4}
                   dot={{ r: 2.5, strokeWidth: 0 }}
                   activeDot={{ r: 4, strokeWidth: 2, stroke: CHART.surface }}
                   isAnimationActive={!still} animationBegin={ANIM.begin(2)}
                   animationDuration={ANIM.duration} animationEasing={ANIM.easing}
-                />
+                />}
+                {/* Trend dell'anno precedente: stessa tinta della serie, tratteggiato */}
+                {trendLY && serie.ric && (
+                  <Line type="monotone" dataKey="ricaviLYT" stroke={series(0)} strokeWidth={1.6}
+                    strokeDasharray="5 4" dot={false} activeDot={{ r: 3 }} isAnimationActive={false} />
+                )}
+                {trendLY && serie.cos && (
+                  <Line type="monotone" dataKey="costiLYT" stroke={series(5)} strokeWidth={1.6}
+                    strokeDasharray="5 4" dot={false} activeDot={{ r: 3 }} isAnimationActive={false} />
+                )}
+                {trendLY && serie.gop && (
+                  <Line type="monotone" dataKey="gopLYT" stroke={series(4)} strokeWidth={1.6}
+                    strokeDasharray="5 4" dot={false} activeDot={{ r: 3 }} isAnimationActive={false} />
+                )}
               </ComposedChart>
             </ResponsiveContainer>
+          </div>
           </div>
         ) : (
           <div className="fo__detail">
@@ -306,6 +398,23 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
           </div>
         )}
       </ChartCard>
+      </div>
+
+      {menu && (
+        <div
+          className="fo__menu" role="menu" aria-label="Grafico"
+          /* --mx/--my = posizione del clic destro (valori runtime) */
+          style={{ ['--mx' as any]: `${menu.x}px`, ['--my' as any]: `${menu.y}px` }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button type="button" role="menuitem" className="fo__menu-item" onClick={stampaGrafico}>
+            <i className="fa-solid fa-print" aria-hidden="true" />Stampa grafico
+          </button>
+          <button type="button" role="menuitem" className="fo__menu-item" onClick={pdfGrafico}>
+            <i className="fa-regular fa-file-pdf" aria-hidden="true" />Salva come PDF
+          </button>
+        </div>
+      )}
 
       {/* ── Margine per reparto ───────────────────────────────────────────── */}
       <ChartCard
@@ -339,30 +448,35 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
         </ul>
       </ChartCard>
 
-      {/* ── Costi per natura ──────────────────────────────────────────────── */}
+      {/* ── Costi per struttura ───────────────────────────────────────────── */}
       <ChartCard
         className="fo__cos"
         index={2}
-        title="Costi per natura"
-        subtitle="Dove va il denaro nell'anno"
-        footer={costiResto.voci > 0
-          ? `Prime 7 voci su ${data.costiPerNatura.length}: restano fuori ${fmtEurK(costiResto.valore)} su ${costiResto.voci} voci minori.`
-          : undefined}
+        title="Costi per struttura"
+        subtitle={`Costi totali ${data.anno} di ogni struttura`}
+        footer={`Totale di tutte le strutture: ${fmtEurK(costiStruttureTot)}${strutturaId != null ? ' · in evidenza la struttura selezionata' : ''}`}
       >
         <div className="fo__bars">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={costiTop} layout="vertical" margin={{ top: 2, right: 74, left: 0, bottom: 0 }} barCategoryGap="18%">
+            <BarChart data={costiStrutture} layout="vertical" margin={{ top: 2, right: 74, left: 0, bottom: 0 }} barCategoryGap="18%">
               <CartesianGrid {...gridProps} horizontal={false} vertical />
               <XAxis type="number" hide />
               <YAxis type="category" dataKey="label" {...yAxisProps} width={172} interval={0} tick={{ fontSize: 11, fill: CHART.ink }} />
               <RTooltip
                 cursor={{ fill: 'transparent' }}
-                content={<ChartTooltip names={{ valore: 'Costo' }} format={(v) => fmtEur(v, 0)} />}
+                content={<ChartTooltip names={{ valore: 'Costi' }} format={(v) => fmtEur(v, 0)} />}
               />
               <Bar
-                dataKey="valore" fill={series(0)} radius={[0, 4, 4, 0]} maxBarSize={14}
+                dataKey="valore" fill={series(5)} radius={[0, 4, 4, 0]} maxBarSize={14}
                 isAnimationActive={!still} animationDuration={ANIM.duration} animationEasing={ANIM.easing}
               >
+                {costiStrutture.map((c) => (
+                  <Cell
+                    key={c.id}
+                    fill={series(5)}
+                    fillOpacity={strutturaId == null || strutturaId === c.id ? 1 : 0.35}
+                  />
+                ))}
                 <LabelList dataKey="valore" content={barEndLabel()} />
               </Bar>
             </BarChart>
