@@ -144,6 +144,19 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
     key: sr.key, name: sr.label, color: coloreCentro(i), off: spente.includes(sr.key),
   }))
 
+  // Vista Budget: ogni mese diviso in parte entro budget, sforamento e
+  // margine ancora disponibile (uno dei due è sempre zero)
+  const budgetMesi = useMemo(() => kpi.perMese.map((m) => ({
+    label: m.label,
+    totale: m.totale,
+    budget: m.budget,
+    entro: Math.min(m.totale, m.budget),
+    sforo: Math.max(0, m.totale - m.budget),
+    margine: Math.max(0, m.budget - m.totale),
+    scostPct: m.budget ? ((m.totale - m.budget) / m.budget) * 100 : 0,
+  })), [kpi])
+  const mesiSforati = budgetMesi.filter((m) => m.sforo > 0).length
+
   const nomiFamiglie = FAMIGLIE_COSTO.reduce<Record<string, string>>((acc, f) => {
     acc[f.key] = f.label
     return acc
@@ -243,23 +256,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
             ? 'Composizione per centro di costo scelto'
             : 'Composizione per classe di spesa'}
         badge={fmtEurK(kpi.costi)}
-        actions={vista === 'budget' ? (
-          // Stato rispetto al budget: rosso se i costi lo sforano, verde se restano sotto
-          <Tooltip text={kpi.scostamento > 0
-            ? `I costi superano il budget di ${fmtEur(kpi.scostamento, 0)} (${fmtPct(kpi.scostamentoPct, 1)}): consuntivo ${fmtEurK(kpi.costi)} contro ${fmtEurK(kpi.budget)}.`
-            : `I costi sono sotto il budget di ${fmtEur(-kpi.scostamento, 0)} (${fmtPct(-kpi.scostamentoPct, 1)}): consuntivo ${fmtEurK(kpi.costi)} contro ${fmtEurK(kpi.budget)}.`}
-          >
-            <span className="ca__budget-stato">
-              <DeltaBadge
-                value={kpi.scostamentoPct}
-                invert
-                label={kpi.scostamento > 0
-                  ? `Sforamento ${fmtEurK(kpi.scostamento)} · ${fmtPct(kpi.scostamentoPct, 1)}`
-                  : `Sotto budget ${fmtEurK(-kpi.scostamento)} · ${fmtPct(-kpi.scostamentoPct, 1)}`}
-              />
-            </span>
-          </Tooltip>
-        ) : vista === 'composizione' ? (
+        actions={vista === 'composizione' ? (
           <BiTreeFilter
             nodes={alberoFiltro}
             selected={centri}
@@ -270,6 +267,8 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
         ) : undefined}
         legend={vista === 'composizione' ? (conCentri ? legendaCentri : legendaFamiglie) : vista === 'budget' ? [
           { key: 'totale', name: `Costo totale ${fmtEurK(kpi.costi)}`, color: series(0) },
+          { key: 'sforo', name: 'Sforamento', color: CHART.bad },
+          ...(budgetMesi.some((m) => m.margine > 0) ? [{ key: 'margine', name: 'Sotto budget', color: CHART.good }] : []),
           { key: 'budget', name: `Budget ${fmtEurK(kpi.budget)}`, color: CHART.forecast, dashed: true },
         ] : undefined}
         onLegendToggle={vista === 'composizione' ? toggle : undefined}
@@ -286,7 +285,26 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
           />
         )}
         footer={vista === 'budget'
-          ? `Consuntivo ${fmtEurK(kpi.costi)} contro ${fmtEurK(kpi.budget)} di budget: ${fmtEurK(kpi.scostamento)}, in gran parte per volumi venduti sopra il previsto.`
+          ? (
+            // Stato rispetto al budget: rosso se i costi lo sforano, verde se restano sotto
+            <span className="ca__budget-foot">
+          <Tooltip text={kpi.scostamento > 0
+            ? `I costi superano il budget di ${fmtEur(kpi.scostamento, 0)} (${fmtPct(kpi.scostamentoPct, 1)}): consuntivo ${fmtEurK(kpi.costi)} contro ${fmtEurK(kpi.budget)}.`
+            : `I costi sono sotto il budget di ${fmtEur(-kpi.scostamento, 0)} (${fmtPct(-kpi.scostamentoPct, 1)}): consuntivo ${fmtEurK(kpi.costi)} contro ${fmtEurK(kpi.budget)}.`}
+          >
+            <span className="ca__budget-stato">
+              <DeltaBadge
+                value={kpi.scostamentoPct}
+                invert
+                label={kpi.scostamento > 0
+                  ? `Sforamento ${fmtEurK(kpi.scostamento)} · ${fmtPct(kpi.scostamentoPct, 1)}`
+                  : `Sotto budget ${fmtEurK(-kpi.scostamento)} · ${fmtPct(-kpi.scostamentoPct, 1)}`}
+              />
+            </span>
+          </Tooltip>
+              <span>Budget sforato in {mesiSforati} mesi su {budgetMesi.length}, in gran parte per volumi venduti sopra il previsto.</span>
+            </span>
+          )
           : undefined}
       >
         {vista === 'composizione' && (
@@ -328,27 +346,74 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
         {vista === 'budget' && (
           <div className="ca__chart">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={kpi.perMese} margin={{ top: 6, right: 8, left: -4, bottom: 0 }} barCategoryGap="24%">
+              <ComposedChart data={budgetMesi} margin={{ top: 18, right: 8, left: -4, bottom: 0 }} barCategoryGap="24%">
                 <CartesianGrid {...gridProps} />
                 <XAxis dataKey="label" {...xAxisProps} interval={0} />
                 <YAxis {...yAxisProps} tickFormatter={fmtAxisNum} />
                 <RTooltip
                   cursor={{ fill: 'transparent' }}
-                  content={<ChartTooltip names={{ totale: 'Costo totale', budget: 'Budget' }} format={(v) => fmtEur(v, 0)} />}
+                  content={({ active, payload, label }: any) => {
+                    const m = payload?.[0]?.payload
+                    if (!active || !m) return null
+                    return (
+                      <ChartTooltip
+                        active
+                        label={label}
+                        payload={[
+                          { dataKey: 'totale', name: 'Costo totale', value: m.totale, color: series(0) },
+                          { dataKey: 'budget', name: 'Budget', value: m.budget, color: CHART.forecast },
+                        ]}
+                        format={(v) => fmtEur(v, 0)}
+                        footer={m.sforo > 0
+                          ? `Sforamento ${fmtEur(m.sforo, 0)} (${fmtPct(m.scostPct, 1)})`
+                          : `Sotto budget di ${fmtEur(m.margine, 0)} (${fmtPct(-m.scostPct, 1)})`}
+                      />
+                    )
+                  }}
                 />
-                {/* Barre in colore di serie, non di stato: qui stare sopra il budget
-                    non è di per sé un errore (si è venduto più del previsto). Il
-                    giudizio sta nella card dell'efficienza, dove i volumi sono
-                    neutralizzati. */}
+                {/* Barra = costo del mese. Fino al budget nel colore della serie,
+                    la parte che lo sfora in rosso; se il mese resta sotto, lo
+                    spazio ancora disponibile fino al budget è verde tenue. In
+                    cima, lo scostamento del mese in % (rosso / verde). */}
                 <Bar
-                  dataKey="totale" fill={series(0)} radius={[3, 3, 0, 0]} maxBarSize={30}
+                  dataKey="entro" stackId="b" fill={series(0)} maxBarSize={30}
                   isAnimationActive={!still}
                   animationDuration={ANIM.duration} animationEasing={ANIM.easing}
                 />
+                <Bar
+                  dataKey="sforo" stackId="b" fill={CHART.bad} maxBarSize={30}
+                  isAnimationActive={!still} animationBegin={ANIM.begin(1)}
+                  animationDuration={ANIM.duration} animationEasing={ANIM.easing}
+                />
+                <Bar
+                  dataKey="margine" stackId="b" fill={CHART.good} fillOpacity={0.28}
+                  stroke={CHART.good} strokeOpacity={0.6} strokeDasharray="3 2" maxBarSize={30}
+                  isAnimationActive={!still} animationBegin={ANIM.begin(1)}
+                  animationDuration={ANIM.duration} animationEasing={ANIM.easing}
+                />
+                {/* Linea invisibile in cima alle barre: porta solo lo scostamento % */}
+                <Line
+                  dataKey="totale" stroke="none" dot={false} activeDot={false}
+                  isAnimationActive={false} legendType="none"
+                >
+                    <LabelList
+                    dataKey="scostPct"
+                    position="top"
+                    content={({ x, y, width, value }: any) => (
+                      <text
+                        x={Number(x) + Number(width) / 2} y={Number(y) - 5}
+                        textAnchor="middle" fontSize={10} fontWeight={700}
+                        fill={value > 0 ? CHART.bad : CHART.good}
+                      >
+                        {`${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toLocaleString('it-IT', { maximumFractionDigits: 1 })}%`}
+                      </text>
+                    )}
+                  />
+                </Line>
                 <Line
                   type="monotone" dataKey="budget" stroke={CHART.forecast} strokeWidth={2}
                   strokeDasharray="5 3" dot={false}
-                  isAnimationActive={!still} animationBegin={ANIM.begin(1)}
+                  isAnimationActive={!still} animationBegin={ANIM.begin(2)}
                   animationDuration={ANIM.duration} animationEasing={ANIM.easing}
                 />
               </ComposedChart>
