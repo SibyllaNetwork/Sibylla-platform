@@ -329,13 +329,14 @@ export default function MatriceCosti() {
         onClose={() => setNuova(false)}
         onSalva={(padre, nome, annuo, q) => {
           const id = `n-u-${Date.now().toString(36)}`
-          const tipo = q ? (q[0] === 'f' ? 'fisso' : 'variabile') : undefined
+          const tipo = quotaFissa(q) >= 50 ? 'fisso' : 'variabile'
           setAlbero(a => aggiungiFiglio(a, padre.nodo.id, { id, nome, annuo, tipo }))
           setNuova(false)
           setFlash(id)
-          const percorso = [...padre.percorso, { id, nome, tipo: tipo ?? padre.nodo.tipo ?? 'fisso' } as Nodo]
-          if (q && propostaFoglia(percorso)[q] !== 100) {
-            applica(id, { ...VUOTA, [q]: 100 }, `${nome} aggiunta: 100% nei ${NOME_Q(q).toLowerCase()}.`)
+          const percorso = [...padre.percorso, { id, nome, tipo } as Nodo]
+          const proposta = propostaFoglia(percorso)
+          if (QUADRANTI.some(x => proposta[x.id] !== q[x.id])) {
+            applica(id, q, `${nome} aggiunta in ${padre.percorso.map(n => n.nome).join(' › ')}.`)
           } else {
             toast.success(`${nome} aggiunta in ${padre.percorso.map(n => n.nome).join(' › ')}.`, 'Nuova voce di costo')
           }
@@ -379,13 +380,42 @@ function RipartizioneModal({ voce, onClose, onSalva, onProposta, onElimina }: {
           {voce.percorso.map(n => n.nome).join(' › ')} · <strong>{fmtEur(voce.annuo)}</strong> l'anno (struttura tipo)
         </p>
 
+        <QuoteEditor value={q} onChange={setQ} />
+
+        <div className="icc-mat-mod__azioni">
+          <button type="button" className="sib-btn sib-btn--ghost icc-mat-mod__del" onClick={() => onElimina(voce)}>
+            <i className="fa-solid fa-trash" aria-hidden="true" /> Elimina
+          </button>
+          <span className="icc-mat-mod__spazio" />
+          {voce.manuale && (
+            <Tooltip text="Torna alla ripartizione proposta dal sistema">
+            <button type="button" className="sib-btn sib-btn--ghost" onClick={() => onProposta(voce)}>
+              <i className="fa-solid fa-rotate-left" aria-hidden="true" /> Proposta
+            </button>
+            </Tooltip>
+          )}
+          <button type="button" className="sib-btn sib-btn--ghost" onClick={onClose}>Annulla</button>
+          <button type="button" className="sib-btn sib-btn--primary" disabled={somma !== 100 || !cambiata} onClick={() => onSalva(voce, q)}>Salva</button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+/** Ripartizione di una voce nei quattro quadranti: un clic = 100% in un
+ *  quadrante, oppure percentuali libere che devono sommare 100. */
+function QuoteEditor({ value: q, onChange }: { value: Quadranti; onChange: (q: Quadranti) => void }) {
+  const setQ = (f: (x: Quadranti) => Quadranti) => onChange(f(q))
+  const somma = q.vd + q.vi + q.fd + q.fi
+  return (
+    <>
         <div className="icc-mat-mod__sez">
           <span className="icc-mat-mod__lbl">Tutto in un quadrante</span>
           <div className="icc-mat-mod__preset">
             {QUADRANTI.map(x => (
               <button key={x.id} type="button"
                 className={`icc-mat-mod__tile icc-mat-mod__tile--${x.id} ${q[x.id] === 100 ? 'is-on' : ''}`}
-                onClick={() => setQ({ ...VUOTA, [x.id]: 100 })}>
+                onClick={() => onChange({ ...VUOTA, [x.id]: 100 })}>
                 <i className="icc-mat__dot" aria-hidden="true" />
                 {x.nome}
               </button>
@@ -424,23 +454,7 @@ function RipartizioneModal({ voce, onClose, onSalva, onProposta, onElimina }: {
           </p>
         </div>
 
-        <div className="icc-mat-mod__azioni">
-          <button type="button" className="sib-btn sib-btn--ghost icc-mat-mod__del" onClick={() => onElimina(voce)}>
-            <i className="fa-solid fa-trash" aria-hidden="true" /> Elimina
-          </button>
-          <span className="icc-mat-mod__spazio" />
-          {voce.manuale && (
-            <Tooltip text="Torna alla ripartizione proposta dal sistema">
-            <button type="button" className="sib-btn sib-btn--ghost" onClick={() => onProposta(voce)}>
-              <i className="fa-solid fa-rotate-left" aria-hidden="true" /> Proposta
-            </button>
-            </Tooltip>
-          )}
-          <button type="button" className="sib-btn sib-btn--ghost" onClick={onClose}>Annulla</button>
-          <button type="button" className="sib-btn sib-btn--primary" disabled={somma !== 100 || !cambiata} onClick={() => onSalva(voce, q)}>Salva</button>
-        </div>
-      </div>
-    </Modal>
+    </>
   )
 }
 
@@ -448,30 +462,38 @@ function NuovaVoceModal({ open, albero, onClose, onSalva }: {
   open: boolean
   albero: Nodo[]
   onClose: () => void
-  onSalva: (padre: { nodo: Nodo; percorso: Nodo[] }, nome: string, annuo: number, q: Quadrante | null) => void
+  onSalva: (padre: { nodo: Nodo; percorso: Nodo[] }, nome: string, annuo: number, q: Quadranti) => void
 }) {
   // Si aggiunge sotto un nodo di livello 1–3: la voce resta entro il livello 4
   const padri = useMemo(() => nodiPadre(albero).filter(p => p.percorso.length <= 3), [albero])
   const [padreId, setPadreId] = useState('')
   const [nome, setNome] = useState('')
   const [annuo, setAnnuo] = useState('')
-  const [q, setQ] = useState<Quadrante | null>(null)
+  const [q, setQ] = useState<Quadranti>(VUOTA)
+  const [toccata, setToccata] = useState(false)
   const [tentato, setTentato] = useState(false)
 
   useEffect(() => {
     if (!open) return
-    setNome(''); setAnnuo(''); setQ(null); setTentato(false)
+    setNome(''); setAnnuo(''); setToccata(false); setTentato(false)
     setPadreId(id => (padri.some(p => p.nodo.id === id) ? id : padri[0]?.nodo.id ?? ''))
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const padre = padri.find(p => p.nodo.id === padreId)
+  // Finché l'utente non tocca le quote, si parte dalla proposta del sistema
+  // per il ramo scelto (fisso/variabile ereditato, diretto se il ramo è operativo)
+  useEffect(() => {
+    if (!open || toccata || !padre) return
+    setQ(propostaFoglia([...padre.percorso, { id: 'nuova', nome: '', tipo: padre.nodo.tipo ?? 'fisso' }]))
+  }, [open, padre, toccata])
+  const somma = q.vd + q.vi + q.fd + q.fi
   const doppione = !!padre && (padre.nodo.figli ?? []).some(f => f.nome.trim().toLowerCase() === nome.trim().toLowerCase())
   const errNome = !nome.trim() ? 'Scrivi il nome della voce' : doppione ? 'Esiste già una voce con questo nome qui' : ''
   const livello = (padre?.percorso.length ?? 0) + 1
 
   function salva() {
     setTentato(true)
-    if (errNome || !padre) return
+    if (errNome || !padre || somma !== 100) return
     onSalva(padre, nome.trim(), Math.max(0, Number(annuo.replace(/\./g, '').replace(',', '.')) || 0), q)
   }
 
@@ -492,23 +514,14 @@ function NuovaVoceModal({ open, albero, onClose, onSalva }: {
           <InputField name="icc-nv-annuo" label="Importo annuo (€)" value={annuo} iconLeft="fa-solid fa-euro-sign"
             placeholder="Facoltativo" onChange={e => setAnnuo(e.target.value)} />
         </div>
-        <div className="icc-mat-mod__sez">
-          <span className="icc-mat-mod__lbl">Dove va? <em>(facoltativo: puoi anche trascinarla dopo)</em></span>
-          <div className="icc-mat-mod__preset">
-            {QUADRANTI.map(x => (
-              <button key={x.id} type="button" aria-pressed={q === x.id}
-                className={`icc-mat-mod__tile icc-mat-mod__tile--${x.id} ${q === x.id ? 'is-on' : ''}`}
-                onClick={() => setQ(v => (v === x.id ? null : x.id))}>
-                <i className="icc-mat__dot" aria-hidden="true" />
-                {x.nome}
-              </button>
-            ))}
-          </div>
+        <div className="icc-mat-mod__quote">
+          <span className="icc-mat-mod__tit">Ripartizione della voce</span>
+          <QuoteEditor value={q} onChange={v => { setQ(v); setToccata(true) }} />
         </div>
         <div className="icc-mat-mod__azioni">
           <span className="icc-mat-mod__spazio" />
           <button type="button" className="sib-btn sib-btn--ghost" onClick={onClose}>Annulla</button>
-          <button type="submit" className="sib-btn sib-btn--primary">
+          <button type="submit" className="sib-btn sib-btn--primary" disabled={somma !== 100}>
             <i className="fa-solid fa-plus" aria-hidden="true" /> Aggiungi voce
           </button>
         </div>

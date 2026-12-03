@@ -1,212 +1,5 @@
 @use '../../../styles/tokens' as *
 
-// ─── Progress bar (larghezza dinamica) ────────────────────────────────────────
-.icc__bar
-  width: var(--bar-w)
-
-// ─── Liste precompilate ───────────────────────────────────────────────────────
-.icc-liste
-  display: flex
-  flex-direction: column
-  gap: 14px
-
-  &__intro
-    margin: 0
-    font-size: 13px
-    color: $text-inactive
-    line-height: 1.5
-
-  &__bar
-    display: flex
-    align-items: flex-end
-    justify-content: space-between
-    gap: 16px
-    flex-wrap: wrap
-
-// Quattro colonne collegate: L1 → L2 → L3 → L4
-.icc-cols
-  display: grid
-  grid-template-columns: repeat(4, minmax(0, 1fr))
-  border: 1px solid $border
-  border-radius: 12px
-  overflow: hidden
-  background: var(--color-surface)
-
-.icc-col
-  display: flex
-  flex-direction: column
-  min-width: 0
-  border-right: 1px solid $border
-
-  &:last-child
-    border-right: 0
-
-  &__head
-    display: flex
-    align-items: center
-    gap: 10px
-    padding: 12px 12px 10px
-    border-bottom: 1px solid $border
-    background: $primary-50
-
-  &__lv
-    flex: none
-    display: inline-flex
-    align-items: center
-    justify-content: center
-    width: 28px
-    height: 28px
-    border-radius: 8px
-    background: $primary
-    color: $white
-    font-family: 'Poppins', sans-serif
-    font-size: 12px
-    font-weight: 700
-
-  &--l2 &__lv
-    background: var(--chart-1)
-
-  &--l3 &__lv
-    background: var(--chart-5)
-
-  &--l4 &__lv
-    background: var(--chart-4)
-
-  &__tit
-    flex: 1 1 auto
-    display: flex
-    flex-direction: column
-    min-width: 0
-
-    strong
-      font-family: 'Poppins', sans-serif
-      font-size: 13px
-      color: $primary
-
-    span
-      overflow: hidden
-      text-overflow: ellipsis
-      white-space: nowrap
-      font-size: 11px
-      color: $text-inactive
-
-    em
-      font-style: normal
-      font-weight: 600
-      color: $text-active
-
-  &__add i
-    color: $primary
-    font-size: 14px
-
-  &__list
-    flex: 1 1 auto
-    margin: 0
-    padding: 6px
-    list-style: none
-    min-height: 280px
-    max-height: 420px
-    overflow-y: auto
-
-  &__row
-    display: flex
-    align-items: center
-    gap: 8px
-    padding: 4px 6px
-    border-radius: 8px
-
-    &:hover
-      background: $primary-50
-
-    &:hover .icc-col__acts
-      opacity: 1
-
-    &--open
-      background: $primary-100
-
-      .icc-col__name
-        font-weight: 700
-        color: $primary
-
-      .icc-col__chev
-        color: $primary
-
-  &__name
-    flex: 1 1 auto
-    display: flex
-    align-items: center
-    gap: 8px
-    min-width: 0
-    padding: 4px 0
-    border: 0
-    background: none
-    font: inherit
-    font-size: 13px
-    color: $text-active
-    text-align: left
-    cursor: pointer
-
-    &:disabled
-      cursor: default
-
-  &__txt
-    flex: 1 1 auto
-    min-width: 0
-    overflow: hidden
-    text-overflow: ellipsis
-    white-space: nowrap
-
-  &__tipo
-    font-size: 12px
-
-    &--fisso
-      color: $primary
-
-    &--variabile
-      color: var(--chart-2)
-
-  &__count
-    font-size: 11px
-    color: $text-inactive
-    font-variant-numeric: tabular-nums
-
-  &__chev
-    font-size: 10px
-    color: $text-inactive
-
-  &__acts
-    display: inline-flex
-    opacity: 0
-    transition: opacity .15s ease
-
-    .sib-btn--icon i
-      color: $primary
-      font-size: 12px
-
-  &__edit
-    flex: 1 1 auto
-    min-width: 0
-    height: 28px
-
-  &__empty
-    padding: 16px 8px
-    font-size: 12px
-    color: $text-inactive
-
-  &__nota
-    display: flex
-    gap: 6px
-    margin: 0
-    padding: 8px 12px 10px
-    border-top: 1px solid $border
-    font-size: 11px
-    line-height: 1.4
-    color: $text-inactive
-
-    i
-      margin-top: 2px
-      color: $primary
-
 // Suggerimenti nella modale del centro di costo
 .icc-sugg-field
   display: flex
@@ -266,13 +59,6 @@
     &:hover
       text-decoration: underline
 
-.icc-liste__acts
-  display: inline-flex
-  gap: 8px
-
-  .sib-btn i
-    margin-right: 6px
-
 .icc-pager
   justify-content: center
   padding: 4px 2px
@@ -324,57 +110,6 @@
       display: flex
       align-items: center
       gap: 8px
-
-// ─── Cella tabella: area sotto il nome ────────────────────────────────
-.icc-cell__area
-  display: block
-  font-size: 11px
-  color: $text-inactive
-
-// Tag tipologia (fisso / variabile)
-.icc-tag
-  display: inline-flex
-  align-items: center
-  font-size: 10px
-  font-weight: 700
-  text-transform: uppercase
-  letter-spacing: 0.04em
-  padding: 2px 8px
-  border-radius: 999px
-
-  &--fisso
-    background: $primary-100
-    color: $primary
-
-  &--variabile
-    background: var(--color-warning-light)
-    color: $warning
-
-// Contatore voci L4
-.icc-voci-count
-  display: inline-flex
-  align-items: center
-  justify-content: center
-  min-width: 24px
-  height: 22px
-  padding: 0 7px
-  border-radius: 999px
-  background: var(--color-warning-light)
-  color: $warning
-  font-size: 12px
-  font-weight: 700
-  cursor: default
-
-// Azioni di riga
-.icc-actions
-  display: inline-flex
-  gap: 2px
-
-  &__del:hover
-    color: $error
-
-    i
-      color: $error
 
 // ─── Modale crea / modifica / elimina ─────────────────────────────────
 .icc-modal
@@ -455,185 +190,264 @@
     font-size: 12px
     color: $text-inactive
 
-// ─── Albero a radice: percorso, fisso/variabile sulle foglie, ultimo livello ──
-.icc-path
+// ─── Centri configurati: tabella standard con righe espandibili ──────────────
+// Colonne in % (table-layout fixed): nessuno scroll orizzontale.
+.icc-centri
   display: flex
-  align-items: center
-  flex-wrap: wrap
-  gap: 6px
-  margin-bottom: 10px
+  flex-direction: column
+  gap: 12px
 
-  &__sep
-    font-size: 10px
-    color: $text-inactive
+  &__table
+    table-layout: fixed
+    width: 100%
 
-  &__item
+  &__c-cod
+    width: 11%
+  &__c-nome
+    width: 19%
+  &__c-macro
+    width: 14%
+  &__c-tipo
+    width: 9%
+  &__c-voci
+    width: 8%
+  &__c-bud
+    width: 10%
+  &__c-uso
+    width: 12%
+  &__c-stato
+    width: 8%
+  &__c-az
+    width: 9%
+
+  &__num
+    text-align: right !important
+    font-variant-numeric: tabular-nums
+    white-space: nowrap
+
+  &__az
+    text-align: right !important
+
+  &__row
+    td
+      transition: background-color 140ms ease
+
+    &:hover td
+      background: $primary-50
+
+    &--open td
+      background: color-mix(in srgb, var(--color-primary) 4%, transparent)
+      border-bottom-color: transparent
+
+    &--off td
+      color: $text-inactive
+
+  // Triangolo + codice: apre le voci del centro
+  &__tw
     display: inline-flex
     align-items: center
     gap: 6px
-    padding: 3px 8px
-    border: 1px solid $primary-200
-    border-radius: 6px
-    background: var(--color-surface)
+    padding: 0
+    border: 0
+    background: none
     font: inherit
-    font-size: 13px
-    font-weight: 600
     color: $primary
     cursor: pointer
 
-    &:hover
-      border-color: $primary
+    i
+      width: 10px
+      font-size: 13px
+      transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1)
 
-  &__lv
-    font-size: 10px
-    font-weight: 700
-    color: $text-inactive
+    &.is-open i
+      transform: rotate(90deg)
 
-// Interruttore Fisso | Variabile (solo sull'ultimo livello del ramo): su una
-// riga sua sotto il nome, così il nome resta leggibile per intero
-.icc-col__row:has(.icc-col__fv)
-  flex-wrap: wrap
-  row-gap: 2px
-
-  .icc-col__name
-    flex: 1 1 0
-
-  // a capo forzato: nome e azioni sulla prima riga, l'interruttore sotto
-  &::after
-    content: ''
-    order: 4
-    flex-basis: 100%
-
-// Ultimo livello: interruttore + ripartizione della Matrice costi (sola lettura)
-.icc-col__leaf
-  order: 5
-  flex: 1 1 100%
-  display: flex
-  flex-direction: column
-  align-items: flex-start
-  gap: 4px
-  min-width: 0
-  margin-left: 26px
-  margin-bottom: 4px
-
-.icc-col__fv
-  flex: none
-  display: inline-flex
-  border: 1px solid $primary-200
-  border-radius: 6px
-  overflow: hidden
-
-.icc-col__fv-btn
-  padding: 2px 7px
-  border: 0
-  background: var(--color-surface)
-  font: inherit
-  font-size: 11px
-  font-weight: 600
-  color: $text-inactive
-  cursor: pointer
-
-  & + &
-    border-left: 1px solid $primary-200
-
-  &.is-on
-    color: $white
-
-  &--fisso.is-on
-    background: $primary
-
-  &--variabile.is-on
-    background: var(--chart-2)
-
-  &:disabled
-    cursor: not-allowed
-    opacity: 0.75
-
-// Quote della Matrice costi sulla voce: barra a 4 colori + testo per quadrante
-.icc-col__rip
-  display: flex
-  flex-direction: column
-  gap: 3px
-  width: 100%
-  max-width: 220px
-  padding: 0
-  border: 0
-  background: none
-  font: inherit
-  text-align: left
-  cursor: pointer
-
-  &:hover .icc-col__rip-bar
-    box-shadow: 0 0 0 2px $primary-100
-
-.icc-col__rip-bar
-  display: flex
-  width: 100%
-  height: 5px
-  border-radius: 3px
-  overflow: hidden
-  background: $border
-  transition: $transition-fast
-
-.icc-col__rip-seg
-  display: block
-  width: var(--w, 0%)
-  height: 100%
-
-  &--vd
-    background: var(--chart-1)
-  &--vi
-    background: var(--chart-2)
-  &--fd
-    background: var(--chart-3)
-  &--fi
-    background: var(--chart-4)
-
-.icc-col__rip-txt
-  display: flex
-  flex-wrap: wrap
-  gap: 0 8px
-  font-size: 10.5px
-  font-weight: 600
-  font-variant-numeric: tabular-nums
-
-.icc-col__rip-q
-  display: inline-flex
-  align-items: center
-  gap: 4px
-  white-space: nowrap
-  color: $text-active
-
-  &::before
-    content: ''
-    width: 6px
-    height: 6px
-    border-radius: 50%
-    background: var(--q)
-
-  &--vd
-    --q: var(--chart-1)
-  &--vi
-    --q: var(--chart-2)
-  &--fd
-    --q: var(--chart-3)
-  &--fi
-    --q: var(--chart-4)
-
-// Colonna dopo una foglia: è l'ultimo livello, si può scendere di un livello
-.icc-col__foglia
-  display: flex
-  flex-direction: column
-  align-items: flex-start
-  gap: 10px
-  padding: 14px 12px
-
-  p
-    margin: 0
-    font-size: 13px
-    line-height: 1.45
+  &__nome
+    display: block
+    font-weight: 600
     color: $text-active
 
-.icc-col__foglia-nota
-  font-size: 11px
-  color: $text-inactive
+  &__area
+    display: block
+    font-size: 11px
+    color: $text-inactive
+
+  // Tipo: punto colorato + testo (niente pillola)
+  &__tipo
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    font-size: 12px
+    font-weight: 600
+
+    &::before
+      content: ''
+      width: 8px
+      height: 8px
+      border-radius: 50%
+      background: currentColor
+
+    &--fisso
+      color: $primary
+
+    &--variabile
+      color: var(--chart-2)
+
+  &__voci
+    padding: 0
+    border: 0
+    background: none
+    font: inherit
+    font-size: 12px
+    font-weight: 600
+    color: $primary
+    text-decoration: underline dotted
+    text-underline-offset: 3px
+    cursor: pointer
+
+  // Utilizzo del budget: barra sottile + percentuale
+  &__uso
+    display: flex
+    align-items: center
+    gap: 8px
+    cursor: help
+
+    em
+      flex: none
+      width: 34px
+      font-style: normal
+      font-size: 12px
+      font-weight: 600
+      text-align: right
+      font-variant-numeric: tabular-nums
+      color: var(--tone)
+
+    &--success
+      --tone: var(--color-success)
+    &--warning
+      --tone: var(--color-warning)
+    &--error
+      --tone: var(--color-error)
+
+  &__uso-bar
+    flex: 1
+    height: 6px
+    border-radius: 3px
+    background: $border
+    overflow: hidden
+
+    span
+      display: block
+      width: var(--w, 0%)
+      height: 100%
+      border-radius: 3px
+      background: var(--tone)
+      transition: width 520ms cubic-bezier(0.32, 0.72, 0, 1)
+
+  // Azioni: standard icone tabella (fa-solid, blu, 16px, senza box)
+  &__acts
+    display: inline-flex
+    gap: 2px
+
+  &__acts .sib-btn--icon i
+    color: var(--color-primary)
+    font-size: 16px
+
+  &__acts .icc-centri__del i
+    color: var(--color-error)
+
+  // ── Dettaglio: voci di costo del centro con la quota della Matrice
+  &__det td
+    padding: 4px 16px 14px 36px !important
+    background: color-mix(in srgb, var(--color-primary) 4%, transparent)
+    animation: icc-centri-in 220ms cubic-bezier(0.32, 0.72, 0, 1) both
+
+  &__det-list
+    display: grid
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))
+    gap: 6px 18px
+    margin: 0
+    padding: 0
+    list-style: none
+
+  &__det-voce
+    display: flex
+    align-items: center
+    gap: 10px
+    min-width: 0
+    padding: 6px 10px
+    border: 1px solid $border
+    border-radius: 8px
+    background: var(--color-surface)
+
+  &__det-nome
+    flex: 1
+    min-width: 0
+    font-size: 12px
+    color: $text-active
+
+  &__det-rip
+    flex: none
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    padding: 0
+    border: 0
+    background: none
+    font: inherit
+    cursor: pointer
+
+  &__det-bar
+    display: flex
+    width: 56px
+    height: 5px
+    border-radius: 3px
+    overflow: hidden
+    background: $border
+
+  &__seg
+    display: block
+    width: var(--w, 0%)
+    height: 100%
+    background: var(--q)
+
+  &__seg--vd
+    --q: var(--chart-1)
+  &__seg--vi
+    --q: var(--chart-2)
+  &__seg--fd
+    --q: var(--chart-3)
+  &__seg--fi
+    --q: var(--chart-4)
+
+  &__det-q
+    display: inline-flex
+    align-items: center
+    gap: 4px
+    font-size: 11px
+    font-weight: 600
+    white-space: nowrap
+    color: $text-active
+
+    &::before
+      content: ''
+      width: 6px
+      height: 6px
+      border-radius: 50%
+      background: var(--q)
+
+  &__det-none, &__det-vuoto
+    margin: 0
+    font-size: 11px
+    font-style: italic
+    color: $text-inactive
+
+@keyframes icc-centri-in
+  from
+    opacity: 0
+  to
+    opacity: 1
+
+@media (prefers-reduced-motion: reduce)
+  .icc-centri__det td
+    animation: none

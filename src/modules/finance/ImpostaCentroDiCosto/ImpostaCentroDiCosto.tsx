@@ -12,9 +12,11 @@ import FormActions from '../../../core/components/FormActions'
 import { InputField, SelectField, ToggleSwitch } from '../../../core/components/form'
 import { useConfirmStore } from '../../../store/useConfirmStore'
 import MatriceCosti from './MatriceCosti'
+import ListePrecompilate from './ListePrecompilate'
+import TruncatedText from '../../../core/components/TruncatedText'
+import { toast } from '../../../core/components/Toast/useToast'
 import {
-  type Livello, type Nodo, type Tipo, MAX_LIVELLO, aggiungiFiglio, diLivello, eliminaNodo, foglie, impostaTipo,
-  isFoglia, percorsiFoglie, quotaFissa, rinominaNodo, tuttiFoglie, useListeCentriStore,
+  type Nodo, type Tipo, diLivello, isFoglia, percorsiFoglie, tuttiFoglie, useListeCentriStore,
 } from './listeCentri'
 import { ripartizioneFoglia, useMatriceCostiStore } from '../../../store/useMatriceCostiStore'
 import { QUADRANTI } from '../BudgetCosti/costiModello'
@@ -71,25 +73,6 @@ const FALLBACK: CentroCosto[] = [
 
 // ─── Liste precompilate ─────────────────────────────────────────────────
 // Albero e operazioni in ./listeCentri (condiviso con la Matrice costi).
-const LIV_META: Record<Livello, { label: string; variant: 'neutral' | 'info' | 'success' | 'warning' }> = {
-  1: { label: 'L1', variant: 'neutral' },
-  2: { label: 'L2', variant: 'info' },
-  3: { label: 'L3', variant: 'success' },
-  4: { label: 'L4', variant: 'warning' },
-}
-
-function filtraNodi(nodi: Nodo[], q: string): Nodo[] {
-  if (!q) return nodi
-  const ql = q.toLowerCase()
-  const walk = (n: Nodo): Nodo | null => {
-    const self = n.nome.toLowerCase().includes(ql)
-    const figli = n.figli?.map(walk).filter(Boolean) as Nodo[] | undefined
-    if (self || (figli && figli.length)) return { ...n, figli: self ? n.figli : figli }
-    return null
-  }
-  return nodi.map(walk).filter(Boolean) as Nodo[]
-}
-
 const unici = (a: string[]) => Array.from(new Set(a))
 
 function fmtEuro(v: number): string {
@@ -107,21 +90,21 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
 
   const [modalOpen, setModalOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<CentroCosto | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<CentroCosto | null>(null)
+  const [aperti, setAperti] = useState<Set<number>>(new Set())
+  const [tipoFiltro, setTipoFiltro] = useState<'tutti' | Tipo>('tutti')
 
-  // Liste precompilate (suggerimenti, modificabili) e percorso aperto nelle colonne
+  // Liste precompilate (albero condiviso con la Matrice costi) e selezione da importare
   const albero = useListeCentriStore(st => st.albero)
-  const setAlbero = useListeCentriStore(st => st.setAlbero)
   // Ripartizione in % della Matrice costi: qui si legge soltanto
   const matAuto = useMatriceCostiStore(st => st.automatica)
   const matManuale = useMatriceCostiStore(st => st.manuale)
-  const percorsoDi = useMemo(() => new Map(percorsiFoglie(albero).map(pth => [pth[pth.length - 1].id, pth])), [albero])
-  const [listSearch, setListSearch] = useState('')
-  const [percorso, setPercorso] = useState<string[]>(['n-mn', 'n-cam', 'n-arredi'])
+  const percorsoPerNome = useMemo(
+    () => new Map(percorsiFoglie(albero).map(pth => [pth[pth.length - 1].nome.toLowerCase(), pth])),
+    [albero],
+  )
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [importate, setImportate] = useState(0)
   const confirm = useConfirmStore(st => st.confirm)
-  const [inModifica, setInModifica] = useState<{ id: string; nome: string } | null>(null)
 
   const nextCodice = useMemo(() => {
     const nums = items.map(c => Number(c.codice.replace(/\D/g, ''))).filter(n => !Number.isNaN(n))
@@ -132,14 +115,15 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
   const filtered = items.filter((c) => {
     const matchSearch = !search || `${c.codice} ${c.denominazione} ${c.macroCategoria}`.toLowerCase().includes(search.toLowerCase())
     const matchArea = area === 'Tutte le aree' || c.area === area
-    return matchSearch && matchArea
+    const matchTipo = tipoFiltro === 'tutti' || c.tipo === tipoFiltro
+    return matchSearch && matchArea && matchTipo
   })
 
   // Paginazione (10 per pagina) — standard piattaforma
   const PAGE_SIZE = 10
   const [page, setPage] = useState(1)
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  useEffect(() => { setPage(1) }, [search, area, items.length])
+  useEffect(() => { setPage(1) }, [search, area, tipoFiltro, items.length])
   useEffect(() => { if (page > totalPages) setPage(totalPages) }, [page, totalPages])
   const pageRows = filtered.slice((page - 1) * PAGE_SIZE, (page - 1) * PAGE_SIZE + PAGE_SIZE)
 
@@ -160,65 +144,18 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
     )
     setModalOpen(false)
   }
-  function eliminaCentro() {
-    if (!deleteTarget) return
-    setItems(prev => prev.filter(x => x.id !== deleteTarget.id))
-    setDeleteTarget(null)
-  }
-
-  // ── Liste precompilate ────────────────────────────────────────────
-  const alberoVisibile = useMemo(() => filtraNodi(albero, listSearch), [albero, listSearch])
-  const toggleNodo = (nodo: Nodo) =>
-    setSelected(prev => {
-      const next = new Set(prev)
-      const leaves = foglie(nodo)
-      const allSel = leaves.every(id => next.has(id))
-      leaves.forEach(id => (allSel ? next.delete(id) : next.add(id)))
-      return next
-    })
-
-  // Colonne a radice: L1 sono le radici; ogni colonna successiva mostra i figli
-  // del nodo aperto nella precedente. Se il nodo aperto è una foglia, la colonna
-  // dopo offre di aggiungere un sottolivello (fino a L4) e l'albero si ferma lì.
-  const colonne: { livello: Livello; padre?: Nodo; nodi: Nodo[] }[] = [{ livello: 1, nodi: alberoVisibile }]
-  for (let l = 1; l < MAX_LIVELLO; l++) {
-    const col = colonne[l - 1]
-    const padre = col.nodi.find(n => n.id === percorso[l - 1]) ?? col.nodi.find(n => !isFoglia(n))
-    if (!padre) break
-    colonne.push({ livello: (l + 1) as Livello, padre, nodi: padre.figli ?? [] })
-    if (isFoglia(padre)) break
-  }
-  const apri = (livello: Livello, id: string) => setPercorso(p => [...p.slice(0, livello - 1), id])
-  const aperto = (livello: Livello, n: Nodo) => colonne[livello]?.padre?.id === n.id
-  const percorsoVisibile = colonne.slice(1).map(c => c.padre!).filter(Boolean)
-
-  function aggiungi(livello: Livello, padre?: Nodo) {
-    const id = `u${livello}-${Date.now()}`
-    const nome = livello === 1 ? 'Nuova macro-categoria' : 'Nuovo elemento'
-    if (livello === 1) setAlbero(a => [...a, { id, nome, tipo: 'fisso' }])
-    else if (padre) setAlbero(a => aggiungiFiglio(a, padre.id, { id, nome }))
-    else return
-    setInModifica({ id, nome })
-    apri(livello, id)
-  }
-  function confermaNome() {
-    if (!inModifica) return
-    const nome = inModifica.nome.trim()
-    if (nome) setAlbero(a => rinominaNodo(a, inModifica.id, nome))
-    setInModifica(null)
-  }
-  async function elimina(n: Nodo) {
-    const sotto = foglie(n).length
+  async function eliminaCentro(c: CentroCosto) {
     const ok = await confirm({
-      title: 'Elimina suggerimento',
-      message: <>Eliminare <strong>{n.nome}</strong> dalle liste precompilate{n.figli?.length ? <> e i suoi {sotto} elementi collegati</> : null}? I centri di costo già configurati non cambiano.</>,
+      title: 'Elimina centro di costo',
+      message: <>Eliminare il centro di costo <strong>{c.denominazione}</strong> ({c.codice})? L'operazione non è reversibile.</>,
       confirmLabel: 'Elimina',
       danger: true,
     })
     if (!ok) return
-    setAlbero(a => eliminaNodo(a, n.id))
-    setSelected(prev => { const x = new Set(prev); foglie(n).forEach(id => x.delete(id)); return x })
+    setItems(prev => prev.filter(x => x.id !== c.id))
+    toast.success(`${c.denominazione} eliminato.`, 'Centri di costo')
   }
+  const apriChiudi = (id: number) => setAperti(st => { const x = new Set(st); if (x.has(id)) x.delete(id); else x.add(id); return x })
 
   function importaSelezionati() {
     if (selected.size === 0) return
@@ -258,99 +195,6 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
     setTab('centri')
   }
 
-  const rigaNodo = (n: Nodo, livello: Livello) => {
-    const leaves = foglie(n)
-    const selCount = leaves.filter(id => selected.has(id)).length
-    const checked = selCount > 0 && selCount === leaves.length
-    const indeterminate = selCount > 0 && selCount < leaves.length
-    const foglia = isFoglia(n)
-    const apribile = livello < MAX_LIVELLO
-    const editing = inModifica?.id === n.id
-    return (
-      <li key={n.id} className={`icc-col__row ${aperto(livello, n) ? 'icc-col__row--open' : ''}`}>
-        <input
-          type="checkbox" className="sib-checkbox" checked={checked}
-          ref={el => { if (el) el.indeterminate = indeterminate }}
-          onChange={() => toggleNodo(n)} aria-label={`Seleziona ${n.nome}`}
-        />
-        {editing ? (
-          <input
-            className="sib-input icc-col__edit" autoFocus value={inModifica!.nome} onFocus={e => e.target.select()}
-            onChange={e => setInModifica({ id: n.id, nome: e.target.value })}
-            onBlur={confermaNome}
-            onKeyDown={e => { if (e.key === 'Enter') confermaNome(); if (e.key === 'Escape') setInModifica(null) }}
-            aria-label="Nome"
-          />
-        ) : (
-          <button type="button" className="icc-col__name" onClick={() => apribile && apri(livello, n.id)} disabled={!apribile}>
-            <span className="icc-col__txt">{n.nome}</span>
-            {!foglia && <span className="icc-col__count">{n.figli!.length}</span>}
-            {apribile && <i className="fa-solid fa-chevron-right icc-col__chev" aria-hidden="true" />}
-          </button>
-        )}
-        {foglia && !editing && (() => {
-          // Ripartizione della Matrice costi per questa voce: in sola lettura.
-          // Se è stata impostata a mano, fisso/variabile segue la quota prevalente.
-          const pth = percorsoDi.get(n.id)
-          const rip = pth ? ripartizioneFoglia(pth, matAuto, matManuale) : null
-          const daMatrice = !matAuto && !!matManuale[n.id]
-          const tipo: Tipo | undefined = daMatrice && rip ? (quotaFissa(rip) >= 50 ? 'fisso' : 'variabile') : n.tipo
-          const quote = rip ? QUADRANTI.filter(q => rip[q.id] > 0) : []
-          return (
-            <span className="icc-col__leaf">
-              <span className="icc-col__fv" role="group" aria-label={`${n.nome}: fisso o variabile`}>
-                {(['fisso', 'variabile'] as Tipo[]).map(t => (
-                  <button key={t} type="button" className={`icc-col__fv-btn icc-col__fv-btn--${t} ${tipo === t ? 'is-on' : ''}`}
-                    aria-pressed={tipo === t} disabled={daMatrice}
-                    onClick={() => setAlbero(a => impostaTipo(a, n.id, t))}>
-                    {t === 'fisso' ? 'Fisso' : 'Variabile'}
-                  </button>
-                ))}
-              </span>
-              {rip && (
-                <Tooltip
-                  text={daMatrice
-                    ? 'Ripartizione impostata in Matrice costi: le percentuali si modificano solo lì'
-                    : 'Ripartizione proposta dal sistema (Matrice costi)'}
-                >
-                  <button type="button" className="icc-col__rip" onClick={() => setTab('matrice')}
-                    aria-label={`${n.nome}: apri la Matrice costi`}>
-                    <span className="icc-col__rip-bar" aria-hidden="true">
-                      {quote.map(q => (
-                        <span key={q.id} className={`icc-col__rip-seg icc-col__rip-seg--${q.id}`}
-                          /* --w = quota del quadrante (valore runtime) */
-                          style={{ ['--w' as any]: `${rip[q.id]}%` }} />
-                      ))}
-                    </span>
-                    <span className="icc-col__rip-txt">
-                      {quote.map(q => (
-                        <span key={q.id} className={`icc-col__rip-q icc-col__rip-q--${q.id}`}>{q.breve} {rip[q.id]}%</span>
-                      ))}
-                    </span>
-                  </button>
-                </Tooltip>
-              )}
-            </span>
-          )
-        })()}
-        {!editing && (
-          <span className="icc-col__acts">
-            <Tooltip text="Rinomina">
-              <button type="button" className="sib-btn sib-btn--icon" aria-label={`Rinomina ${n.nome}`} onClick={() => setInModifica({ id: n.id, nome: n.nome })}>
-                <i className="fa-solid fa-pen" />
-              </button>
-            </Tooltip>
-            <Tooltip text="Elimina">
-              <button type="button" className="sib-btn sib-btn--icon icc-actions__del" aria-label={`Elimina ${n.nome}`} onClick={() => elimina(n)}>
-                <i className="fa-solid fa-trash" />
-              </button>
-            </Tooltip>
-          </span>
-        )}
-      </li>
-    )
-  }
-
   return (
     <div>
       <PageHead title="Imposta centro di costo" subtitle="Crea e gestisci i centri di costo della struttura ricettiva, da 1 a 4 livelli, dal macro all'analitico" />
@@ -385,20 +229,33 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
       />
 
       {tab === 'centri' && (
-        <>
+        <div className="icc-centri">
           {importate > 0 && (
             <AlertBanner type="success">{importate} {importate === 1 ? 'voce importata' : 'voci importate'} dalle liste precompilate nei centri configurati.</AlertBanner>
           )}
           <FilterToolbar>
             <InputField name="search" label="Ricerca" placeholder="Codice, nome o categoria" value={search} onChange={(e) => setSearch(e.target.value)} />
             <SelectField name="area" label="Area" value={area} onChange={(e) => setArea(e.target.value)} options={['Tutte le aree', ...AREE].map((r) => ({ value: r, label: r }))} />
+            <SelectField name="tipo" label="Tipo" value={tipoFiltro} onChange={(e) => setTipoFiltro(e.target.value as typeof tipoFiltro)}
+              options={[{ value: 'tutti', label: 'Fissi e variabili' }, { value: 'fisso', label: 'Solo fissi' }, { value: 'variabile', label: 'Solo variabili' }]} />
             <button className="sib-btn sib-btn--primary" onClick={apriNuovo}>
-              <i className="fa-duotone fa-plus" /> Nuovo centro
+              <i className="fa-solid fa-plus" /> Nuovo centro
             </button>
           </FilterToolbar>
 
           <div className="sib-table-wrap">
-            <table className="sib-table">
+            <table className="sib-table icc-centri__table">
+              <colgroup>
+                <col className="icc-centri__c-cod" />
+                <col className="icc-centri__c-nome" />
+                <col className="icc-centri__c-macro" />
+                <col className="icc-centri__c-tipo" />
+                <col className="icc-centri__c-voci" />
+                <col className="icc-centri__c-bud" />
+                <col className="icc-centri__c-uso" />
+                <col className="icc-centri__c-stato" />
+                <col className="icc-centri__c-az" />
+              </colgroup>
               <thead>
                 <tr>
                   <th>Codice</th>
@@ -406,143 +263,125 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
                   <th>Macro-categoria</th>
                   <th>Tipo</th>
                   <th>Voci</th>
-                  <th>Budget mensile</th>
+                  <th className="icc-centri__num">Budget mensile</th>
                   <th>Utilizzo</th>
                   <th>Stato</th>
-                  <th>Azioni</th>
+                  <th className="icc-centri__az">Azioni</th>
                 </tr>
               </thead>
               <tbody>
-                {pageRows.map((c) => (
-                  <tr key={c.id}>
-                    <td><code>{c.codice}</code></td>
-                    <td>
-                      <strong>{c.denominazione}</strong>
-                      <span className="icc-cell__area">{c.area}</span>
-                    </td>
-                    <td>{c.macroCategoria}</td>
-                    <td><span className={`icc-tag icc-tag--${c.tipo}`}>{c.tipo === 'fisso' ? 'Fisso' : 'Variabile'}</span></td>
-                    <td>
-                      <Tooltip content={<span>{c.voci.length ? c.voci.join(', ') : 'Nessuna voce'}</span>} variant="light">
-                        <span className="icc-voci-count">{c.voci.length}</span>
-                      </Tooltip>
-                    </td>
-                    <td>{fmtEuro(c.budget_mensile)}</td>
-                    <td>
-                      <div className="sib-progress">
-                        <div className={`sib-progress__bar sib-progress__bar--${utilizzoTone(c.utilizzo_percentuale)} icc__bar`} style={{ '--bar-w': `${c.utilizzo_percentuale}%` } as React.CSSProperties} />
-                      </div>
-                      <span className="sib-cell--muted">{c.utilizzo_percentuale}% utilizzato</span>
-                    </td>
-                    <td>{c.attivo ? <StatusBadge variant="success">Attivo</StatusBadge> : <StatusBadge variant="neutral">Disattivo</StatusBadge>}</td>
-                    <td>
-                      <span className="icc-actions">
-                        <Tooltip text="Modifica">
-                          <button className="sib-btn sib-btn--icon" aria-label="Modifica" onClick={() => apriModifica(c)}>
-                            <i className="fa-solid fa-pen" />
+                {pageRows.map((c) => {
+                  const aperto = aperti.has(c.id)
+                  return (
+                    <React.Fragment key={c.id}>
+                      <tr className={`icc-centri__row ${aperto ? 'icc-centri__row--open' : ''} ${c.attivo ? '' : 'icc-centri__row--off'}`}>
+                        <td>
+                          <button type="button" className={`icc-centri__tw ${aperto ? 'is-open' : ''}`} onClick={() => apriChiudi(c.id)}
+                            aria-expanded={aperto} aria-label={`${aperto ? 'Chiudi' : 'Apri'} le voci di ${c.denominazione}`}>
+                            <i className="fa-solid fa-caret-right" aria-hidden="true" />
+                            <code>{c.codice}</code>
                           </button>
-                        </Tooltip>
-                        <Tooltip text="Elimina">
-                          <button className="sib-btn sib-btn--icon icc-actions__del" aria-label="Elimina" onClick={() => setDeleteTarget(c)}>
-                            <i className="fa-solid fa-trash" />
+                        </td>
+                        <td>
+                          <TruncatedText text={c.denominazione} className="icc-centri__nome" />
+                          <TruncatedText text={c.area} className="icc-centri__area" />
+                        </td>
+                        <td><TruncatedText text={c.macroCategoria} /></td>
+                        <td><span className={`icc-centri__tipo icc-centri__tipo--${c.tipo}`}>{c.tipo === 'fisso' ? 'Fisso' : 'Variabile'}</span></td>
+                        <td>
+                          <button type="button" className="icc-centri__voci" onClick={() => apriChiudi(c.id)}>
+                            {c.voci.length} {c.voci.length === 1 ? 'voce' : 'voci'}
                           </button>
-                        </Tooltip>
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                        </td>
+                        <td className="icc-centri__num">{fmtEuro(c.budget_mensile)}</td>
+                        <td>
+                          <Tooltip text={`${c.utilizzo_percentuale}% del budget mensile già utilizzato`}>
+                            <span className={`icc-centri__uso icc-centri__uso--${utilizzoTone(c.utilizzo_percentuale)}`}>
+                              <span className="icc-centri__uso-bar">
+                                {/* --w = utilizzo del budget (valore runtime) */}
+                                <span style={{ ['--w' as any]: `${Math.min(100, c.utilizzo_percentuale)}%` }} />
+                              </span>
+                              <em>{c.utilizzo_percentuale}%</em>
+                            </span>
+                          </Tooltip>
+                        </td>
+                        <td>{c.attivo ? <StatusBadge variant="success">Attivo</StatusBadge> : <StatusBadge variant="neutral">Disattivo</StatusBadge>}</td>
+                        <td className="icc-centri__az">
+                          <span className="icc-centri__acts">
+                            <Tooltip text="Modifica">
+                              <button className="sib-btn sib-btn--icon" aria-label={`Modifica ${c.denominazione}`} onClick={() => apriModifica(c)}>
+                                <i className="fa-solid fa-pen" />
+                              </button>
+                            </Tooltip>
+                            <Tooltip text="Elimina">
+                              <button className="sib-btn sib-btn--icon icc-centri__del" aria-label={`Elimina ${c.denominazione}`} onClick={() => eliminaCentro(c)}>
+                                <i className="fa-solid fa-trash" />
+                              </button>
+                            </Tooltip>
+                          </span>
+                        </td>
+                      </tr>
+                      {aperto && (
+                        <tr className="icc-centri__det">
+                          <td colSpan={9}>
+                            {c.voci.length ? (
+                              <ul className="icc-centri__det-list">
+                                {c.voci.map(v => {
+                                  const pth = percorsoPerNome.get(v.toLowerCase())
+                                  const r = pth ? ripartizioneFoglia(pth, matAuto, matManuale) : null
+                                  const quote = r ? QUADRANTI.filter(q => r[q.id] > 0).sort((x, y) => r[y.id] - r[x.id]) : []
+                                  return (
+                                    <li key={v} className="icc-centri__det-voce">
+                                      <TruncatedText text={v} className="icc-centri__det-nome" />
+                                      {r ? (
+                                        <Tooltip text={`${quote.map(q => `${q.nome} ${r[q.id]}%`).join(' · ')} — dalla Matrice costi`}>
+                                          <button type="button" className="icc-centri__det-rip" onClick={() => setTab('matrice')}>
+                                            <span className="icc-centri__det-bar" aria-hidden="true">
+                                              {quote.map(q => (
+                                                // --w = quota del quadrante (valore runtime)
+                                                <span key={q.id} className={`icc-centri__seg icc-centri__seg--${q.id}`} style={{ ['--w' as any]: `${r[q.id]}%` }} />
+                                              ))}
+                                            </span>
+                                            <span className={`icc-centri__det-q icc-centri__seg--${quote[0].id}`}>{quote[0].breve} {r[quote[0].id]}%</span>
+                                          </button>
+                                        </Tooltip>
+                                      ) : (
+                                        <span className="icc-centri__det-none">Non presente nelle liste</span>
+                                      )}
+                                    </li>
+                                  )
+                                })}
+                              </ul>
+                            ) : (
+                              <p className="icc-centri__det-vuoto">Nessuna voce di costo: aggiungila da Modifica o importala dalle Liste precompilate.</p>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  )
+                })}
                 {filtered.length === 0 && (
-                  <tr><td colSpan={9} className="sib-empty">Nessun centro di costo configurato.</td></tr>
+                  <tr><td colSpan={9} className="sib-empty">Nessun centro di costo con questi filtri.</td></tr>
                 )}
               </tbody>
             </table>
           </div>
 
           <Pagination className="icc-pager" page={page} totalPages={totalPages} onPageChange={setPage} />
-        </>
+        </div>
       )}
 
       {tab === 'matrice' && <MatriceCosti />}
 
       {tab === 'liste' && (
-        <div className="icc-liste">
-          <p className="icc-liste__intro">
-            Suggerimenti di classificazione per le strutture ricettive, da 1 a 4 livelli collegati a radice: clicca un elemento per
-            vederne i figli nella colonna accanto. Solo l'ultimo livello di ogni ramo è fisso o variabile. Seleziona con la casella
-            ciò che vuoi importare nei centri configurati; ogni lista si può arricchire, rinominare o ripulire.
-          </p>
-
-          <div className="icc-liste__bar">
-            <InputField
-              name="listSearch" label="Cerca nelle liste" placeholder="Es. Materassi, Ristorante…"
-              value={listSearch} onChange={(e) => setListSearch(e.target.value)}
-            />
-            <span className="icc-liste__acts">
-              <button type="button" className="sib-btn sib-btn--secondary" onClick={() => navigate('configuratore:costi-mapping')}>
-                <i className="fa-solid fa-sitemap" /> Mapping costi
-              </button>
-              <button type="button" className="sib-btn sib-btn--primary" disabled={selected.size === 0} onClick={importaSelezionati}>
-                <i className="fa-duotone fa-file-import" /> Importa selezionati ({selected.size})
-              </button>
-            </span>
-          </div>
-
-          {/* Percorso aperto: radice › … › ultimo livello aperto */}
-          {percorsoVisibile.length > 0 && (
-            <nav className="icc-path" aria-label="Percorso">
-              {percorsoVisibile.map((n, i) => (
-                <React.Fragment key={n.id}>
-                  {i > 0 && <i className="fa-solid fa-chevron-right icc-path__sep" aria-hidden="true" />}
-                  <button type="button" className="icc-path__item" onClick={() => setPercorso(p => p.slice(0, i + 1))}>
-                    <span className="icc-path__lv">L{i + 1}</span>{n.nome}
-                  </button>
-                </React.Fragment>
-              ))}
-            </nav>
-          )}
-
-          <div className="icc-cols">
-            {colonne.map(col => {
-              const meta = LIV_META[col.livello]
-              const ultimo = !!col.padre && isFoglia(col.padre)
-              return (
-                <section key={col.livello} className={`icc-col icc-col--l${col.livello}`} aria-label={`Livello ${col.livello}`}>
-                  <header className="icc-col__head">
-                    <span className="icc-col__lv">{meta.label}</span>
-                    <span className="icc-col__tit">
-                      <strong>Livello {col.livello}</strong>
-                      <span>{col.padre ? <>in <em>{col.padre.nome}</em></> : 'Radici, es. Utenze, Manutenzioni'}</span>
-                    </span>
-                    {!ultimo && (
-                      <Tooltip text={col.padre ? `Aggiungi a ${col.padre.nome}` : 'Aggiungi una radice'}>
-                        <button type="button" className="sib-btn sib-btn--icon icc-col__add" aria-label={`Aggiungi al livello ${col.livello}`}
-                          onClick={() => aggiungi(col.livello, col.padre)}>
-                          <i className="fa-solid fa-plus" />
-                        </button>
-                      </Tooltip>
-                    )}
-                  </header>
-                  {ultimo ? (
-                    <div className="icc-col__foglia">
-                      <p><strong>{col.padre!.nome}</strong> è l'ultimo livello del ramo: è classificato <strong>{col.padre!.tipo === 'variabile' ? 'variabile' : 'fisso'}</strong>.</p>
-                      <button type="button" className="sib-btn sib-btn--secondary sib-btn--sm" onClick={() => aggiungi(col.livello, col.padre)}>
-                        <i className="fa-solid fa-plus" aria-hidden="true" /> Aggiungi sottolivello
-                      </button>
-                      <span className="icc-col__foglia-nota">Il sottolivello diventa l'ultimo livello ed eredita fisso/variabile.</span>
-                    </div>
-                  ) : (
-                    <ul className="icc-col__list">
-                      {col.nodi.length
-                        ? col.nodi.map(n => rigaNodo(n, col.livello))
-                        : <li className="icc-col__empty">{listSearch ? 'Nessun risultato' : 'Nessun elemento'}</li>}
-                    </ul>
-                  )}
-                  {col.livello === MAX_LIVELLO && !ultimo && <p className="icc-col__nota"><i className="fa-solid fa-circle-info" aria-hidden="true" /> Livello 4: è sempre l'ultimo livello del ramo.</p>}
-                </section>
-              )
-            })}
-          </div>
-        </div>
+        <ListePrecompilate
+          selected={selected}
+          setSelected={setSelected}
+          onImporta={importaSelezionati}
+          onApriMatrice={() => setTab('matrice')}
+          navigate={navigate}
+        />
       )}
 
       {modalOpen && (
@@ -556,22 +395,6 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
         />
       )}
 
-      {deleteTarget && (
-        <Modal open onClose={() => setDeleteTarget(null)} title="Elimina centro di costo" size="sm">
-          <div className="icc-modal__form">
-            <p className="icc-modal__confirm">
-              Vuoi eliminare il centro di costo <strong>{deleteTarget.denominazione}</strong> ({deleteTarget.codice})?
-              L'operazione non è reversibile.
-            </p>
-          </div>
-          <div className="icc-modal__foot">
-            <button type="button" className="sib-btn sib-btn--secondary" onClick={() => setDeleteTarget(null)}>Annulla</button>
-            <button type="button" className="sib-btn sib-btn--danger" onClick={eliminaCentro}>
-              <i className="fa-light fa-trash" /> Elimina
-            </button>
-          </div>
-        </Modal>
-      )}
     </div>
   )
 }

@@ -1,0 +1,577 @@
+@use '../../../styles/tokens' as *
+
+// ─── LISTE PRECOMPILATE: un box per livello (scheda di Imposta centro di costo)
+// Quattro box collegati L1 → L2 → L3 → L4: l'elemento aperto si evidenzia e i
+// suoi figli entrano nel box accanto. Colore per livello in --lvc.
+.icc-lp
+  display: flex
+  flex-direction: column
+  gap: 12px
+
+  &__bar
+    display: flex
+    align-items: center
+    flex-wrap: wrap
+    gap: 8px
+
+  &__cerca
+    flex: 0 1 320px
+
+  &__bar-spazio
+    flex: 1
+
+  // ── Percorso ──────────────────────────────────────────────────────
+  &__path
+    display: flex
+    align-items: center
+    flex-wrap: wrap
+    gap: 6px
+    min-height: 30px
+
+  &__path-lbl
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    margin-right: 4px
+    font-size: 12px
+    font-weight: 600
+    color: $text-inactive
+
+  &__path-sep
+    font-size: 10px
+    color: $text-inactive
+
+  &__path-item
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    padding: 3px 9px
+    border: 1px solid $border
+    border-left: 3px solid var(--lvc)
+    border-radius: 6px
+    background: var(--color-surface)
+    font: inherit
+    font-size: 13px
+    font-weight: 600
+    color: $primary
+    cursor: pointer
+    animation: icc-lp-in 220ms cubic-bezier(0.32, 0.72, 0, 1) both
+    transition: border-color 140ms ease
+
+    &:hover
+      border-color: var(--lvc)
+
+  &__path-lv
+    font-size: 10px
+    font-weight: 700
+    color: $text-inactive
+
+  &__path-vuoto
+    font-size: 12px
+    font-style: italic
+    color: $text-inactive
+
+  // Colore di ogni livello
+  &__col--l1, &__path-item--l1
+    --lvc: var(--color-primary)
+  &__col--l2, &__path-item--l2
+    --lvc: var(--chart-1)
+  &__col--l3, &__path-item--l3
+    --lvc: var(--chart-5, var(--chart-3))
+  &__col--l4, &__path-item--l4
+    --lvc: var(--chart-4)
+
+  // ── Box per livello ───────────────────────────────────────────────
+  &__cols
+    display: grid
+    grid-template-columns: repeat(4, minmax(0, 1fr))
+    gap: 12px
+
+  &__col
+    display: flex
+    flex-direction: column
+    min-width: 0
+    border: 1px solid $border
+    border-radius: 12px
+    background: var(--color-surface)
+    overflow: hidden
+    animation: icc-lp-col 260ms cubic-bezier(0.32, 0.72, 0, 1) both
+    transition: box-shadow 180ms ease
+
+    &:hover
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06)
+
+    &--vuota
+      border-style: dashed
+      background: transparent
+      box-shadow: none !important
+
+  &__head
+    display: flex
+    align-items: center
+    gap: 10px
+    padding: 12px
+    border-bottom: 1px solid $border
+    background: color-mix(in srgb, var(--lvc) 7%, var(--color-surface))
+
+    .icc-lp__col--vuota &
+      background: transparent
+
+  &__lv
+    flex: none
+    display: inline-flex
+    align-items: center
+    justify-content: center
+    width: 30px
+    height: 30px
+    border-radius: 8px
+    background: var(--lvc)
+    color: #fff
+    font-family: 'Poppins', sans-serif
+    font-size: 12px
+    font-weight: 700
+
+    .icc-lp__col--vuota &
+      opacity: 0.35
+
+  &__tit
+    flex: 1 1 auto
+    display: flex
+    flex-direction: column
+    min-width: 0
+
+    strong
+      font-family: 'Poppins', sans-serif
+      font-size: 13px
+      color: $primary
+
+    span
+      overflow: hidden
+      text-overflow: ellipsis
+      white-space: nowrap
+      font-size: 11px
+      color: $text-inactive
+
+    em
+      font-style: normal
+      font-weight: 600
+      color: $text-active
+
+  // «+» del box
+  &__add
+    flex: none
+    display: inline-flex
+    align-items: center
+    justify-content: center
+    width: 30px
+    height: 30px
+    border: 1px solid color-mix(in srgb, var(--lvc) 45%, transparent)
+    border-radius: 8px
+    background: var(--color-surface)
+    color: var(--lvc)
+    font-size: 14px
+    cursor: pointer
+    transition: background-color 140ms ease, color 140ms ease, transform 160ms cubic-bezier(0.32, 0.72, 0, 1)
+
+    &:hover
+      background: var(--lvc)
+      color: #fff
+      transform: rotate(90deg)
+
+  &__list
+    flex: 1 1 auto
+    display: flex
+    flex-direction: column
+    gap: 2px
+    margin: 0
+    padding: 6px
+    list-style: none
+    min-height: 300px
+    max-height: 440px
+    overflow-y: auto
+
+  // ── Righe ─────────────────────────────────────────────────────────
+  &__row
+    position: relative
+    display: flex
+    flex-direction: column
+    gap: 4px
+    padding: 4px 6px 4px 8px
+    border-radius: 8px
+    animation: icc-lp-in 220ms cubic-bezier(0.32, 0.72, 0, 1) both
+    transition: background-color 140ms ease
+
+    &:hover
+      background: $primary-50
+
+    &--open
+      background: color-mix(in srgb, var(--lvc) 12%, var(--color-surface))
+
+      &::before
+        content: ''
+        position: absolute
+        top: 6px
+        bottom: 6px
+        left: 0
+        width: 3px
+        border-radius: 2px
+        background: var(--lvc)
+
+      .icc-lp__txt
+        font-weight: 700
+        color: $primary
+
+      .icc-lp__chev
+        color: var(--lvc)
+        transform: translateX(2px)
+
+    &--foglia
+      padding-bottom: 8px
+
+  &__row-top
+    display: flex
+    align-items: center
+    gap: 8px
+    min-width: 0
+
+  &__name
+    flex: 1 1 auto
+    display: flex
+    align-items: center
+    gap: 8px
+    min-width: 0
+    padding: 4px 0
+    border: 0
+    background: none
+    font: inherit
+    font-size: 13px
+    color: $text-active
+    text-align: left
+    cursor: pointer
+
+  &__txt
+    flex: 1 1 auto
+    min-width: 0
+
+  &__count, &__imp
+    flex: none
+    font-size: 11px
+    color: $text-inactive
+    font-variant-numeric: tabular-nums
+
+  &__count
+    font-weight: 700
+
+  &__chev
+    flex: none
+    font-size: 10px
+    color: $text-inactive
+    transition: transform 160ms ease, color 160ms ease
+
+  // Azioni di riga: standard icone tabella (fa-solid, blu, senza box)
+  // compaiono sopra il lato destro della riga solo al passaggio del mouse, così
+  // non tolgono spazio al nome
+  &__acts
+    position: absolute
+    top: 4px
+    right: 4px
+    display: inline-flex
+    padding-left: 18px
+    border-radius: 0 8px 8px 0
+    background: linear-gradient(to right, transparent, var(--color-surface) 18px)
+    opacity: 0
+    pointer-events: none
+    transition: opacity 140ms ease
+
+    .sib-btn--icon i
+      color: var(--color-primary)
+      font-size: 13px
+
+    .icc-lp__del i
+      color: var(--color-error)
+
+  &__row:hover &__acts,
+  &__acts:focus-within
+    opacity: 1
+    pointer-events: auto
+
+  &__edit
+    flex: 1 1 auto
+    min-width: 0
+    height: 28px !important
+
+  // ── Ultimo livello: Fisso | Variabile + ripartizione (sola lettura)
+  &__leaf
+    display: flex
+    flex-direction: column
+    align-items: flex-start
+    gap: 5px
+    min-width: 0
+    margin-left: 26px
+
+  &__fv
+    display: inline-flex
+    border: 1px solid $primary-200
+    border-radius: 6px
+    overflow: hidden
+
+  &__fv-btn
+    padding: 2px 8px
+    border: 0
+    background: var(--color-surface)
+    font: inherit
+    font-size: 11px
+    font-weight: 600
+    color: $text-inactive
+    cursor: pointer
+    transition: background-color 140ms ease, color 140ms ease
+
+    & + &
+      border-left: 1px solid $primary-200
+
+    &.is-on
+      color: #fff
+
+    &--fisso.is-on
+      background: $primary
+
+    &--variabile.is-on
+      background: var(--chart-2)
+
+    &:disabled
+      cursor: not-allowed
+      opacity: 0.75
+
+  &__rip
+    display: flex
+    flex-direction: column
+    gap: 4px
+    width: 100%
+    padding: 0
+    border: 0
+    background: none
+    font: inherit
+    text-align: left
+    cursor: pointer
+
+    &:hover .icc-lp__rip-bar
+      box-shadow: 0 0 0 2px $primary-100
+
+  &__rip-bar
+    display: flex
+    width: 100%
+    height: 5px
+    border-radius: 3px
+    overflow: hidden
+    background: $border
+    transition: box-shadow 140ms ease
+
+  &__seg
+    display: block
+    width: var(--w, 0%)
+    height: 100%
+    background: var(--q)
+    transition: width 420ms cubic-bezier(0.32, 0.72, 0, 1)
+
+  &__q--vd
+    --q: var(--chart-1)
+  &__q--vi
+    --q: var(--chart-2)
+  &__q--fd
+    --q: var(--chart-3)
+  &__q--fi
+    --q: var(--chart-4)
+
+  &__rip-txt
+    display: flex
+    flex-wrap: wrap
+    gap: 0 8px
+
+  &__rip-q
+    display: inline-flex
+    align-items: center
+    gap: 4px
+    font-size: 10.5px
+    font-weight: 600
+    color: $text-active
+    white-space: nowrap
+    font-variant-numeric: tabular-nums
+
+    &::before
+      content: ''
+      width: 6px
+      height: 6px
+      border-radius: 50%
+      background: var(--q)
+
+  &__empty
+    padding: 16px 8px
+    font-size: 12px
+    color: $text-inactive
+
+  &__foot
+    padding: 8px 12px
+    border-top: 1px solid $border
+    font-size: 11px
+    color: $text-inactive
+    font-variant-numeric: tabular-nums
+
+  // Box non ancora raggiunto
+  &__placeholder
+    display: flex
+    flex: 1
+    flex-direction: column
+    align-items: center
+    justify-content: center
+    gap: 8px
+    min-height: 300px
+    padding: 16px
+    font-size: 12px
+    text-align: center
+    color: $text-inactive
+
+    i
+      font-size: 16px
+      opacity: 0.6
+
+  // ── Scheda della voce aperta ──────────────────────────────────────
+  &__scheda
+    display: flex
+    flex: 1
+    flex-direction: column
+    gap: 8px
+    min-height: 300px
+    padding: 16px 14px
+
+  &__scheda-kicker
+    font-size: 10px
+    font-weight: 700
+    letter-spacing: 0.04em
+    color: $text-inactive
+
+  &__scheda-nome
+    font-family: 'Poppins', sans-serif
+    font-size: 16px
+    color: $primary
+
+  &__scheda-imp
+    font-family: 'Poppins', sans-serif
+    font-size: 20px
+    font-weight: 700
+    color: $text-active
+    font-variant-numeric: tabular-nums
+
+    em
+      font-family: var(--font-body, inherit)
+      font-size: 11px
+      font-style: normal
+      font-weight: 400
+      color: $text-inactive
+
+  &__scheda-quote
+    display: flex
+    flex-direction: column
+    gap: 9px
+    margin: 6px 0 0
+    padding: 0
+    list-style: none
+
+    li
+      display: grid
+      grid-template-columns: minmax(0, 1fr) auto
+      grid-template-areas: "nome val" "bar bar"
+      align-items: center
+      gap: 3px 8px
+
+      &.is-zero
+        opacity: 0.45
+
+  &__scheda-qn
+    grid-area: nome
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    min-width: 0
+    overflow: hidden
+    text-overflow: ellipsis
+    font-size: 12px
+    color: $text-active
+    white-space: nowrap
+
+    &::before
+      content: ''
+      flex: none
+      width: 7px
+      height: 7px
+      border-radius: 50%
+      background: var(--q)
+
+  &__scheda-qbar
+    grid-area: bar
+    height: 6px
+    border-radius: 3px
+    background: $border
+    overflow: hidden
+
+    span
+      display: block
+      width: var(--w, 0%)
+      height: 100%
+      background: var(--q)
+      transition: width 420ms cubic-bezier(0.32, 0.72, 0, 1)
+
+  &__scheda-qv
+    grid-area: val
+    font-size: 12px
+    font-weight: 700
+    text-align: right
+    color: $text-active
+    font-variant-numeric: tabular-nums
+
+  &__scheda-nota
+    font-size: 11px
+    color: $text-inactive
+
+  &__scheda-az
+    display: flex
+    flex-direction: column
+    align-items: flex-start
+    gap: 6px
+    margin-top: auto
+
+  &__piede
+    margin: 0
+    font-size: 12px
+    color: $text-inactive
+
+  &__link
+    padding: 0
+    border: 0
+    background: none
+    font: inherit
+    font-weight: 600
+    color: $primary
+    text-decoration: underline
+    cursor: pointer
+
+@keyframes icc-lp-in
+  from
+    opacity: 0
+    transform: translateY(-3px)
+  to
+    opacity: 1
+    transform: none
+
+@keyframes icc-lp-col
+  from
+    opacity: 0
+    transform: translateX(-10px)
+  to
+    opacity: 1
+    transform: none
+
+@media (prefers-reduced-motion: reduce)
+  .icc-lp__col,
+  .icc-lp__row,
+  .icc-lp__path-item
+    animation: none
