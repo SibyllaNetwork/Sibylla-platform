@@ -7,10 +7,11 @@ import { SelectField } from '../../../core/components/form'
 import Pagination from '../../../core/components/Pagination'
 import TruncatedText from '../../../core/components/TruncatedText'
 import {
-  ANIM, BiPage, BiTreeFilter, BiVerticalTabs, ChartCard, ChartTooltip, KpiTile, barEndLabel,
+  ANIM, BiPage, BiTreeFilter, DeltaBadge, BiVerticalTabs, ChartCard, ChartTooltip, KpiTile, barEndLabel,
   CHART, cursorProps, fmtAxisNum, fmtEur, fmtEurK, fmtPct, gridProps,
   reducedMotion, series, useFitRows, xAxisProps, yAxisProps,
 } from '../../../core/bi'
+import Tooltip from '../../../core/components/Tooltip'
 import { apiFetchSibylla } from '../../../services/api'
 import {
   FAMIGLIE_COSTO, buildFinance, computeCosti, type FamigliaCosto, type FinanceData,
@@ -242,7 +243,23 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
             ? 'Composizione per centro di costo scelto'
             : 'Composizione per classe di spesa'}
         badge={fmtEurK(kpi.costi)}
-        actions={vista === 'composizione' ? (
+        actions={vista === 'budget' ? (
+          // Stato rispetto al budget: rosso se i costi lo sforano, verde se restano sotto
+          <Tooltip text={kpi.scostamento > 0
+            ? `I costi superano il budget di ${fmtEur(kpi.scostamento, 0)} (${fmtPct(kpi.scostamentoPct, 1)}): consuntivo ${fmtEurK(kpi.costi)} contro ${fmtEurK(kpi.budget)}.`
+            : `I costi sono sotto il budget di ${fmtEur(-kpi.scostamento, 0)} (${fmtPct(-kpi.scostamentoPct, 1)}): consuntivo ${fmtEurK(kpi.costi)} contro ${fmtEurK(kpi.budget)}.`}
+          >
+            <span className="ca__budget-stato">
+              <DeltaBadge
+                value={kpi.scostamentoPct}
+                invert
+                label={kpi.scostamento > 0
+                  ? `Sforamento ${fmtEurK(kpi.scostamento)} · ${fmtPct(kpi.scostamentoPct, 1)}`
+                  : `Sotto budget ${fmtEurK(-kpi.scostamento)} · ${fmtPct(-kpi.scostamentoPct, 1)}`}
+              />
+            </span>
+          </Tooltip>
+        ) : vista === 'composizione' ? (
           <BiTreeFilter
             nodes={alberoFiltro}
             selected={centri}
