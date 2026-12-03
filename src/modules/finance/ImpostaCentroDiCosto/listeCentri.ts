@@ -28,11 +28,17 @@ export interface Nodo {
   tipo?: Tipo
   /** Solo sulle foglie: importo annuo di riferimento (struttura tipo). */
   annuo?: number
+  /** Macro-categoria o centro: resta tale anche senza voci (non diventa una voce). */
+  gruppo?: boolean
   figli?: Nodo[]
 }
 
+/** Radice che raccoglie le voci tolte da un ramo: restano in Matrice costi. */
+export const LIBERE = 'n-libere'
+export const NOME_LIBERE = 'Voci da assegnare'
+
 const F = (id: string, nome: string, tipo: Tipo, annuo: number): Nodo => ({ id, nome, tipo, annuo })
-const N = (id: string, nome: string, figli: Nodo[]): Nodo => ({ id, nome, figli })
+const N = (id: string, nome: string, figli: Nodo[]): Nodo => ({ id, nome, gruppo: true, figli })
 
 export const GERARCHIA: Nodo[] = [
   N('n-pers', 'Costi del personale', [
@@ -99,7 +105,7 @@ export const GERARCHIA: Nodo[] = [
   F('n-ammort', 'Ammortamenti', 'fisso', 600_000),
 ]
 
-export const isFoglia = (n: Nodo) => !n.figli?.length
+export const isFoglia = (n: Nodo) => !n.gruppo && !n.figli?.length
 export function foglie(n: Nodo): string[] {
   if (isFoglia(n)) return [n.id]
   return n.figli!.flatMap(foglie)
@@ -130,7 +136,7 @@ export function eliminaNodo(nodi: Nodo[], id: string): Nodo[] {
     if (!n.figli) return n
     const rimosso = n.figli.find(x => x.id === id)
     const figli = via(n.figli)
-    if (figli.length) return { ...n, figli }
+    if (figli.length || n.gruppo) return { ...n, figli }
     return { id: n.id, nome: n.nome, tipo: rimosso?.tipo ?? n.tipo ?? 'fisso' }
   })
   return via(nodi)
@@ -138,8 +144,32 @@ export function eliminaNodo(nodi: Nodo[], id: string): Nodo[] {
 /** Aggiunge un figlio: il padre smette di essere foglia e perde fisso/variabile, che passa al figlio. */
 export function aggiungiFiglio(nodi: Nodo[], parentId: string, figlio: Nodo): Nodo[] {
   return mappa(nodi, n => (n.id === parentId
-    ? { id: n.id, nome: n.nome, figli: [...(n.figli ?? []), { ...figlio, tipo: figlio.tipo ?? n.tipo ?? 'fisso' }] }
+    ? { id: n.id, nome: n.nome, gruppo: true, figli: [...(n.figli ?? []), { ...figlio, tipo: figlio.gruppo ? undefined : figlio.tipo ?? n.tipo ?? 'fisso' }] }
     : n))
+}
+
+function trovaNodo(nodi: Nodo[], id: string): Nodo | null {
+  for (const n of nodi) {
+    if (n.id === id) return n
+    const r = trovaNodo(n.figli ?? [], id)
+    if (r) return r
+  }
+  return null
+}
+
+/** Sposta voci (foglie) sotto un altro nodo; con padreId = LIBERE finiscono in
+ *  «Voci da assegnare» (creata se serve). Il ramo di partenza resta com'è. */
+export function spostaVoci(nodi: Nodo[], ids: string[], padreId: string): Nodo[] {
+  if (!ids.length) return nodi
+  const voci = ids.map(id => trovaNodo(nodi, id)).filter((n): n is Nodo => !!n && isFoglia(n))
+  const via = new Set(voci.map(v => v.id))
+  const togli = (lista: Nodo[]): Nodo[] => lista.filter(n => !via.has(n.id))
+    .map(n => (n.figli ? { ...n, figli: togli(n.figli) } : n))
+  let out = togli(nodi)
+  if (padreId === LIBERE && !out.some(n => n.id === LIBERE)) out = [...out, { id: LIBERE, nome: NOME_LIBERE, gruppo: true, figli: [] }]
+  out = mappa(out, n => (n.id === padreId ? { ...n, gruppo: true, figli: [...(n.figli ?? []), ...voci] } : n))
+  // «Voci da assegnare» sparisce quando si svuota
+  return out.filter(n => n.id !== LIBERE || (n.figli ?? []).length > 0)
 }
 
 // ── Store condiviso fra Liste precompilate e Matrice costi ─────────────
@@ -153,8 +183,8 @@ export const useListeCentriStore = create<ListeCentriState>()(persist((set) => (
   setAlbero: (f) => set(s => ({ albero: typeof f === 'function' ? f(s.albero) : f })),
 }), {
   name: 'sibylla.liste-centri',
-  version: 2,
-  // v1 aveva 4 livelli reali: ora L1 è Variabili / Fissi e si riparte dall'albero base
+  version: 3,
+  // v1 aveva 4 livelli reali (ora L1 è Variabili / Fissi); v2 senza gruppi: si riparte dall'albero base
   migrate: () => ({ albero: GERARCHIA }) as any,
 }))
 

@@ -380,7 +380,6 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
           setSelected={setSelected}
           onImporta={importaSelezionati}
           onApriMatrice={() => setTab('matrice')}
-          navigate={navigate}
         />
       )}
 
