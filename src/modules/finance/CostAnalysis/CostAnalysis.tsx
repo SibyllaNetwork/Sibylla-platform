@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Line,
+  Area, AreaChart, Bar, BarChart, CartesianGrid, Pie, PieChart, Cell, ComposedChart, LabelList, Line,
   ReferenceLine, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis,
 } from 'recharts'
 import { SelectField } from '../../../core/components/form'
@@ -54,7 +54,7 @@ function indicatoriSelezione(d: FinanceData, pesi: Record<string, number>) {
       if (c.key === 'food-cost') food += c.valore * w
       if (personale.has(c.key)) pers += c.valore * w
     }
-    return { costi, fissi, diretti, food, pers, camere: m.camereVendute, ricaviFb: m.ricaviFb, ricavi: m.ricaviTotali }
+    return { costi, fissi, diretti, food, pers, camere: m.camereVendute, disp: m.camereDisponibili, ricaviFb: m.ricaviFb, ricavi: m.ricaviTotali }
   })
   const tot = (k: keyof (typeof mesi)[number]) => mesi.reduce((acc, m) => acc + m[k], 0)
   const costi = tot('costi')
@@ -69,6 +69,10 @@ function indicatoriSelezione(d: FinanceData, pesi: Record<string, number>) {
     indiretti: costi - diretti,
     direttiPct: pct(diretti, costi),
     perCamera: tot('camere') ? costi / tot('camere') : 0,
+    perCameraFissi: tot('camere') ? fissi / tot('camere') : 0,
+    /** Costo per camera DISPONIBILE (CostPAR): pesa anche le camere rimaste vuote. */
+    perDisp: tot('disp') ? costi / tot('disp') : 0,
+    perDispFissi: tot('disp') ? fissi / tot('disp') : 0,
     foodPct: pct(tot('food'), tot('ricaviFb')),
     personalePct: pct(tot('pers'), tot('ricavi')),
     spark: {
@@ -217,7 +221,14 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
     const pieno = indicatoriSelezione(dataLY, tutte)
     const k = pieno.costi ? kpi.costiLY / pieno.costi : 1
     const r = indicatoriSelezione(dataLY, pesiSel)
-    return { ...r, costi: r.costi * k, perCamera: r.perCamera * k }
+    return {
+      ...r,
+      costi: r.costi * k,
+      perCamera: r.perCamera * k,
+      perCameraFissi: r.perCameraFissi * k,
+      perDisp: r.perDisp * k,
+      perDispFissi: r.perDispFissi * k,
+    }
   }, [dataLY, pesiSel, kpi])
 
   // Card in basso a sinistra: costo per camera oppure istogramma delle
@@ -661,7 +672,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
         title={camVista === 'strutture' ? `Costi per struttura · ${data.anno} e ${data.anno - 1}` : 'Costo per camera Hotel'}
         subtitle={camVista === 'strutture'
           ? `${strSel.length ? 'Strutture scelte con l\'imbuto' : 'Tutte le strutture'}${selParziale ? ', voci accese nel grafico Costi per mese' : ''}`
-          : 'Quanto pesa la parte fissa nei mesi vuoti'}
+          : 'CostPOR e CostPAR, e il peso della parte fissa mese per mese'}
         legend={camVista === 'strutture' ? [
           { key: 'ty', name: String(data.anno), color: series(5) },
           { key: 'ly', name: `LY ${data.anno - 1}`, color: CHART.ly },
@@ -765,6 +776,45 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
           )}
           </div>
         ) : (
+          <div className="ca__cam-body">
+            {/* CostPOR e CostPAR: costo per camera occupata e per camera disponibile,
+                ciascuno diviso in parte fissa e variabile, con il valore LY */}
+            <div className="ca__ring-pair">
+              {[
+                { key: 'por', sigla: 'CostPOR', nome: 'per camera occupata', tot: sel.perCamera, fissi: sel.perCameraFissi, ly: selLY.perCamera },
+                { key: 'par', sigla: 'CostPAR', nome: 'per camera disponibile', tot: sel.perDisp, fissi: sel.perDispFissi, ly: selLY.perDisp },
+              ].map((r) => (
+                <div className="ca__ring" key={r.key}>
+                  <span className="ca__ring-sigla">{r.sigla}</span>
+                  <div className="ca__ring-chart">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={[
+                            { k: 'Fisso', v: Math.max(0, r.fissi) },
+                            { k: 'Variabile', v: Math.max(0, r.tot - r.fissi) },
+                          ]}
+                          dataKey="v" nameKey="k" innerRadius="74%" outerRadius="97%"
+                          startAngle={90} endAngle={-270} paddingAngle={2}
+                          stroke={CHART.surface} strokeWidth={2}
+                          isAnimationActive={!still}
+                          animationDuration={ANIM.duration} animationEasing={ANIM.easing}
+                        >
+                          <Cell fill={series(0)} />
+                          <Cell fill={series(4)} />
+                        </Pie>
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <span className="ca__ring-center">
+                      <strong>{fmtEur(r.tot, 0)}</strong>
+                      <DeltaBadge value={r.ly ? ((r.tot - r.ly) / r.ly) * 100 : 0} invert size="sm" />
+                      <span className="ca__ring-ly">LY {fmtEur(r.ly, 0)}</span>
+                    </span>
+                  </div>
+                  <span className="ca__ring-nome">{r.nome}</span>
+                </div>
+              ))}
+            </div>
         <div className="ca__chart">
           <ResponsiveContainer width="100%" height="100%">
             {/* Aree impilate: la somma è il costo pieno di una camera occupata */}
@@ -799,6 +849,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
             </AreaChart>
           </ResponsiveContainer>
         </div>
+          </div>
         )}
       </ChartCard>
 
