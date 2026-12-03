@@ -8,8 +8,9 @@ import { CheckboxField, SelectField } from '../../../core/components/form'
 import VistaSwitch, { type VistaOpzione } from '../../../core/components/VistaSwitch'
 import Tooltip from '../../../core/components/Tooltip'
 import Pagination from '../../../core/components/Pagination'
+import ColFilters from '../../../core/components/ColFilters'
 import {
-  ANIM, BiPage, BiVerticalTabs, ChartCard, ChartTooltip, DeltaBadge, KpiTile, barEndLabel,
+  ANIM, BiLegend, BiPage, BiVerticalTabs, ChartCard, ChartTooltip, DeltaBadge, KpiTile, barEndLabel,
   CHART, cursorProps, fmtAxisNum, fmtDelta, fmtEur, fmtEurK, fmtPct, gridProps,
   reducedMotion, series, useFitRows, xAxisProps, yAxisProps,
 } from '../../../core/bi'
@@ -110,7 +111,13 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
       .sort((x, y) => y.valore - x.valore),
     [data.strutture, anno],
   )
-  const costiStruttureTot = costiStrutture.reduce((acc, c) => acc + c.valore, 0)
+  // Filtro a imbuto: strutture scelte (nessuna scelta = tutte)
+  const [filtroStr, setFiltroStr] = useState<string[]>([])
+  const [filtroOpen, setFiltroOpen] = useState<string | null>(null)
+  const costiStruttureVis = filtroStr.length
+    ? costiStrutture.filter((c) => filtroStr.includes(c.label))
+    : costiStrutture
+  const costiStruttureTot = costiStruttureVis.reduce((acc, c) => acc + c.valore, 0)
 
   // Menu del tasto destro sul grafico principale: stampa o PDF della card
   const mainRef = useRef<HTMLDivElement>(null)
@@ -156,10 +163,27 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
     exportElementToPdf(mainRef.current, `finance-overview-ricavi-costi-${annoGrafico}.pdf`, titoloStampa)
   }
 
-  const struttura = useMemo(() => [
-    { label: 'Costi fissi', valore: kpi.costiFissi },
-    { label: 'Costi variabili', valore: kpi.costiVariabili },
-  ], [kpi])
+  // Card MOL: quota del MOL sui ricavi, anno selezionato e anno precedente
+  const molPctLY = kpi.ricaviLY ? (kpi.gopLY / kpi.ricaviLY) * 100 : 0
+  // L'anello esterno divide i ricavi in MOL + due famiglie di costo, scelte con
+  // le etichette: fissi/variabili oppure diretti/indiretti.
+  const [vistaCosti, setVistaCosti] = useState<'fv' | 'di'>('fv')
+  const vistaCostiOpz: VistaOpzione<'fv' | 'di'>[] = [
+    { value: 'fv', label: 'Fissi / variabili', icon: 'fa-lock' },
+    { value: 'di', label: 'Diretti / indiretti', icon: 'fa-sitemap' },
+  ]
+  const costiDiretti = data.mesi.reduce((acc, m) => acc + m.costiDiretti, 0)
+  const molTY = useMemo(() => (vistaCosti === 'fv'
+    ? [
+      { label: 'MOL', valore: Math.max(0, kpi.gop), color: series(4) },
+      { label: 'Costi fissi', valore: kpi.costiFissi, color: series(0) },
+      { label: 'Costi variabili', valore: kpi.costiVariabili, color: series(2) },
+    ]
+    : [
+      { label: 'MOL', valore: Math.max(0, kpi.gop), color: series(4) },
+      { label: 'Costi diretti', valore: costiDiretti, color: series(0) },
+      { label: 'Costi indiretti', valore: Math.max(0, kpi.costi - costiDiretti), color: series(2) },
+    ]), [kpi, vistaCosti, costiDiretti])
 
   const { rows: righePerPagina, ref: tabellaRef } = useFitRows({
     rowHeight: 30, headerHeight: 32, min: 4, max: 14,
@@ -454,11 +478,21 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
         index={2}
         title="Costi per struttura"
         subtitle={`Costi totali ${data.anno} di ogni struttura`}
-        footer={`Totale di tutte le strutture: ${fmtEurK(costiStruttureTot)}${strutturaId != null ? ' · in evidenza la struttura selezionata' : ''}`}
+        actions={(
+          <ColFilters
+            colKey="str" label="struttura"
+            cfg={{ options: costiStrutture.map((c) => c.label) }}
+            text={{}} multi={{ str: filtroStr }} sort={null}
+            open={filtroOpen} onOpen={setFiltroOpen}
+            onText={() => {}} onToggleSort={() => {}}
+            onToggleMulti={(_, v) => setFiltroStr((f) => (f.includes(v) ? f.filter((x) => x !== v) : [...f, v]))}
+          />
+        )}
+        footer={`${filtroStr.length ? `Totale delle ${costiStruttureVis.length} strutture scelte` : 'Totale di tutte le strutture'}: ${fmtEurK(costiStruttureTot)}${strutturaId != null ? ' · in evidenza la struttura selezionata' : ''}`}
       >
         <div className="fo__bars">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={costiStrutture} layout="vertical" margin={{ top: 2, right: 74, left: 0, bottom: 0 }} barCategoryGap="18%">
+            <BarChart data={costiStruttureVis} layout="vertical" margin={{ top: 2, right: 74, left: 0, bottom: 0 }} barCategoryGap="18%">
               <CartesianGrid {...gridProps} horizontal={false} vertical />
               <XAxis type="number" hide />
               <YAxis type="category" dataKey="label" {...yAxisProps} width={172} interval={0} tick={{ fontSize: 11, fill: CHART.ink }} />
@@ -470,7 +504,7 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
                 dataKey="valore" fill={series(5)} radius={[0, 4, 4, 0]} maxBarSize={14}
                 isAnimationActive={!still} animationDuration={ANIM.duration} animationEasing={ANIM.easing}
               >
-                {costiStrutture.map((c) => (
+                {costiStruttureVis.map((c) => (
                   <Cell
                     key={c.id}
                     fill={series(5)}
@@ -484,37 +518,48 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
         </div>
       </ChartCard>
 
-      {/* ── Struttura dei costi ───────────────────────────────────────────── */}
+      {/* ── MOL (margine operativo lordo) sui ricavi, con l'anno precedente ─── */}
       <ChartCard
         className="fo__str"
         index={3}
-        title="Struttura dei costi"
-        subtitle="Quanto la gestione è rigida"
-        legend={[
-          { key: 'f', name: 'Costi fissi', color: series(0), value: fmtPct((kpi.costiFissi / (kpi.costi || 1)) * 100, 0) },
-          { key: 'v', name: 'Costi variabili', color: series(4), value: fmtPct((kpi.costiVariabili / (kpi.costi || 1)) * 100, 0) },
-        ]}
-        footer={`Costo variabile per camera occupata: ${fmtEur(bep.cvu, 0)} · incidenza del personale sui ricavi ${fmtPct(kpi.incidenzaPersonale, 0)}`}
+        title="MOL (Margine operativo lordo)"
+        subtitle="Quota dei ricavi che resta dopo i costi operativi"
+        footer={`Percentuali sui ricavi ${data.anno} (${fmtEurK(kpi.ricavi)}) · MOL ${data.anno - 1}: ${fmtEurK(kpi.gopLY)}`}
       >
+        <div className="fo__mol-tabs">
+          <VistaSwitch value={vistaCosti} options={vistaCostiOpz} onChange={setVistaCosti} ariaLabel="Ripartizione dei costi" />
+        </div>
+        <div className="fo__mol-body">
         <div className="fo__donut">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
-                data={struttura} dataKey="valore" nameKey="label"
-                innerRadius="62%" outerRadius="86%" paddingAngle={2}
+                data={molTY} dataKey="valore" nameKey="label"
+                innerRadius="74%" outerRadius="97%" paddingAngle={2}
+                startAngle={90} endAngle={-270}
                 stroke={CHART.surface} strokeWidth={2}
                 isAnimationActive={!still}
                 animationDuration={ANIM.duration} animationEasing={ANIM.easing}
               >
-                {struttura.map((s, i) => <Cell key={s.label} fill={series(i === 0 ? 0 : 4)} />)}
+                {molTY.map((d) => <Cell key={d.label} fill={d.color} />)}
               </Pie>
               <RTooltip content={<ChartTooltip format={(v) => fmtEur(v, 0)} />} />
             </PieChart>
           </ResponsiveContainer>
           <div className="fo__donut-center">
-            <span className="fo__donut-val">{fmtPct((kpi.costiFissi / (kpi.costi || 1)) * 100, 0)}</span>
-            <span className="fo__donut-lbl">di costi fissi</span>
+            <span className="fo__donut-val">{fmtPct(kpi.gopPct, 1)}</span>
+            <DeltaBadge value={kpi.gopPct - molPctLY} suffix=" pt" size="sm" />
+            <span className="fo__donut-ly">LY {fmtPct(molPctLY, 1)}</span>
           </div>
+        </div>
+        <BiLegend
+          className="fo__mol-legend"
+          layout="column"
+          items={[
+            ...molTY.map((d) => ({ key: d.label, name: d.label, color: d.color, value: fmtPct((d.valore / (kpi.ricavi || 1)) * 100, 0) })),
+            
+          ]}
+        />
         </div>
       </ChartCard>
     </BiPage>

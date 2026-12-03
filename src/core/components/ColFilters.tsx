@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Tooltip from './Tooltip'
 import './ColFilters.sass'
 
@@ -83,7 +84,7 @@ function ColFilters({
               <i className="fa-solid fa-filter" aria-hidden="true" />
             </button>
           </Tooltip>
-          {open === fKey && (
+          {open === fKey && createPortal(
             <>
               <div className="sib-colf__overlay" onClick={() => onOpen(null)} />
               <div className="sib-colf__pop" style={popStyle} onClick={e => e.stopPropagation()}>
@@ -99,7 +100,10 @@ function ColFilters({
                   </label>
                 ))}
               </div>
-            </>
+            </>,
+            // Portal sul body: un antenato con transform (es. card animate)
+            // farebbe da riferimento al position:fixed e sposterebbe il popup.
+            document.body,
           )}
         </>
       )}
@@ -116,7 +120,7 @@ function ColFilters({
               <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
             </button>
           </Tooltip>
-          {open === sKey && (
+          {open === sKey && createPortal(
             <>
               <div className="sib-colf__overlay" onClick={() => onOpen(null)} />
               <div className="sib-colf__pop" style={popStyle} onClick={e => e.stopPropagation()}>
@@ -128,7 +132,8 @@ function ColFilters({
                   placeholder={`Cerca ${label.toLowerCase()}…`}
                 />
               </div>
-            </>
+            </>,
+            document.body,
           )}
         </>
       )}
