@@ -9,7 +9,7 @@ import { useConfirmStore } from '../../../store/useConfirmStore'
 import { ripartizioneFoglia, useMatriceCostiStore } from '../../../store/useMatriceCostiStore'
 import { QUADRANTI, Quadrante, Quadranti, fmtEur } from '../BudgetCosti/costiModello'
 import {
-  type Nodo, VUOTA, aggiungiFiglio, eliminaNodo, impostaTipo, nodiPadre, percorsiFoglie, propostaFoglia,
+  type Nodo, MAX_REALE, VUOTA, aggiungiFiglio, eliminaNodo, impostaTipo, nodiPadre, percorsiFoglie, propostaFoglia,
   quotaFissa, useListeCentriStore,
 } from './listeCentri'
 import './MatriceCosti.sass'
@@ -464,8 +464,9 @@ function NuovaVoceModal({ open, albero, onClose, onSalva }: {
   onClose: () => void
   onSalva: (padre: { nodo: Nodo; percorso: Nodo[] }, nome: string, annuo: number, q: Quadranti) => void
 }) {
-  // Si aggiunge sotto un nodo di livello 1–3: la voce resta entro il livello 4
-  const padri = useMemo(() => nodiPadre(albero).filter(p => p.percorso.length <= 3), [albero])
+  // Si aggiunge sotto una macro-categoria (L2) o un centro (L3): la voce resta
+  // entro il livello 4 (L1 è Variabili / Fissi)
+  const padri = useMemo(() => nodiPadre(albero).filter(p => p.percorso.length < MAX_REALE), [albero])
   const [padreId, setPadreId] = useState('')
   const [nome, setNome] = useState('')
   const [annuo, setAnnuo] = useState('')
@@ -489,7 +490,7 @@ function NuovaVoceModal({ open, albero, onClose, onSalva }: {
   const somma = q.vd + q.vi + q.fd + q.fi
   const doppione = !!padre && (padre.nodo.figli ?? []).some(f => f.nome.trim().toLowerCase() === nome.trim().toLowerCase())
   const errNome = !nome.trim() ? 'Scrivi il nome della voce' : doppione ? 'Esiste già una voce con questo nome qui' : ''
-  const livello = (padre?.percorso.length ?? 0) + 1
+  const livello = (padre?.percorso.length ?? 0) + 2
 
   function salva() {
     setTentato(true)

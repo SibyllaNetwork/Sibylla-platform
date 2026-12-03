@@ -3,10 +3,14 @@ import { persist } from 'zustand/middleware'
 import type { Quadrante, Quadranti } from '../BudgetCosti/costiModello'
 
 // ─── Liste precompilate: albero dinamico da 1 a 4 livelli ──────────────
-// Struttura a radice: ogni livello è concatenato al precedente (padre) e al
-// successivo (figli). Un ramo può fermarsi a qualsiasi livello fra L1 e L4:
-// SOLO l'ultimo livello del ramo (la foglia) è una voce di costo, classificata
-// fisso/variabile nelle Liste e ripartita in % nella Matrice costi.
+//  L1  Variabili / Fissi (con lo switch Diretti / Indiretti): non è un nodo
+//      dell'albero ma il quadrante della Matrice costi in cui cade la voce;
+//  L2  macro-categoria (radice dell'albero), es. Utenze, Manutenzioni;
+//  L3  centro di costo, es. Camere;
+//  L4  voce di costo, es. Materassi.
+// Un ramo può fermarsi prima: l'ultimo livello del ramo (la foglia) è la voce
+// di costo, ripartita in % nella Matrice costi. L'albero reale ha quindi al
+// massimo 3 livelli (L2–L4).
 // L'albero è condiviso (store) fra le due schede: una voce aggiunta dalla
 // Matrice compare nelle Liste e la ripartizione della Matrice si legge nelle
 // Liste sulla stessa voce.
@@ -14,6 +18,8 @@ import type { Quadrante, Quadranti } from '../BudgetCosti/costiModello'
 export type Tipo = 'fisso' | 'variabile'
 export type Livello = 1 | 2 | 3 | 4
 export const MAX_LIVELLO = 4
+/** Livelli reali dell'albero (L2–L4): L1 è Variabili / Fissi. */
+export const MAX_REALE = 3
 
 export interface Nodo {
   id: string
@@ -42,22 +48,18 @@ export const GERARCHIA: Nodo[] = [
     ]),
   ]),
   N('n-ut', 'Utenze', [
-    N('n-str', 'Struttura', [
-      N('n-en', 'Energia', [
-        F('n-en-quota', 'Quota fissa e potenza impegnata', 'fisso', 180_000),
-        F('n-en-cons', 'Consumi elettrici', 'variabile', 420_000),
-      ]),
-      F('n-acq', 'Acqua', 'variabile', 150_000),
-      F('n-gas', 'Gas / Riscaldamento', 'variabile', 210_000),
-      F('n-net', 'Connettività / Internet', 'fisso', 36_000),
+    N('n-en', 'Energia', [
+      F('n-en-quota', 'Quota fissa e potenza impegnata', 'fisso', 180_000),
+      F('n-en-cons', 'Consumi elettrici', 'variabile', 420_000),
     ]),
+    F('n-acq', 'Acqua', 'variabile', 150_000),
+    F('n-gas', 'Gas / Riscaldamento', 'variabile', 210_000),
+    F('n-net', 'Connettività / Internet', 'fisso', 36_000),
   ]),
   N('n-mn', 'Manutenzioni', [
     N('n-cam', 'Camere', [
-      N('n-arredi', 'Arredi', [
-        F('n-mat', 'Materassi', 'variabile', 45_000),
-        F('n-tende', 'Tende e tessili', 'variabile', 28_000),
-      ]),
+      F('n-mat', 'Materassi', 'variabile', 45_000),
+      F('n-tende', 'Tende e tessili', 'variabile', 28_000),
       F('n-lamp', 'Lampadine', 'variabile', 12_000),
     ]),
     N('n-aree', 'Aree comuni', [
@@ -149,7 +151,12 @@ interface ListeCentriState {
 export const useListeCentriStore = create<ListeCentriState>()(persist((set) => ({
   albero: GERARCHIA,
   setAlbero: (f) => set(s => ({ albero: typeof f === 'function' ? f(s.albero) : f })),
-}), { name: 'sibylla.liste-centri', version: 1 }))
+}), {
+  name: 'sibylla.liste-centri',
+  version: 2,
+  // v1 aveva 4 livelli reali: ora L1 è Variabili / Fissi e si riparte dall'albero base
+  migrate: () => ({ albero: GERARCHIA }) as any,
+}))
 
 // ── Ripartizione delle voci nella matrice ───────────────────────────────
 // Proposta del sistema per una foglia: fissa o variabile come la classifica la

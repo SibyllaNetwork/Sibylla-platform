@@ -404,6 +404,109 @@
       border-radius: 50%
       background: var(--q)
 
+  // ── L1: switch Diretti | Indiretti e i due gruppi Variabili / Fissi
+  &__di
+    display: flex
+    margin: 10px 10px 2px
+    padding: 3px
+    border: 1px solid $border
+    border-radius: 8px
+    background: $primary-50
+
+  &__di-btn
+    flex: 1
+    padding: 6px 8px
+    border: 0
+    border-radius: 6px
+    background: transparent
+    font: inherit
+    font-size: 12px
+    font-weight: 600
+    color: $text-inactive
+    cursor: pointer
+    transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease
+
+    &.is-on
+      background: var(--color-surface)
+      color: $primary
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12)
+
+  &__list--l1
+    gap: 8px
+    min-height: 0
+
+  &__row--gruppo
+    padding: 0
+
+    &::before
+      display: none
+
+  &__gruppo
+    display: flex
+    align-items: center
+    gap: 10px
+    width: 100%
+    padding: 12px 10px
+    border: 1px solid $border
+    border-left: 4px solid var(--q)
+    border-radius: 10px
+    background: var(--color-surface)
+    font: inherit
+    text-align: left
+    cursor: pointer
+    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms cubic-bezier(0.32, 0.72, 0, 1)
+
+    &:hover
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--q) 18%, transparent)
+      transform: translateX(2px)
+
+    .icc-lp__row--open &
+      border-color: var(--q)
+      background: color-mix(in srgb, var(--q) 9%, var(--color-surface))
+      box-shadow: 0 4px 14px color-mix(in srgb, var(--q) 20%, transparent)
+
+      .icc-lp__chev
+        color: var(--q)
+        transform: translateX(2px)
+
+  &__gruppo-dot
+    flex: none
+    width: 10px
+    height: 10px
+    border-radius: 50%
+    background: var(--q)
+
+  &__gruppo-txt
+    display: flex
+    flex: 1
+    flex-direction: column
+    min-width: 0
+
+    strong
+      font-family: 'Poppins', sans-serif
+      font-size: 15px
+      color: $primary
+
+    span
+      font-size: 11px
+      color: $text-inactive
+
+  &__gruppo-num
+    display: flex
+    flex: none
+    flex-direction: column
+    align-items: flex-end
+
+    strong
+      font-family: 'Poppins', sans-serif
+      font-size: 14px
+      color: $text-active
+      font-variant-numeric: tabular-nums
+
+    span
+      font-size: 11px
+      color: $text-inactive
+
   &__empty
     padding: 16px 8px
     font-size: 12px

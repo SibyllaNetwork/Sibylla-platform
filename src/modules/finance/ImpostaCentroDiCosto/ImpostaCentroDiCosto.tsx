@@ -210,9 +210,9 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
           <div className="icc-info__body">
             <p>Un <strong>centro di costo</strong> è un'area o unità della struttura a cui attribuire le spese, per capire dove vengono generati i costi e tenerli sotto controllo. I centri sono <strong>dinamici</strong>: da <strong>1 fino a 4 livelli</strong>, strutturati a radice (ogni livello è collegato al precedente e al successivo).</p>
             <ul>
-              <li><StatusBadge variant="neutral">L1</StatusBadge> Radice, es. Utenze, Manutenzioni, Costi del personale.</li>
-              <li><StatusBadge variant="info">L2 · L3 · L4</StatusBadge> Dettagli successivi, es. Manutenzioni › Camere › Arredi › Materassi. Un ramo può fermarsi a qualsiasi livello.</li>
-              <li><StatusBadge variant="warning">Ultimo livello</StatusBadge> Solo l'ultimo livello di ogni ramo è classificato <strong>fisso</strong> o <strong>variabile</strong>.</li>
+              <li><StatusBadge variant="neutral">L1</StatusBadge> Natura del costo: <strong>variabili</strong> o <strong>fissi</strong>, con lo switch <strong>diretti / indiretti</strong> (i quattro quadranti della Matrice costi).</li>
+              <li><StatusBadge variant="info">L2 · L3 · L4</StatusBadge> Macro-categoria › centro di costo › voce, es. Manutenzioni › Camere › Materassi. Un ramo può fermarsi prima.</li>
+              <li><StatusBadge variant="warning">Ultimo livello</StatusBadge> È la voce di costo: le sue percentuali fra i quattro quadranti si impostano in <strong>Matrice costi</strong>.</li>
             </ul>
           </div>
         )}
@@ -470,7 +470,7 @@ function CentroCostoModal({
 
         <FormGrid cols={2}>
           <SelectField
-            name="macro" label="L1 · Macro-categoria (radice)" value={macro}
+            name="macro" label="L2 · Macro-categoria" value={macro}
             onChange={e => setMacro(e.target.value)}
             options={unici([...l2Sugg, ...MACRO_CATEGORIE]).map(m => ({ value: m, label: m }))}
           />

@@ -5,7 +5,7 @@ import { SearchField } from '../../../core/components/form'
 import { toast } from '../../../core/components/Toast/useToast'
 import { useConfirmStore } from '../../../store/useConfirmStore'
 import { ripartizioneFoglia, useMatriceCostiStore } from '../../../store/useMatriceCostiStore'
-import { QUADRANTI, Quadranti } from '../BudgetCosti/costiModello'
+import { QUADRANTI, Quadrante, Quadranti } from '../BudgetCosti/costiModello'
 import {
   type Livello, type Nodo, type Tipo, MAX_LIVELLO, aggiungiFiglio, eliminaNodo, foglie, impostaTipo, isFoglia,
   percorsiFoglie, quotaFissa, rinominaNodo, useListeCentriStore,
@@ -56,7 +56,14 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
   const confirm = useConfirmStore(s => s.confirm)
 
   const [cerca, setCerca] = useState('')
-  const [percorso, setPercorso] = useState<string[]>(['n-mn', 'n-cam', 'n-arredi'])
+  // L1: Variabili / Fissi + switch Diretti / Indiretti = quadrante della Matrice
+  const [fv, setFv] = useState<'v' | 'f'>('v')
+  const [di, setDi] = useState<'d' | 'i'>('d')
+  const q = `${fv}${di}` as Quadrante
+  // percorso aperto nei livelli reali: [L2, L3, L4]
+  const [percorso, setPercorso] = useState<string[]>(['n-op', 'n-rist'])
+  // elementi appena creati: restano visibili anche prima di avere una quota qui
+  const [recenti, setRecenti] = useState<Set<string>>(new Set())
   const [inModifica, setInModifica] = useState<{ id: string; nome: string } | null>(null)
 
   // Ripartizione della Matrice per ogni foglia (sola lettura)
@@ -66,7 +73,27 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
     return m
   }, [albero, matAuto, matManuale])
 
-  const visibili = useMemo(() => filtra(albero, cerca.trim()), [albero, cerca])
+  // Albero ristretto alle voci che hanno una quota nel quadrante scelto
+  const nelQuadrante = useMemo(() => {
+    const walk = (n: Nodo): Nodo | null => {
+      if (isFoglia(n)) return (rip.get(n.id)?.[q] ?? 0) > 0 || recenti.has(n.id) ? n : null
+      const figli = n.figli!.map(walk).filter(Boolean) as Nodo[]
+      return figli.length || recenti.has(n.id) ? { ...n, figli: figli.length ? figli : undefined } : null
+    }
+    return albero.map(walk).filter(Boolean) as Nodo[]
+  }, [albero, rip, q, recenti])
+  const visibili = useMemo(() => filtra(nelQuadrante, cerca.trim()), [nelQuadrante, cerca])
+
+  /** Voci e importo (quota del quadrante) di un gruppo di L1. */
+  const datiGruppo = (qq: Quadrante) => {
+    let n = 0; let imp = 0
+    for (const f of percorsiFoglie(albero)) {
+      const leaf = f[f.length - 1]
+      const quota = rip.get(leaf.id)?.[qq] ?? 0
+      if (quota > 0) { n++; imp += (leaf.annuo ?? 0) * quota / 100 }
+    }
+    return { n, imp }
+  }
 
   // Durante la ricerca si apre da solo il ramo del primo risultato
   useEffect(() => {
@@ -80,24 +107,26 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
       }
       return null
     }
-    const r = trova(albero, [])
+    const r = trova(nelQuadrante, [])
     if (r) setPercorso(r.slice(0, -1).length ? r.slice(0, -1) : r)
-  }, [cerca, albero])
+  }, [cerca, nelQuadrante])
 
-  // Box per livello: L1 = radici; ogni box successivo mostra i figli del nodo
-  // aperto nel precedente. Se il nodo aperto è una foglia, il box dopo ne
-  // mostra la scheda (e permette di scendere di un livello).
-  const colonne: { livello: Livello; padre?: Nodo; nodi: Nodo[] }[] = [{ livello: 1, nodi: visibili }]
-  for (let l = 1; l < MAX_LIVELLO; l++) {
-    const col = colonne[l - 1]
-    const padre = col.nodi.find(n => n.id === percorso[l - 1])
+  // Box per livello: L1 = Variabili / Fissi; L2 = macro-categorie del
+  // quadrante; ogni box successivo mostra i figli del nodo aperto nel
+  // precedente. Se il nodo aperto è una foglia, il box dopo ne mostra la scheda.
+  const colonne: { livello: Livello; padre?: Nodo; nodi: Nodo[] }[] = [{ livello: 2, nodi: visibili }]
+  for (let l = 2; l < MAX_LIVELLO; l++) {
+    const col = colonne[l - 2]
+    const padre = col.nodi.find(n => n.id === percorso[l - 2])
     if (!padre) break
     colonne.push({ livello: (l + 1) as Livello, padre, nodi: padre.figli ?? [] })
     if (isFoglia(padre)) break
   }
-  const apri = (livello: Livello, id: string) => setPercorso(p => [...p.slice(0, livello - 1), id])
-  const aperto = (livello: Livello, n: Nodo) => colonne[livello]?.padre?.id === n.id
+  const apri = (livello: Livello, id: string) => setPercorso(p => [...p.slice(0, livello - 2), id])
+  const aperto = (livello: Livello, n: Nodo) => colonne.find(c => c.livello === livello + 1)?.padre?.id === n.id
   const briciole = colonne.slice(1).map(c => c.padre!).filter(Boolean)
+  const nomeGruppo = (g: 'v' | 'f') => (g === 'v' ? 'Variabili' : 'Fissi')
+  const nomeQ = `${nomeGruppo(fv)} ${di === 'd' ? 'diretti' : 'indiretti'}`
   const nFoglie = useMemo(() => percorsiFoglie(albero).length, [albero])
 
   const toggleSel = (n: Nodo) => setSelected(prev => {
@@ -110,10 +139,12 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
 
   function aggiungi(livello: Livello, padre?: Nodo) {
     const id = `u${livello}-${Date.now().toString(36)}`
-    const nome = livello === 1 ? 'Nuova radice' : 'Nuovo elemento'
-    if (livello === 1) setAlbero(a => [...a, { id, nome, tipo: 'fisso' }])
-    else if (padre) setAlbero(a => aggiungiFiglio(a, padre.id, { id, nome }))
+    const nome = livello === 2 ? 'Nuova macro-categoria' : 'Nuovo elemento'
+    const tipo: Tipo = fv === 'f' ? 'fisso' : 'variabile'
+    if (livello === 2) setAlbero(a => [...a, { id, nome, tipo }])
+    else if (padre) setAlbero(a => aggiungiFiglio(a, padre.id, { id, nome, tipo }))
     else return
+    setRecenti(x => new Set(x).add(id))
     setInModifica({ id, nome })
     apri(livello, id)
   }
@@ -195,7 +226,11 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
                 {(['fisso', 'variabile'] as Tipo[]).map(t => (
                   <button key={t} type="button" className={`icc-lp__fv-btn icc-lp__fv-btn--${t} ${tipo === t ? 'is-on' : ''}`}
                     aria-pressed={tipo === t} disabled={daMatrice}
-                    onClick={() => setAlbero(a => impostaTipo(a, n.id, t))}>
+                    onClick={() => {
+                      if (tipo === t) return
+                      setAlbero(a => impostaTipo(a, n.id, t))
+                      if ((t === 'fisso') !== (fv === 'f')) toast.info(`${n.nome} passa fra i costi ${t === 'fisso' ? 'fissi' : 'variabili'}: la trovi lì, nel livello 1.`, 'Liste precompilate')
+                    }}>
                     {t === 'fisso' ? 'Fisso' : 'Variabile'}
                   </button>
                 ))}
@@ -225,19 +260,71 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
       {/* Percorso aperto: radice › … › ultimo livello aperto */}
       <nav className="icc-lp__path" aria-label="Percorso">
         <span className="icc-lp__path-lbl"><i className="fa-solid fa-route" aria-hidden="true" /> Percorso</span>
-        {briciole.length ? briciole.map((n, i) => (
+        <button type="button" className="icc-lp__path-item icc-lp__path-item--l1" onClick={() => setPercorso([])}>
+          <span className="icc-lp__path-lv">L1</span>{nomeQ}
+        </button>
+        {briciole.map((n, i) => (
           <React.Fragment key={n.id}>
-            {i > 0 && <i className="fa-solid fa-chevron-right icc-lp__path-sep" aria-hidden="true" />}
-            <button type="button" className={`icc-lp__path-item icc-lp__path-item--l${i + 1}`} onClick={() => setPercorso(p => p.slice(0, i + 1))}>
-              <span className="icc-lp__path-lv">L{i + 1}</span>{n.nome}
+            <i className="fa-solid fa-chevron-right icc-lp__path-sep" aria-hidden="true" />
+            <button type="button" className={`icc-lp__path-item icc-lp__path-item--l${i + 2}`} onClick={() => setPercorso(p => p.slice(0, i + 1))}>
+              <span className="icc-lp__path-lv">L{i + 2}</span>{n.nome}
             </button>
           </React.Fragment>
-        )) : <span className="icc-lp__path-vuoto">Scegli una radice nel livello 1</span>}
+        ))}
       </nav>
 
       <div className="icc-lp__cols">
-        {Array.from({ length: MAX_LIVELLO }, (_, i) => (i + 1) as Livello).map(livello => {
-          const col = colonne[livello - 1]
+        {/* L1: natura del costo — Variabili / Fissi, con lo switch Diretti / Indiretti */}
+        <section className="icc-lp__col icc-lp__col--l1" aria-label="Livello 1">
+          <header className="icc-lp__head">
+            <span className="icc-lp__lv">L1</span>
+            <span className="icc-lp__tit">
+              <strong>Livello 1</strong>
+              <span>Natura del costo</span>
+            </span>
+          </header>
+          <div className="icc-lp__di" role="radiogroup" aria-label="Diretti o indiretti">
+            {(['d', 'i'] as const).map(x => (
+              <button key={x} type="button" role="radio" aria-checked={di === x}
+                className={`icc-lp__di-btn ${di === x ? 'is-on' : ''}`} onClick={() => setDi(x)}>
+                {x === 'd' ? 'Diretti' : 'Indiretti'}
+              </button>
+            ))}
+          </div>
+          <ul className="icc-lp__list icc-lp__list--l1">
+            {(['v', 'f'] as const).map(g => {
+              const qq = `${g}${di}` as Quadrante
+              const d = datiGruppo(qq)
+              return (
+                <li key={g} className={`icc-lp__row icc-lp__row--gruppo ${fv === g ? 'icc-lp__row--open' : ''}`}>
+                  <button type="button" className={`icc-lp__gruppo icc-lp__q--${qq}`} onClick={() => setFv(g)} aria-pressed={fv === g}>
+                    <span className="icc-lp__gruppo-dot" aria-hidden="true" />
+                    <span className="icc-lp__gruppo-txt">
+                      <strong>{nomeGruppo(g)}</strong>
+                      <span>{QUADRANTI.find(x => x.id === qq)!.nome}</span>
+                    </span>
+                    <span className="icc-lp__gruppo-num">
+                      <strong>{fmtK(d.imp)}</strong>
+                      <span>{d.n} voci</span>
+                    </span>
+                    <i className="fa-solid fa-chevron-right icc-lp__chev" aria-hidden="true" />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <footer className="icc-lp__foot">
+            {(() => {
+              const dd = datiGruppo(`v${di}` as Quadrante).imp + datiGruppo(`f${di}` as Quadrante).imp
+              const altro = datiGruppo(`v${di === 'd' ? 'i' : 'd'}` as Quadrante).imp + datiGruppo(`f${di === 'd' ? 'i' : 'd'}` as Quadrante).imp
+              const tot = dd + altro
+              return <>Costi {di === 'd' ? 'diretti' : 'indiretti'}: {fmtK(dd)} · {tot ? Math.round((dd / tot) * 100) : 0}% del totale</>
+            })()}
+          </footer>
+        </section>
+
+        {([2, 3, 4] as Livello[]).map(livello => {
+          const col = colonne.find(c => c.livello === livello)
           const scheda = !!col?.padre && isFoglia(col.padre)
           return (
             <section key={`${livello}-${col?.padre?.id ?? 'root'}`} className={`icc-lp__col icc-lp__col--l${livello} ${col ? '' : 'icc-lp__col--vuota'}`}
@@ -248,11 +335,11 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
                   <strong>Livello {livello}</strong>
                   <span>
                     {!col ? 'Apri un elemento del livello precedente'
-                      : col.padre ? <>in <em>{col.padre.nome}</em></> : 'Radici, es. Utenze, Manutenzioni'}
+                      : col.padre ? <>in <em>{col.padre.nome}</em></> : <>Macro-categorie · <em>{nomeQ}</em></>}
                   </span>
                 </span>
                 {col && !scheda && (
-                  <Tooltip text={col.padre ? `Aggiungi in ${col.padre.nome}` : 'Aggiungi una radice'}>
+                  <Tooltip text={col.padre ? `Aggiungi in ${col.padre.nome}` : `Aggiungi una macro-categoria ai ${nomeQ.toLowerCase()}`}>
                     <button type="button" className="icc-lp__add" aria-label={`Aggiungi al livello ${livello}`}
                       onClick={() => aggiungi(livello, col.padre)}>
                       <i className="fa-solid fa-plus" aria-hidden="true" />
@@ -272,6 +359,8 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
                   rip={rip.get(col.padre!.id) ?? null}
                   daMatrice={!matAuto && !!matManuale[col.padre!.id]}
                   puoScendere={livello <= MAX_LIVELLO}
+                  quota={rip.get(col.padre!.id)?.[q] ?? 0}
+                  nomeQ={nomeQ}
                   onScendi={() => aggiungi(livello, col.padre)}
                   onApriMatrice={onApriMatrice}
                 />
@@ -279,7 +368,7 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
                 <ul className="icc-lp__list">
                   {col.nodi.length
                     ? col.nodi.map(n => riga(n, livello))
-                    : <li className="icc-lp__empty">{cerca ? 'Nessun risultato' : 'Nessun elemento: usa «+» per aggiungerne uno'}</li>}
+                    : <li className="icc-lp__empty">{cerca ? 'Nessun risultato' : `Nessuna voce nei ${nomeQ.toLowerCase()}: usa «+» per aggiungerne una`}</li>}
                 </ul>
               )}
               {col && !scheda && (
@@ -294,8 +383,8 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
       </div>
 
       <p className="icc-lp__piede">
-        {albero.length} radici · {nFoglie} voci di costo. Solo l'ultimo livello di ogni ramo è fisso o variabile; le percentuali si
-        impostano in <button type="button" className="icc-lp__link" onClick={onApriMatrice}>Matrice costi</button> e qui si leggono.
+        {albero.length} macro-categorie · {nFoglie} voci di costo. Il livello 1 divide i costi in variabili e fissi, diretti o indiretti;
+        una voce divisa fra più quadranti compare in ognuno con la sua quota. Le percentuali si impostano in <button type="button" className="icc-lp__link" onClick={onApriMatrice}>Matrice costi</button> e qui si leggono.
       </p>
     </div>
   )
@@ -325,8 +414,10 @@ function Ripartizione({ rip, daMatrice, onApri }: { rip: Quadranti; daMatrice: b
 }
 
 /** Scheda della voce aperta (ultimo livello del ramo). */
-function SchedaVoce({ voce, rip, daMatrice, puoScendere, onScendi, onApriMatrice }: {
+function SchedaVoce({ voce, rip, daMatrice, puoScendere, quota, nomeQ, onScendi, onApriMatrice }: {
   voce: Nodo
+  quota: number
+  nomeQ: string
   rip: Quadranti | null
   daMatrice: boolean
   puoScendere: boolean
@@ -338,6 +429,9 @@ function SchedaVoce({ voce, rip, daMatrice, puoScendere, onScendi, onApriMatrice
       <span className="icc-lp__scheda-kicker">Voce di costo · ultimo livello</span>
       <strong className="icc-lp__scheda-nome">{voce.nome}</strong>
       <span className="icc-lp__scheda-imp">{fmtK(voce.annuo ?? 0)} <em>l'anno, struttura tipo</em></span>
+      {quota > 0 && quota < 100 && (
+        <span className="icc-lp__scheda-nota">Nei {nomeQ.toLowerCase()} pesa il {quota}%: {fmtK((voce.annuo ?? 0) * quota / 100)}.</span>
+      )}
       {rip && (
         <ul className="icc-lp__scheda-quote">
           {QUADRANTI.map(q => (
