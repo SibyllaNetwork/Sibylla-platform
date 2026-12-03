@@ -1,5 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
-import html2canvas from 'html2canvas'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
   Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Line, Pie, PieChart,
   ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis,
@@ -10,7 +9,7 @@ import Tooltip from '../../../core/components/Tooltip'
 import Pagination from '../../../core/components/Pagination'
 import ColFilters from '../../../core/components/ColFilters'
 import {
-  ANIM, BiBarTree, BiLegend, BiPage, foglieDi, type BiBarTreeRoot, BiVerticalTabs, ChartCard, ChartTooltip, DeltaBadge, KpiTile, barEndLabel,
+  ANIM, useBiPrint, BiBarTree, BiLegend, BiPage, foglieDi, type BiBarTreeRoot, BiVerticalTabs, ChartCard, ChartTooltip, DeltaBadge, KpiTile, barEndLabel,
   CHART, cursorProps, fmtAxisNum, fmtDelta, fmtEur, fmtEurK, fmtPct, gridProps,
   reducedMotion, series, useFitRows, xAxisProps, yAxisProps,
 } from '../../../core/bi'
@@ -18,7 +17,6 @@ import { apiFetchSibylla } from '../../../services/api'
 import {
   buildFinance, computeBep, computeFinanceKpi, type FinanceData,
 } from '../_data/financeMock'
-import { exportElementToPdf } from '../../sales/booking/GrigliaDisponibilita/exportGriglia'
 import './FinanceOverview.sass'
 import { useStrutturaIdRevenue } from '../../../hooks/useStrutturaCorrente'
 
@@ -178,49 +176,11 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
     : costiStrutture
   const costiStruttureTot = costiStruttureVis.reduce((acc, c) => acc + c.valore, 0)
 
-  // Menu del tasto destro sul grafico principale: stampa o PDF della card
-  const mainRef = useRef<HTMLDivElement>(null)
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
-  useEffect(() => {
-    if (!menu) return
-    const chiudi = () => setMenu(null)
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') chiudi() }
-    window.addEventListener('click', chiudi)
-    window.addEventListener('scroll', chiudi, true)
-    window.addEventListener('keydown', esc)
-    return () => {
-      window.removeEventListener('click', chiudi)
-      window.removeEventListener('scroll', chiudi, true)
-      window.removeEventListener('keydown', esc)
-    }
-  }, [menu])
-  const titoloStampa = `Ricavi, costi e margine ${annoGrafico}`
-  async function stampaGrafico() {
-    setMenu(null)
-    const el = mainRef.current
-    if (!el) return
-    const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff' })
-    const frame = document.createElement('iframe')
-    frame.className = 'fo__print-frame'
-    document.body.appendChild(frame)
-    const doc = frame.contentDocument
-    if (!doc) { frame.remove(); return }
-    doc.open()
-    doc.write(`<!DOCTYPE html><html><head><title>${titoloStampa}</title><style>@page{size:A4 landscape;margin:12mm}body{margin:0}img{width:100%;height:auto}</style></head><body><img src="${canvas.toDataURL('image/png')}"/></body></html>`)
-    doc.close()
-    const img = doc.querySelector('img')
-    const vai = () => {
-      frame.contentWindow?.focus()
-      frame.contentWindow?.print()
-      setTimeout(() => frame.remove(), 1000)
-    }
-    if (img && !img.complete) img.onload = vai
-    else vai()
-  }
-  function pdfGrafico() {
-    setMenu(null)
-    exportElementToPdf(mainRef.current, `finance-overview-ricavi-costi-${annoGrafico}.pdf`, titoloStampa)
-  }
+  // Grafico principale stampabile: pulsanti Stampa / PDF e tasto destro
+  const stampa = useBiPrint({
+    title: `Ricavi, costi e margine ${annoGrafico}`,
+    file: `finance-overview-ricavi-costi-${annoGrafico}`,
+  })
 
   // Card MOL: quota del MOL sui ricavi, anno selezionato e anno precedente
   const molPctLY = kpi.ricaviLY ? (kpi.gopLY / kpi.ricaviLY) * 100 : 0
@@ -351,8 +311,8 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
       {/* Tasto destro sulla card: Stampa / Salva PDF del grafico */}
       <div
         className="fo__main"
-        ref={mainRef}
-        onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }) }}
+        ref={stampa.ref}
+        onContextMenu={stampa.onContextMenu}
       >
       <ChartCard
         className="fo__main-card"
@@ -360,14 +320,19 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
         title={`Ricavi, costi e margine · ${annoGrafico}`}
         subtitle={`${periodo === 'ly' ? 'Anno precedente, mese per mese' : 'Mese per mese, con il margine operativo lordo'}${selezioneParziale ? ' · voci scelte' : ''}`}
         badge={fmtEurK(molGrafico)}
-        actions={vista === 'trend' ? (
-          <VistaSwitch
-            value={periodo}
-            options={periodi}
-            onChange={setPeriodo}
-            ariaLabel="Anno mostrato nel grafico"
-          />
-        ) : undefined}
+        actions={(
+          <>
+            {vista === 'trend' && (
+              <VistaSwitch
+                value={periodo}
+                options={periodi}
+                onChange={setPeriodo}
+                ariaLabel="Anno mostrato nel grafico"
+              />
+            )}
+            {stampa.buttons}
+          </>
+        )}
         legend={[
           { key: 'cos', name: 'Costi', color: series(5), off: !serie.cos },
           { key: 'ric', name: 'Ricavi', color: series(0), off: !serie.ric },
@@ -491,21 +456,7 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
       </ChartCard>
       </div>
 
-      {menu && (
-        <div
-          className="fo__menu" role="menu" aria-label="Grafico"
-          /* --mx/--my = posizione del clic destro (valori runtime) */
-          style={{ ['--mx' as any]: `${menu.x}px`, ['--my' as any]: `${menu.y}px` }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button type="button" role="menuitem" className="fo__menu-item" onClick={stampaGrafico}>
-            <i className="fa-solid fa-print" aria-hidden="true" />Stampa grafico
-          </button>
-          <button type="button" role="menuitem" className="fo__menu-item" onClick={pdfGrafico}>
-            <i className="fa-regular fa-file-pdf" aria-hidden="true" />Salva come PDF
-          </button>
-        </div>
-      )}
+      {stampa.menu}
 
       {/* ── Margine per reparto: voci del grafico principale ─────────────── */}
       <ChartCard

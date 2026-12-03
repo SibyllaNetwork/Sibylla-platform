@@ -60,3 +60,6 @@ export type { BiBarTreeNode, BiBarTreeRoot, BiBarTreeProps } from './BiBarTree'
 
 export { default as BiTreeFilter, nodiDiLivello } from './BiTreeFilter'
 export type { BiTreeFilterNode, BiTreeFilterProps } from './BiTreeFilter'
+
+export { useBiPrint } from './useBiPrint'
+export type { UseBiPrintOptions } from './useBiPrint'

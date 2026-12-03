@@ -7,7 +7,7 @@ import { SelectField } from '../../../core/components/form'
 import Pagination from '../../../core/components/Pagination'
 import TruncatedText from '../../../core/components/TruncatedText'
 import {
-  ANIM, BiPage, BiTreeFilter, DeltaBadge, BiVerticalTabs, ChartCard, ChartTooltip, KpiTile, barEndLabel,
+  ANIM, useBiPrint, BiPage, BiTreeFilter, DeltaBadge, BiVerticalTabs, ChartCard, ChartTooltip, KpiTile, barEndLabel,
   CHART, cursorProps, fmtAxisNum, fmtEur, fmtEurK, fmtPct, gridProps,
   reducedMotion, series, useFitRows, xAxisProps, yAxisProps,
 } from '../../../core/bi'
@@ -157,6 +157,12 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
   })), [kpi])
   const mesiSforati = budgetMesi.filter((m) => m.sforo > 0).length
 
+  const nomeVista = vista === 'budget' ? 'contro budget' : vista === 'dettaglio' ? 'dettaglio' : 'per classe'
+  const stampa = useBiPrint({
+    title: `Costi per mese ${data.anno} · ${nomeVista}`,
+    file: `cost-analysis-costi-${vista}-${data.anno}`,
+  })
+
   const nomiFamiglie = FAMIGLIE_COSTO.reduce<Record<string, string>>((acc, f) => {
     acc[f.key] = f.label
     return acc
@@ -246,8 +252,10 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
       </div>
 
       {/* ── Costi per mese ───────────────────────────────────────────────── */}
+      {/* Stampabile in tutte e tre le viste: pulsanti Stampa / PDF e tasto destro */}
+      <div className="ca__main" ref={stampa.ref} onContextMenu={stampa.onContextMenu}>
       <ChartCard
-        className="ca__main"
+        className="ca__main-card"
         index={0}
         title={`Costi per mese · ${data.anno}`}
         subtitle={vista === 'budget'
@@ -256,15 +264,22 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
             ? 'Composizione per centro di costo scelto'
             : 'Composizione per classe di spesa'}
         badge={fmtEurK(kpi.costi)}
-        actions={vista === 'composizione' ? (
-          <BiTreeFilter
-            nodes={alberoFiltro}
-            selected={centri}
-            onChange={(v) => { setCentri(v); setSpente([]) }}
-            title="Centri di costo"
-            levels={4}
-          />
-        ) : undefined}
+        actions={(
+          <>
+            {vista === 'composizione' && (
+              <span className="bi-print__skip">
+                <BiTreeFilter
+                  nodes={alberoFiltro}
+                  selected={centri}
+                  onChange={(v) => { setCentri(v); setSpente([]) }}
+                  title="Centri di costo"
+                  levels={4}
+                />
+              </span>
+            )}
+            {stampa.buttons}
+          </>
+        )}
         legend={vista === 'composizione' ? (conCentri ? legendaCentri : legendaFamiglie) : vista === 'budget' ? [
           { key: 'totale', name: `Costo totale ${fmtEurK(kpi.costi)}`, color: series(0) },
           { key: 'sforo', name: 'Sforamento', color: CHART.bad },
@@ -470,6 +485,8 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
           </div>
         )}
       </ChartCard>
+      </div>
+      {stampa.menu}
 
       {/* ── Costo per camera occupata ────────────────────────────────────── */}
       <ChartCard
