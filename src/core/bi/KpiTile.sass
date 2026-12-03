@@ -87,6 +87,25 @@
     width: 92px
     flex: none
 
+  // Confronto col riferimento (anno precedente): etichetta + valore, sotto la
+  // variazione. La sua serie è la linea tratteggiata nel micro-andamento.
+  &__cmp
+    display: flex
+    align-items: baseline
+    gap: 4px
+    min-width: 0
+    font-family: var(--font-body)
+    font-size: 11px
+    white-space: nowrap
+
+  &__cmp-lbl
+    color: var(--color-text-inactive)
+
+  &__cmp-val
+    font-weight: 600
+    color: var(--color-text)
+    font-variant-numeric: tabular-nums
+
   // ── Riga di base: posizione del valore nel suo intervallo di periodo ─────────
   // Sostituisce la banda colorata decorativa: qui il colore porta un'informazione
   // (dove sta oggi il valore fra il minimo e il massimo del periodo). Gli estremi

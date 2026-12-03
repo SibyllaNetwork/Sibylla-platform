@@ -109,6 +109,11 @@ export const BI_GLOSSARY: Record<string, BiGlossaryEntry> = {
     description: 'Gross Operating Profit — margine operativo lordo',
     formula: 'Ricavi totali meno i costi operativi diretti e indiretti',
   },
+  MOL: {
+    term: 'MOL',
+    description: 'Margine operativo lordo (in inglese GOP, Gross Operating Profit)',
+    formula: 'Ricavi totali meno i costi operativi diretti e indiretti',
+  },
   GOPPAR: {
     term: 'GOPPAR',
     description: 'Gross Operating Profit Per Available Room — margine per camera disponibile',

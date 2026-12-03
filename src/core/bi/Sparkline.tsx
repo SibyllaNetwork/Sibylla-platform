@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react'
-import { Area, AreaChart, ResponsiveContainer } from 'recharts'
-import { ANIM, reducedMotion, series as seriesColor } from './chartTheme'
+import { Area, ComposedChart, Line, ResponsiveContainer } from 'recharts'
+import { ANIM, CHART, reducedMotion, series as seriesColor } from './chartTheme'
 
 // ─── SPARKLINE ──────────────────────────────────────────────────────────────────
 //  Micro-andamento senza assi né etichette, per le KPI: dice "sta salendo o
@@ -17,26 +17,39 @@ export interface SparklineProps {
   height?: number
   /** Ritardo d'ingresso (per l'effetto a cascata su una fila di KPI). */
   delay?: number
+  /** Serie di confronto (es. anno precedente), tratteggiata e neutra. */
+  compare?: number[]
   className?: string
 }
 
 export default function Sparkline({
-  values, color = seriesColor(0), height = 40, delay = 0, className,
+  values, color = seriesColor(0), height = 40, delay = 0, compare, className,
 }: SparklineProps) {
   const gid = useMemo(() => `spark-grad-${++uid}`, [])
-  const data = useMemo(() => values.map((v, i) => ({ i, v })), [values])
+  const data = useMemo(() => values.map((v, i) => ({ i, v, c: compare?.[i] })), [values, compare])
   const still = reducedMotion()
 
   return (
     <div className={className} aria-hidden="true">
       <ResponsiveContainer width="100%" height={height}>
-        <AreaChart data={data} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
+        <ComposedChart data={data} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
           <defs>
             <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={color} stopOpacity={0.28} />
               <stop offset="100%" stopColor={color} stopOpacity={0} />
             </linearGradient>
           </defs>
+          {compare && (
+            <Line
+              type="monotone"
+              dataKey="c"
+              stroke={CHART.inkMuted}
+              strokeWidth={1.4}
+              strokeDasharray="3 3"
+              dot={false}
+              isAnimationActive={false}
+            />
+          )}
           <Area
             type="monotone"
             dataKey="v"
@@ -49,7 +62,7 @@ export default function Sparkline({
             animationDuration={ANIM.duration}
             animationEasing={ANIM.easing}
           />
-        </AreaChart>
+        </ComposedChart>
       </ResponsiveContainer>
     </div>
   )

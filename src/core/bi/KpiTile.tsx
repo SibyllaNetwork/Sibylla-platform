@@ -27,6 +27,9 @@ export interface KpiTileProps {
   invertDelta?: boolean
   /** Serie per il micro-andamento. */
   spark?: number[]
+  /** Confronto con un riferimento (es. anno precedente): valore, etichetta e,
+   *  se c'è, la sua serie tratteggiata nel micro-andamento. */
+  compare?: { label: string; value: number; spark?: number[] }
   /** Indice dello slot categoriale usato dall'icona e dalla sparkline. */
   slot?: number
   icon?: string
@@ -38,7 +41,7 @@ export interface KpiTileProps {
 }
 
 export default function KpiTile({
-  label, value, format, delta, deltaLabel, invertDelta, spark,
+  label, value, format, delta, deltaLabel, invertDelta, spark, compare,
   slot = 0, icon, info, index = 0, className,
 }: KpiTileProps) {
   const shown = useCountUp(value)
@@ -85,6 +88,12 @@ export default function KpiTile({
           {delta !== undefined && (
             <DeltaBadge value={delta} label={deltaLabel} invert={invertDelta} size="sm" />
           )}
+          {compare && (
+            <span className="kpi-tile__cmp">
+              <span className="kpi-tile__cmp-lbl">{compare.label}</span>
+              <span className="kpi-tile__cmp-val">{format(compare.value)}</span>
+            </span>
+          )}
         </div>
         {spark && spark.length > 1 && (
           <Sparkline
@@ -92,6 +101,7 @@ export default function KpiTile({
             color={color}
             height={38}
             delay={index * 90}
+            compare={compare?.spark}
             className="kpi-tile__spark"
           />
         )}

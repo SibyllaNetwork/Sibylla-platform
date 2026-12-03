@@ -4,6 +4,7 @@ import {
   ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis,
 } from 'recharts'
 import { SelectField } from '../../../core/components/form'
+import VistaSwitch, { type VistaOpzione } from '../../../core/components/VistaSwitch'
 import Tooltip from '../../../core/components/Tooltip'
 import Pagination from '../../../core/components/Pagination'
 import {
@@ -20,7 +21,7 @@ import { useStrutturaIdRevenue } from '../../../hooks/useStrutturaCorrente'
 
 // ─── FINANCE OVERVIEW ───────────────────────────────────────────────────────────
 //  Il conto economico della gestione, in una schermata:
-//    • fascia indicatori: ricavi, costi, GOP, marginalità, GOPPAR
+//    • fascia indicatori: ricavi e costi (con confronto anno precedente), MOL, marginalità, GOPPAR
 //    • ricavi, costi e margine mese per mese (+ vista Dettaglio tabellare)
 //    • margine per reparto in impostazione USALI: dove si guadagna davvero
 //    • costi per natura: dove va il denaro
@@ -78,6 +79,22 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
     return { voci: fuori.length, valore: fuori.reduce((s, c) => s + c.valore, 0) }
   }, [data])
 
+  // Grafico mensile: anno selezionato o anno precedente (interruttore come in
+  // Cabina di controllo). Le serie LY hanno gli stessi nomi, così barre, linea e
+  // tooltip restano identici e cambia solo il dato.
+  const [periodo, setPeriodo] = useState<'ty' | 'ly'>('ty')
+  const annoGrafico = periodo === 'ly' ? data.anno - 1 : data.anno
+  const periodi: VistaOpzione<'ty' | 'ly'>[] = [
+    { value: 'ty', label: String(data.anno), icon: 'fa-calendar' },
+    { value: 'ly', label: String(data.anno - 1), icon: 'fa-clock-rotate-left' },
+  ]
+  const mesiGrafico = useMemo(() => (periodo === 'ty' ? data.mesi : data.mesi.map((m) => ({
+    ...m,
+    ricaviTotali: m.ricaviLY,
+    costiTotali: m.ricaviLY - m.gopLY,
+    gop: m.gopLY,
+  }))), [data, periodo])
+
   const struttura = useMemo(() => [
     { label: 'Costi fissi', valore: kpi.costiFissi },
     { label: 'Costi variabili', valore: kpi.costiVariabili },
@@ -94,7 +111,7 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
     <BiPage
       title="Finance overview"
       subtitle={`Conto economico ${data.anno}: ricavi, costi, margine per reparto e struttura dei costi`}
-      glossary={['GOP', 'GOPPAR', 'TRevPAR', 'TY', 'LY', 'delta', 'ADR', 'RevPAR', 'occupazione']}
+      glossary={['MOL', 'GOPPAR', 'TRevPAR', 'TY', 'LY', 'delta', 'ADR', 'RevPAR', 'occupazione']}
       dataAt={data.aggiornatoAl}
       loading={loading}
       onRefresh={() => setRemoto(null)}
@@ -146,29 +163,31 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
           label="Ricavi totali" icon="fa-sack-dollar" slot={0} index={0}
           value={kpi.ricavi} format={(n) => fmtEurK(n)}
           delta={kpi.deltaRicavi} spark={kpi.sparkRicavi}
-          info="Ricavi di tutti i reparti (camere, food & beverage, altri servizi) nell'anno selezionato."
+          compare={{ label: `${data.anno - 1}:`, value: kpi.ricaviLY, spark: kpi.sparkRicaviLY }}
+          info={`Ricavi di tutti i reparti (camere, food & beverage, altri servizi) nell'anno selezionato, a confronto con il ${data.anno - 1}: la variazione è sull'anno precedente, la linea tratteggiata è il suo andamento mese per mese.`}
         />
         <KpiTile
           label="Costi totali" icon="fa-scissors" slot={5} index={1}
           value={kpi.costi} format={(n) => fmtEurK(n)}
-          spark={kpi.sparkCosti}
-          info="Costi diretti di reparto più i costi indistribuiti (amministrazione, marketing, energia, struttura)."
+          delta={kpi.deltaCosti} invertDelta spark={kpi.sparkCosti}
+          compare={{ label: `${data.anno - 1}:`, value: kpi.costiLY, spark: kpi.sparkCostiLY }}
+          info={`Costi diretti di reparto più i costi indistribuiti (amministrazione, marketing, energia, struttura), a confronto con il ${data.anno - 1}: un aumento dei costi è segnato in rosso; la linea tratteggiata è l'andamento dell'anno precedente.`}
         />
         <KpiTile
-          label="GOP" icon="fa-chart-pie" slot={4} index={2}
+          label="MOL" icon="fa-chart-pie" slot={4} index={2}
           value={kpi.gop} format={(n) => fmtEurK(n)}
           delta={kpi.deltaGop} spark={kpi.sparkGop}
-          info="Gross Operating Profit: ricavi totali meno tutti i costi operativi."
+          info="Margine operativo lordo: ricavi totali meno tutti i costi operativi."
         />
         <KpiTile
           label="Marginalità" icon="fa-percent" slot={3} index={3}
           value={kpi.gopPct} format={(n) => fmtPct(n)}
-          info="GOP diviso ricavi totali: quanta parte del ricavo resta dopo i costi operativi."
+          info="MOL diviso ricavi totali: quanta parte del ricavo resta dopo i costi operativi."
         />
         <KpiTile
           label="GOPPAR" icon="fa-bed" slot={6} index={4}
           value={kpi.goppar} format={(n) => fmtEur(n, 0)}
-          info="GOP per camera disponibile: il margine misurato sulla capacità della struttura."
+          info="MOL (GOP) per camera disponibile: il margine misurato sulla capacità della struttura."
         />
       </div>
 
@@ -176,13 +195,23 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
       <ChartCard
         className="fo__main"
         index={0}
-        title={`Ricavi, costi e margine · ${data.anno}`}
-        subtitle="Mese per mese, con il margine operativo lordo"
-        badge={fmtEurK(kpi.gop)}
+        title={`Ricavi, costi e margine · ${annoGrafico}`}
+        subtitle={periodo === 'ly'
+          ? 'Anno precedente, mese per mese'
+          : 'Mese per mese, con il margine operativo lordo'}
+        badge={fmtEurK(periodo === 'ly' ? kpi.gopLY : kpi.gop)}
+        actions={vista === 'trend' ? (
+          <VistaSwitch
+            value={periodo}
+            options={periodi}
+            onChange={setPeriodo}
+            ariaLabel="Anno mostrato nel grafico"
+          />
+        ) : undefined}
         legend={[
           { key: 'ric', name: 'Ricavi', color: series(0) },
           { key: 'cos', name: 'Costi', color: series(5) },
-          { key: 'gop', name: 'GOP', color: series(4) },
+          { key: 'gop', name: 'MOL', color: series(4) },
         ]}
         rail={(
           <BiVerticalTabs
@@ -198,8 +227,8 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
         {vista === 'trend' ? (
           <div className="fo__chart">
             <ResponsiveContainer width="100%" height="100%">
-              {/* Un solo asse dei valori: ricavi, costi e GOP sono tutti in € */}
-              <ComposedChart data={data.mesi} margin={{ top: 6, right: 8, left: -4, bottom: 0 }} barGap={2}>
+              {/* Un solo asse dei valori: ricavi, costi e MOL sono tutti in € */}
+              <ComposedChart data={mesiGrafico} margin={{ top: 6, right: 8, left: -4, bottom: 0 }} barGap={2}>
                 <CartesianGrid {...gridProps} />
                 <XAxis dataKey="label" {...xAxisProps} interval={0} />
                 <YAxis {...yAxisProps} tickFormatter={fmtAxisNum} />
@@ -207,7 +236,7 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
                   cursor={cursorProps}
                   content={(
                     <ChartTooltip
-                      names={{ ricaviTotali: 'Ricavi', costiTotali: 'Costi', gop: 'GOP' }}
+                      names={{ ricaviTotali: 'Ricavi', costiTotali: 'Costi', gop: 'MOL' }}
                       format={(v) => fmtEur(v, 0)}
                     />
                   )}
@@ -241,7 +270,7 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
                     <th>Mese</th>
                     <th className="fo__num">Ricavi</th>
                     <th className="fo__num">Costi</th>
-                    <th className="fo__num">GOP</th>
+                    <th className="fo__num">MOL</th>
                     <th className="fo__num">Marginalità</th>
                     <th className="fo__num">GOPPAR</th>
                     <th className="fo__num">Cassa</th>

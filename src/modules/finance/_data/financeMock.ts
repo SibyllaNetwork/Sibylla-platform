@@ -443,6 +443,9 @@ export interface FinanceKpi {
   ricaviLY: number
   deltaRicavi: number
   costi: number
+  /** Costi totali dell'anno precedente (ricavi LY − GOP LY). */
+  costiLY: number
+  deltaCosti: number
   gop: number
   gopPct: number
   gopLY: number
@@ -453,7 +456,9 @@ export interface FinanceKpi {
   costiVariabili: number
   incidenzaPersonale: number
   sparkRicavi: number[]
+  sparkRicaviLY: number[]
   sparkCosti: number[]
+  sparkCostiLY: number[]
   sparkGop: number[]
   sparkCassa: number[]
 }
@@ -480,6 +485,8 @@ export function computeFinanceKpi(d: FinanceData, soloConsuntivo = false): Finan
     ricaviLY,
     deltaRicavi: pct(ricavi, ricaviLY),
     costi,
+    costiLY: ricaviLY - gopLY,
+    deltaCosti: pct(costi, ricaviLY - gopLY),
     gop,
     gopPct: ricavi ? (gop / ricavi) * 100 : 0,
     gopLY,
@@ -490,7 +497,9 @@ export function computeFinanceKpi(d: FinanceData, soloConsuntivo = false): Finan
     costiVariabili: somma((m) => m.costiVariabili),
     incidenzaPersonale: ricavi ? (personale / ricavi) * 100 : 0,
     sparkRicavi: base.map((m) => m.ricaviTotali),
+    sparkRicaviLY: base.map((m) => m.ricaviLY),
     sparkCosti: base.map((m) => m.costiTotali),
+    sparkCostiLY: base.map((m) => m.ricaviLY - m.gopLY),
     sparkGop: base.map((m) => m.gop),
     sparkCassa: base.map((m) => m.saldoCumulato),
   }
