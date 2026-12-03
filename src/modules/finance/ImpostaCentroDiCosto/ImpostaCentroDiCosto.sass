@@ -504,11 +504,20 @@
     order: 4
     flex-basis: 100%
 
-.icc-col__fv
+// Ultimo livello: interruttore + ripartizione della Matrice costi (sola lettura)
+.icc-col__leaf
   order: 5
-  flex: none
+  flex: 1 1 100%
+  display: flex
+  flex-direction: column
+  align-items: flex-start
+  gap: 4px
+  min-width: 0
   margin-left: 26px
   margin-bottom: 4px
+
+.icc-col__fv
+  flex: none
   display: inline-flex
   border: 1px solid $primary-200
   border-radius: 6px
@@ -535,6 +544,81 @@
 
   &--variabile.is-on
     background: var(--chart-2)
+
+  &:disabled
+    cursor: not-allowed
+    opacity: 0.75
+
+// Quote della Matrice costi sulla voce: barra a 4 colori + testo per quadrante
+.icc-col__rip
+  display: flex
+  flex-direction: column
+  gap: 3px
+  width: 100%
+  max-width: 220px
+  padding: 0
+  border: 0
+  background: none
+  font: inherit
+  text-align: left
+  cursor: pointer
+
+  &:hover .icc-col__rip-bar
+    box-shadow: 0 0 0 2px $primary-100
+
+.icc-col__rip-bar
+  display: flex
+  width: 100%
+  height: 5px
+  border-radius: 3px
+  overflow: hidden
+  background: $border
+  transition: $transition-fast
+
+.icc-col__rip-seg
+  display: block
+  width: var(--w, 0%)
+  height: 100%
+
+  &--vd
+    background: var(--chart-1)
+  &--vi
+    background: var(--chart-2)
+  &--fd
+    background: var(--chart-3)
+  &--fi
+    background: var(--chart-4)
+
+.icc-col__rip-txt
+  display: flex
+  flex-wrap: wrap
+  gap: 0 8px
+  font-size: 10.5px
+  font-weight: 600
+  font-variant-numeric: tabular-nums
+
+.icc-col__rip-q
+  display: inline-flex
+  align-items: center
+  gap: 4px
+  white-space: nowrap
+  color: $text-active
+
+  &::before
+    content: ''
+    width: 6px
+    height: 6px
+    border-radius: 50%
+    background: var(--q)
+
+  &--vd
+    --q: var(--chart-1)
+  &--vi
+    --q: var(--chart-2)
+  &--fd
+    --q: var(--chart-3)
+  &--fi
+    --q: var(--chart-4)
 
 // Colonna dopo una foglia: è l'ultimo livello, si può scendere di un livello
 .icc-col__foglia

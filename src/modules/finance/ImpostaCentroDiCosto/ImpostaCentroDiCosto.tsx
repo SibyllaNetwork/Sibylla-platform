@@ -12,6 +12,12 @@ import FormActions from '../../../core/components/FormActions'
 import { InputField, SelectField, ToggleSwitch } from '../../../core/components/form'
 import { useConfirmStore } from '../../../store/useConfirmStore'
 import MatriceCosti from './MatriceCosti'
+import {
+  type Livello, type Nodo, type Tipo, MAX_LIVELLO, aggiungiFiglio, diLivello, eliminaNodo, foglie, impostaTipo,
+  isFoglia, percorsiFoglie, quotaFissa, rinominaNodo, tuttiFoglie, useListeCentriStore,
+} from './listeCentri'
+import { ripartizioneFoglia, useMatriceCostiStore } from '../../../store/useMatriceCostiStore'
+import { QUADRANTI } from '../BudgetCosti/costiModello'
 import './ImpostaCentroDiCosto.sass'
 
 /**
@@ -28,7 +34,6 @@ import './ImpostaCentroDiCosto.sass'
  * definite e gestite nel Configuratore › Mapping costi.
  */
 
-type Tipo = 'fisso' | 'variabile'
 
 interface CentroCosto {
   id: number
@@ -64,113 +69,14 @@ const FALLBACK: CentroCosto[] = [
   { id: 5, codice: 'CC-0126', denominazione: 'SPA & Wellness', area: 'SPA & Wellness', macroCategoria: 'Spese operative', tipo: 'variabile', voci: ['Prodotti per trattamenti', 'Teli e accappatoi'], budget_mensile: 3000, utilizzo_percentuale: 35, attivo: false },
 ]
 
-// ─── Liste precompilate: albero dinamico da 1 a 4 livelli ──────────────
-// Struttura a radice: ogni livello è concatenato al precedente (padre) e al
-// successivo (figli). Un ramo può fermarsi a qualsiasi livello fra L1 e L4:
-// SOLO l'ultimo livello del ramo (la foglia) è classificato fisso/variabile.
-type Livello = 1 | 2 | 3 | 4
-const MAX_LIVELLO = 4
-interface Nodo {
-  id: string
-  nome: string
-  /** Solo sulle foglie (ultimo livello del ramo). */
-  tipo?: Tipo
-  figli?: Nodo[]
-}
-
+// ─── Liste precompilate ─────────────────────────────────────────────────
+// Albero e operazioni in ./listeCentri (condiviso con la Matrice costi).
 const LIV_META: Record<Livello, { label: string; variant: 'neutral' | 'info' | 'success' | 'warning' }> = {
   1: { label: 'L1', variant: 'neutral' },
   2: { label: 'L2', variant: 'info' },
   3: { label: 'L3', variant: 'success' },
   4: { label: 'L4', variant: 'warning' },
 }
-
-const F = (id: string, nome: string, tipo: Tipo): Nodo => ({ id, nome, tipo })
-const N = (id: string, nome: string, figli: Nodo[]): Nodo => ({ id, nome, figli })
-
-const GERARCHIA: Nodo[] = [
-  N('n-pers', 'Costi del personale', [
-    N('n-rec', 'Reception / Front Office', [
-      F('n-stip-rec', 'Stipendi receptionist', 'fisso'),
-      F('n-contr', 'Contributi e oneri', 'fisso'),
-      F('n-form', 'Formazione del personale', 'fisso'),
-    ]),
-    N('n-hk-p', 'Housekeeping', [F('n-stip-hk', 'Stipendi cameriere ai piani', 'fisso')]),
-    N('n-stag', 'Personale extra & stagionale', [
-      F('n-stag-p', 'Personale stagionale', 'variabile'),
-      F('n-extra', 'Straordinari', 'variabile'),
-    ]),
-  ]),
-  N('n-ut', 'Utenze', [
-    N('n-str', 'Struttura', [
-      N('n-en', 'Energia', [
-        F('n-en-quota', 'Quota fissa e potenza impegnata', 'fisso'),
-        F('n-en-cons', 'Consumi elettrici', 'variabile'),
-      ]),
-      F('n-acq', 'Acqua', 'variabile'),
-      F('n-gas', 'Gas / Riscaldamento', 'variabile'),
-      F('n-net', 'Connettività / Internet', 'fisso'),
-    ]),
-  ]),
-  N('n-mn', 'Manutenzioni', [
-    N('n-cam', 'Camere', [
-      N('n-arredi', 'Arredi', [
-        F('n-mat', 'Materassi', 'variabile'),
-        F('n-tende', 'Tende e tessili', 'variabile'),
-      ]),
-      F('n-lamp', 'Lampadine', 'variabile'),
-    ]),
-    N('n-aree', 'Aree comuni', [
-      F('n-asc', 'Ascensore (contratto)', 'fisso'),
-      F('n-clima', 'Impianto di climatizzazione', 'fisso'),
-      F('n-pisc', 'Piscina e giardino', 'fisso'),
-    ]),
-  ]),
-  N('n-op', 'Spese operative', [
-    N('n-rist', 'Ristorante & Bar', [
-      F('n-mp', 'Materie prime alimentari', 'variabile'),
-      F('n-bev', 'Bevande', 'variabile'),
-      F('n-stov', 'Stoviglie e monouso', 'variabile'),
-    ]),
-    N('n-hk-v', 'Housekeeping', [
-      F('n-pul', 'Prodotti per la pulizia', 'variabile'),
-      F('n-bianc', 'Biancheria', 'variabile'),
-      F('n-amen', 'Cortesia camera (amenities)', 'variabile'),
-    ]),
-    N('n-spa', 'SPA & Wellness', [
-      F('n-tratt', 'Prodotti per trattamenti', 'variabile'),
-      F('n-teli', 'Teli e accappatoi', 'variabile'),
-    ]),
-  ]),
-  N('n-comm', 'Commerciale & Marketing', [
-    N('n-dist', 'Distribuzione', [
-      F('n-ota', 'Commissioni OTA', 'variabile'),
-      F('n-cc', 'Commissioni carte di credito', 'variabile'),
-    ]),
-    F('n-mkt', 'Marketing e advertising', 'fisso'),
-  ]),
-  N('n-amm', 'Amministrazione & generali', [
-    F('n-assic', 'Assicurazioni', 'fisso'),
-    F('n-commerc', 'Commercialista', 'fisso'),
-    F('n-pms', 'Software gestionale (PMS)', 'fisso'),
-  ]),
-  F('n-ammort', 'Ammortamenti', 'fisso'),
-]
-
-const isFoglia = (n: Nodo) => !n.figli?.length
-function foglie(n: Nodo): string[] {
-  if (isFoglia(n)) return [n.id]
-  return n.figli!.flatMap(foglie)
-}
-/** Percorsi radice → foglia (per l'import nei centri configurati). */
-function percorsiFoglie(nodi: Nodo[], su: Nodo[] = []): Nodo[][] {
-  return nodi.flatMap(n => (isFoglia(n) ? [[...su, n]] : percorsiFoglie(n.figli!, [...su, n])))
-}
-/** Tutti i nodi a una data profondità (1 = radici). */
-function diLivello(nodi: Nodo[], livello: number, d = 1): Nodo[] {
-  return nodi.flatMap(n => (d === livello ? [n] : diLivello(n.figli ?? [], livello, d + 1)))
-}
-const tuttiFoglie = (nodi: Nodo[]): Nodo[] => nodi.flatMap(n => (isFoglia(n) ? [n] : tuttiFoglie(n.figli!)))
 
 function filtraNodi(nodi: Nodo[], q: string): Nodo[] {
   if (!q) return nodi
@@ -184,29 +90,6 @@ function filtraNodi(nodi: Nodo[], q: string): Nodo[] {
   return nodi.map(walk).filter(Boolean) as Nodo[]
 }
 
-// ── Operazioni sull'albero dei suggerimenti (immutabili) ─────────────────
-function mappa(nodi: Nodo[], f: (n: Nodo) => Nodo | null): Nodo[] {
-  return nodi.map(f).filter(Boolean).map(n => (n!.figli ? { ...n!, figli: mappa(n!.figli, f) } : n!)) as Nodo[]
-}
-const rinominaNodo = (nodi: Nodo[], id: string, nome: string) => mappa(nodi, n => (n.id === id ? { ...n, nome } : n))
-const impostaTipo = (nodi: Nodo[], id: string, tipo: Tipo) => mappa(nodi, n => (n.id === id ? { ...n, tipo } : n))
-/** Elimina il nodo; se il padre resta senza figli torna foglia (eredita il tipo dell'eliminato). */
-function eliminaNodo(nodi: Nodo[], id: string): Nodo[] {
-  const via = (lista: Nodo[]): Nodo[] => lista.filter(n => n.id !== id).map(n => {
-    if (!n.figli) return n
-    const rimosso = n.figli.find(x => x.id === id)
-    const figli = via(n.figli)
-    if (figli.length) return { ...n, figli }
-    return { id: n.id, nome: n.nome, tipo: rimosso?.tipo ?? n.tipo ?? 'fisso' }
-  })
-  return via(nodi)
-}
-/** Aggiunge un figlio: il padre smette di essere foglia e perde fisso/variabile, che passa al figlio. */
-function aggiungiFiglio(nodi: Nodo[], parentId: string, figlio: Nodo): Nodo[] {
-  return mappa(nodi, n => (n.id === parentId
-    ? { id: n.id, nome: n.nome, figli: [...(n.figli ?? []), { ...figlio, tipo: figlio.tipo ?? n.tipo ?? 'fisso' }] }
-    : n))
-}
 const unici = (a: string[]) => Array.from(new Set(a))
 
 function fmtEuro(v: number): string {
@@ -227,7 +110,12 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
   const [deleteTarget, setDeleteTarget] = useState<CentroCosto | null>(null)
 
   // Liste precompilate (suggerimenti, modificabili) e percorso aperto nelle colonne
-  const [albero, setAlbero] = useState<Nodo[]>(GERARCHIA)
+  const albero = useListeCentriStore(st => st.albero)
+  const setAlbero = useListeCentriStore(st => st.setAlbero)
+  // Ripartizione in % della Matrice costi: qui si legge soltanto
+  const matAuto = useMatriceCostiStore(st => st.automatica)
+  const matManuale = useMatriceCostiStore(st => st.manuale)
+  const percorsoDi = useMemo(() => new Map(percorsiFoglie(albero).map(pth => [pth[pth.length - 1].id, pth])), [albero])
   const [listSearch, setListSearch] = useState('')
   const [percorso, setPercorso] = useState<string[]>(['n-mn', 'n-cam', 'n-arredi'])
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -400,16 +288,51 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
             {apribile && <i className="fa-solid fa-chevron-right icc-col__chev" aria-hidden="true" />}
           </button>
         )}
-        {foglia && !editing && (
-          <span className="icc-col__fv" role="group" aria-label={`${n.nome}: fisso o variabile`}>
-            {(['fisso', 'variabile'] as Tipo[]).map(t => (
-              <button key={t} type="button" className={`icc-col__fv-btn icc-col__fv-btn--${t} ${n.tipo === t ? 'is-on' : ''}`}
-                aria-pressed={n.tipo === t} onClick={() => setAlbero(a => impostaTipo(a, n.id, t))}>
-                {t === 'fisso' ? 'Fisso' : 'Variabile'}
-              </button>
-            ))}
-          </span>
-        )}
+        {foglia && !editing && (() => {
+          // Ripartizione della Matrice costi per questa voce: in sola lettura.
+          // Se è stata impostata a mano, fisso/variabile segue la quota prevalente.
+          const pth = percorsoDi.get(n.id)
+          const rip = pth ? ripartizioneFoglia(pth, matAuto, matManuale) : null
+          const daMatrice = !matAuto && !!matManuale[n.id]
+          const tipo: Tipo | undefined = daMatrice && rip ? (quotaFissa(rip) >= 50 ? 'fisso' : 'variabile') : n.tipo
+          const quote = rip ? QUADRANTI.filter(q => rip[q.id] > 0) : []
+          return (
+            <span className="icc-col__leaf">
+              <span className="icc-col__fv" role="group" aria-label={`${n.nome}: fisso o variabile`}>
+                {(['fisso', 'variabile'] as Tipo[]).map(t => (
+                  <button key={t} type="button" className={`icc-col__fv-btn icc-col__fv-btn--${t} ${tipo === t ? 'is-on' : ''}`}
+                    aria-pressed={tipo === t} disabled={daMatrice}
+                    onClick={() => setAlbero(a => impostaTipo(a, n.id, t))}>
+                    {t === 'fisso' ? 'Fisso' : 'Variabile'}
+                  </button>
+                ))}
+              </span>
+              {rip && (
+                <Tooltip
+                  text={daMatrice
+                    ? 'Ripartizione impostata in Matrice costi: le percentuali si modificano solo lì'
+                    : 'Ripartizione proposta dal sistema (Matrice costi)'}
+                >
+                  <button type="button" className="icc-col__rip" onClick={() => setTab('matrice')}
+                    aria-label={`${n.nome}: apri la Matrice costi`}>
+                    <span className="icc-col__rip-bar" aria-hidden="true">
+                      {quote.map(q => (
+                        <span key={q.id} className={`icc-col__rip-seg icc-col__rip-seg--${q.id}`}
+                          /* --w = quota del quadrante (valore runtime) */
+                          style={{ ['--w' as any]: `${rip[q.id]}%` }} />
+                      ))}
+                    </span>
+                    <span className="icc-col__rip-txt">
+                      {quote.map(q => (
+                        <span key={q.id} className={`icc-col__rip-q icc-col__rip-q--${q.id}`}>{q.breve} {rip[q.id]}%</span>
+                      ))}
+                    </span>
+                  </button>
+                </Tooltip>
+              )}
+            </span>
+          )
+        })()}
         {!editing && (
           <span className="icc-col__acts">
             <Tooltip text="Rinomina">

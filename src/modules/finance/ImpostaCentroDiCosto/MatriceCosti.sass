@@ -1,8 +1,19 @@
 @use '../../../styles/tokens' as *
 
+// Colore del quadrante (dot, chip, barra, evidenziazione), anche nelle modali
+.icc-mat__cella--vd, .icc-mat__seg--vd, .icc-mat-mod__tile--vd, .icc-mat-mod__campo--vd
+  --q: var(--chart-1)
+.icc-mat__cella--vi, .icc-mat__seg--vi, .icc-mat-mod__tile--vi, .icc-mat-mod__campo--vi
+  --q: var(--chart-2)
+.icc-mat__cella--fd, .icc-mat__seg--fd, .icc-mat-mod__tile--fd, .icc-mat-mod__campo--fd
+  --q: var(--chart-3)
+.icc-mat__cella--fi, .icc-mat__seg--fi, .icc-mat-mod__tile--fi, .icc-mat-mod__campo--fi
+  --q: var(--chart-4)
+
 // ─── MATRICE COSTI (scheda di Imposta centro di costo) ─────────────────────────
-// Lista piatta delle voci a sinistra, matrice 2×2 al centro (Variabili/Fissi ×
-// Diretti/Indiretti). Colori dei quadranti dalla palette dei grafici.
+// Voci di costo (ultimo livello delle Liste precompilate) a sinistra, matrice
+// 2×2 a destra (Variabili/Fissi × Diretti/Indiretti). Ogni quadrante ha il suo
+// colore dalla palette dei grafici, passato in --q.
 .icc-mat
   display: flex
   flex-direction: column
@@ -29,17 +40,25 @@
 
   &__layout
     display: grid
-    grid-template-columns: 300px minmax(0, 1fr)
-    gap: 16px
+    grid-template-columns: 320px minmax(0, 1fr)
+    gap: 18px
     align-items: start
+
+  &__dot
+    flex: none
+    display: inline-block
+    width: 9px
+    height: 9px
+    border-radius: 50%
+    background: var(--q)
 
   &__tit
     display: flex
     align-items: center
     gap: 8px
-    margin: 0 0 8px
+    margin: 0
     font-family: 'Poppins', sans-serif
-    font-size: 13px
+    font-size: 14px
     font-weight: 700
     color: $primary
 
@@ -47,7 +66,93 @@
       font-weight: 600
       color: $text-inactive
 
-  // ── Lista delle voci ──────────────────────────────────────────────
+  // ── Elenco delle voci ─────────────────────────────────────────────
+  &__lista
+    position: sticky
+    top: 12px
+    display: flex
+    flex-direction: column
+    gap: 10px
+    padding: 14px
+    border: 1px solid $border
+    border-radius: 12px
+    background: var(--color-surface)
+
+  &__lista-head
+    display: flex
+    align-items: flex-start
+    justify-content: space-between
+    gap: 10px
+
+  &__lista-tit
+    display: flex
+    flex-direction: column
+    gap: 2px
+    min-width: 0
+
+  &__lista-sub
+    font-size: 11px
+    color: $text-inactive
+
+  // Pulsante «+»: aggiunge una voce di costo
+  &__add
+    flex: none
+    display: inline-flex
+    align-items: center
+    justify-content: center
+    width: 34px
+    height: 34px
+    border: 0
+    border-radius: 8px
+    background: $primary
+    color: $white
+    font-size: 15px
+    cursor: pointer
+    transition: transform 160ms cubic-bezier(0.32, 0.72, 0, 1), box-shadow 160ms ease
+
+    &:hover
+      transform: rotate(90deg)
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18)
+
+    &:focus-visible
+      outline: 2px solid $primary-200
+      outline-offset: 2px
+
+  &__scroll
+    display: flex
+    flex-direction: column
+    gap: 12px
+    max-height: calc(100vh - 430px)
+    min-height: 260px
+    margin-right: -6px
+    padding-right: 6px
+    overflow-y: auto
+
+  &__gruppo
+    display: flex
+    flex-direction: column
+    gap: 6px
+
+  &__gruppo-head
+    display: flex
+    align-items: baseline
+    justify-content: space-between
+    gap: 8px
+    font-size: 11px
+    font-weight: 600
+    color: $text-inactive
+
+    span
+      flex: none
+      font-variant-numeric: tabular-nums
+
+  &__gruppo-nome
+    min-width: 0
+    font-family: 'Poppins', sans-serif
+    font-size: 12px
+    font-weight: 600
+    color: $primary
+
   &__voci
     display: flex
     flex-direction: column
@@ -58,36 +163,54 @@
 
   &__voce
     display: flex
-    flex-direction: column
-    gap: 6px
+    align-items: center
+    gap: 8px
     width: 100%
-    padding: 8px 10px
+    padding: 8px 10px 8px 8px
     border: 1px solid $border
     border-radius: 8px
     background: var(--color-surface)
     font: inherit
     text-align: left
-    cursor: pointer
-    transition: $transition-fast
+    cursor: grab
+    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms cubic-bezier(0.32, 0.72, 0, 1)
 
     &:hover
       border-color: $primary-200
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06)
+      transform: translateX(2px)
 
-    &--mobile
-      cursor: grab
+      .icc-mat__grip
+        color: $primary
 
-      &:active
-        cursor: grabbing
+    &:active
+      cursor: grabbing
+
+    &--drag
+      opacity: 0.45
+      border-style: dashed
+
+    &--flash
+      animation: icc-mat-flash 1.6s ease-out
+
+  &__grip
+    flex: none
+    color: $text-inactive
+    font-size: 11px
+    transition: color 160ms ease
+
+  &__voce-main
+    display: flex
+    flex: 1
+    flex-direction: column
+    gap: 5px
+    min-width: 0
 
   &__voce-top
     display: flex
     align-items: center
-    gap: 8px
+    gap: 6px
     min-width: 0
-
-  &__grip
-    color: $text-inactive
-    font-size: 11px
 
   &__voce-nome
     flex: 1 1 auto
@@ -96,14 +219,21 @@
     font-weight: 600
     color: $text-active
 
-  &__voce-cat
+  &__voce-man
+    flex: none
+    font-size: 10px
+    color: $primary
+
+  &__voce-imp
     flex: none
     font-size: 11px
     color: $text-inactive
+    font-variant-numeric: tabular-nums
 
   // Barra della ripartizione nei quadranti
   &__barra
     display: flex
+    width: 100%
     height: 6px
     border-radius: 3px
     overflow: hidden
@@ -111,27 +241,17 @@
 
   &__seg
     display: block
+    width: var(--w, 0%)
     height: 100%
-
-    &--vd
-      background: var(--chart-1)
-    &--vi
-      background: var(--chart-2)
-    &--fd
-      background: var(--chart-3)
-    &--fi
-      background: var(--chart-4)
-
-  @for $i from 0 through 20
-    &__w#{$i}
-      width: $i * 5%
+    background: var(--q)
+    transition: width 420ms cubic-bezier(0.32, 0.72, 0, 1)
 
   // ── Matrice ───────────────────────────────────────────────────────
   &__griglia
     display: grid
-    grid-template-columns: 90px repeat(2, minmax(0, 1fr))
+    grid-template-columns: 96px repeat(2, minmax(0, 1fr))
     grid-auto-rows: auto
-    gap: 10px
+    gap: 12px
 
   &__asse
     align-self: end
@@ -141,67 +261,142 @@
     font-weight: 700
     color: $primary
 
+    em
+      font-style: normal
+      font-weight: 600
+      color: $text-inactive
+
     &--riga
+      display: flex
+      flex-direction: column
       align-self: center
       text-align: right
 
   &__cella
+    position: relative
     display: flex
     flex-direction: column
-    gap: 8px
-    min-height: 200px
-    padding: 12px
+    gap: 10px
+    height: clamp(220px, calc((100vh - 400px) / 2), 380px)
+    min-height: 0
+    padding: 14px
     border: 1px solid $border
-    border-radius: 10px
+    border-radius: 12px
     background: var(--color-surface)
-    transition: $transition-fast
+    transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms cubic-bezier(0.32, 0.72, 0, 1), background-color 180ms ease
+
+    // durante il trascinamento tutti i quadranti si offrono come destinazione
+    .icc-mat--drag &
+      border-style: dashed
+      border-color: color-mix(in srgb, var(--q) 55%, transparent)
 
     &--sopra
-      border-style: dashed
-      border-color: $primary
-      background: $primary-50
+      transform: scale(1.012)
+      border-color: var(--q) !important
+      background: color-mix(in srgb, var(--q) 7%, var(--color-surface))
+      box-shadow: 0 10px 26px color-mix(in srgb, var(--q) 22%, transparent)
 
   &__cella-head
     display: flex
-    align-items: baseline
+    align-items: center
     justify-content: space-between
     gap: 8px
+
+  &__cella-nome
+    display: inline-flex
+    align-items: center
+    gap: 7px
+    min-width: 0
     font-size: 13px
     color: $text-active
 
-    span
-      font-size: 12px
-      color: $text-inactive
-      font-variant-numeric: tabular-nums
+    strong
+      font-family: 'Poppins', sans-serif
+      font-weight: 700
       white-space: nowrap
+
+  &__cella-n
+    font-size: 11px
+    color: $text-inactive
+    white-space: nowrap
+
+  &__cella-tot
+    font-family: 'Poppins', sans-serif
+    font-size: 14px
+    font-weight: 700
+    color: $primary
+    font-variant-numeric: tabular-nums
+    white-space: nowrap
+    cursor: help
+
+    em
+      margin-left: 4px
+      font-style: normal
+      font-size: 12px
+      font-weight: 600
+      color: var(--q)
+
+  // quota del quadrante sul totale
+  &__share
+    display: block
+    height: 4px
+    border-radius: 2px
+    background: $border
+    overflow: hidden
+
+    span
+      display: block
+      width: var(--w, 0%)
+      height: 100%
+      border-radius: 2px
+      background: var(--q)
+      transition: width 520ms cubic-bezier(0.32, 0.72, 0, 1)
 
   &__chips
     display: flex
     flex-wrap: wrap
+    align-content: flex-start
     gap: 6px
-    margin: 0
-    padding: 0
+    min-height: 0
+    margin: 0 -4px 0 0
+    padding: 2px 4px 2px 0
     list-style: none
+    overflow-y: auto
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent)
 
     > li
       max-width: 100%
+      animation: icc-mat-pop 260ms cubic-bezier(0.32, 0.72, 0, 1) both
 
   &__chip
     display: inline-flex
     align-items: center
     gap: 6px
     max-width: 100%
-    padding: 4px 8px
-    border: 1px solid $primary-200
+    padding: 4px 8px 4px 7px
+    border: 1px solid $border
+    border-left: 3px solid var(--q)
     border-radius: 6px
     background: var(--color-surface)
     font: inherit
     font-size: 12px
     color: $text-active
-    cursor: pointer
+    cursor: grab
+    transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease
 
     &:hover
-      border-color: $primary
+      border-color: var(--q)
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--q) 20%, transparent)
+      transform: translateY(-1px)
+
+    &:active
+      cursor: grabbing
+
+    &--drag
+      opacity: 0.4
+
+    &--flash
+      animation: icc-mat-flash 1.6s ease-out
 
   &__chip-nome
     min-width: 0
@@ -210,27 +405,147 @@
     flex: none
     font-weight: 700
     color: $primary
+    font-variant-numeric: tabular-nums
+
+  &__drop-vuota
+    display: flex
+    flex: 1
+    align-items: center
+    justify-content: center
+    gap: 8px
+    margin: 0
+    border: 1px dashed $border
+    border-radius: 8px
+    font-size: 12px
+    color: $text-inactive
+
+  // suggerimento di rilascio durante il trascinamento
+  &__hint
+    position: absolute
+    left: 50%
+    bottom: 10px
+    padding: 4px 10px
+    border-radius: 6px
+    background: #1E293B
+    color: #fff
+    font-size: 11px
+    font-weight: 600
+    white-space: nowrap
+    opacity: 0
+    transform: translate(-50%, 4px)
+    transition: opacity 160ms ease, transform 160ms ease
+    pointer-events: none
+
+  &__cella--sopra &__hint
+    opacity: 1
+    transform: translate(-50%, 0)
 
   &__vuota
+    margin: 0
     font-size: 12px
     font-style: italic
     color: $text-inactive
 
+@keyframes icc-mat-pop
+  from
+    opacity: 0
+    transform: scale(0.92)
+  to
+    opacity: 1
+    transform: none
+
+@keyframes icc-mat-flash
+  0%
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 45%, transparent)
+    background: $primary-50
+  70%
+    box-shadow: 0 0 0 8px transparent
+  100%
+    background: var(--color-surface)
+
+@media (prefers-reduced-motion: reduce)
+  .icc-mat__chips > li,
+  .icc-mat__voce--flash,
+  .icc-mat__chip--flash
+    animation: none
+
+  .icc-mat__cella--sopra,
+  .icc-mat__voce:hover,
+  .icc-mat__add:hover
+    transform: none
+
 @container (max-width: 1000px)
   .icc-mat__layout
-    grid-template-columns: 240px minmax(0, 1fr)
+    grid-template-columns: 260px minmax(0, 1fr)
 
-// ─── Modale ripartizione di una voce ──────────────────────────────────────────
+// ─── Modali: ripartizione di una voce e nuova voce ────────────────────────────
 .icc-mat-mod
   display: flex
   flex-direction: column
-  gap: 14px
+  gap: 16px
 
-  &__intro
+  &__percorso
     margin: 0
     font-size: 13px
     line-height: 1.5
     color: $text-inactive
+
+    strong
+      color: $text-active
+
+  &__sez
+    display: flex
+    flex-direction: column
+    gap: 8px
+
+  &__lbl
+    font-family: 'Poppins', sans-serif
+    font-size: 12px
+    font-weight: 600
+    color: $primary
+
+    em
+      font-style: normal
+      font-weight: 400
+      color: $text-inactive
+
+  &__campi
+    display: grid
+    grid-template-columns: 1fr 1fr
+    gap: 12px
+
+    > :first-child
+      grid-column: 1 / -1
+
+  // Quadranti cliccabili: tutto in un quadrante
+  &__preset
+    display: grid
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+    gap: 8px
+
+  &__tile
+    display: flex
+    align-items: center
+    gap: 8px
+    padding: 9px 12px
+    border: 1px solid $border
+    border-radius: 8px
+    background: var(--color-surface)
+    font: inherit
+    font-size: 13px
+    font-weight: 600
+    color: $text-active
+    text-align: left
+    cursor: pointer
+    transition: border-color 140ms ease, background-color 140ms ease
+
+    &:hover
+      border-color: var(--q)
+
+    &.is-on
+      border-color: var(--q)
+      background: color-mix(in srgb, var(--q) 10%, var(--color-surface))
+      box-shadow: inset 0 0 0 1px var(--q)
 
   &__griglia
     display: grid
@@ -242,7 +557,7 @@
     display: inline-flex
     align-items: center
     justify-content: center
-    gap: 4px
+    gap: 6px
 
     input
       width: 72px
@@ -255,24 +570,35 @@
       color: $text-active
       background: var(--color-surface)
 
-      &:disabled
-        background: $primary-50
-        color: $text-inactive
+      &:focus
+        border-color: var(--q)
+        outline: none
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--q) 20%, transparent)
 
     em
       font-style: normal
       color: $text-inactive
 
   &__somma
+    display: flex
+    align-items: center
+    gap: 6px
     margin: 0
     font-size: 12px
     font-weight: 600
-    color: $text-inactive
+    color: $success
 
     &--ko
       color: $error
 
   &__azioni
     display: flex
-    justify-content: flex-end
+    flex-wrap: wrap
+    align-items: center
     gap: 8px
+
+  &__spazio
+    flex: 1
+
+  &__del
+    color: $error
