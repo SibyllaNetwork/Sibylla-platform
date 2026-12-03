@@ -1,0 +1,205 @@
+// ─── BI BAR TREE ────────────────────────────────────────────────────────────────
+// Selettore gerarchico a barre. Riga accesa = barra piena nel colore della serie;
+// parziale = piena solo per la quota selezionata; spenta = barra tenue, testo
+// attenuato e valore barrato. Rientro per livello con --d.
+
+.btree
+  display: flex
+  flex-direction: column
+  gap: 8px
+  min-height: 0
+
+  &__root
+    display: flex
+    flex-direction: column
+    gap: 2px
+    min-width: 0
+
+  &__head
+    display: flex
+    align-items: center
+    gap: 6px
+    padding: 0 2px 4px
+    border-bottom: 1px solid var(--color-border)
+
+  &__head-ico
+    font-size: 11px
+    color: var(--c)
+
+  &__head-lbl
+    flex: 1
+    font-family: var(--font-heading)
+    font-size: 13px
+    font-weight: 700
+    color: var(--color-primary)
+
+  &__head-val
+    font-family: var(--font-heading)
+    font-size: 13px
+    font-weight: 700
+    color: var(--c)
+    font-variant-numeric: tabular-nums
+    white-space: nowrap
+
+  &__head-of
+    font-family: var(--font-body)
+    font-size: 11px
+    font-weight: 400
+    color: var(--color-text-inactive)
+
+  &__head-all
+    display: inline-flex
+    align-items: center
+    justify-content: center
+    width: 22px
+    height: 22px
+    padding: 0
+    border: 0
+    border-radius: var(--radius-sm)
+    background: none
+    color: var(--color-text-inactive)
+    font-size: 12px
+    cursor: pointer
+
+    &:hover
+      color: var(--c)
+
+  &__list
+    margin: 0
+    padding: 0
+    list-style: none
+
+  &__item
+    margin: 0
+
+  &__row
+    display: flex
+    align-items: center
+    gap: 2px
+    padding-left: calc(var(--d, 0) * 16px)
+
+  &__chev
+    display: inline-flex
+    align-items: center
+    justify-content: center
+    flex: none
+    width: 18px
+    height: 18px
+    padding: 0
+    border: 0
+    background: none
+    color: var(--color-text-inactive)
+    font-size: 9px
+    cursor: pointer
+
+    i
+      transition: transform 160ms ease
+
+    &--open i
+      transform: rotate(90deg)
+
+    &--leaf
+      cursor: default
+
+  // Tutta la riga è il pulsante che include/esclude la voce
+  &__hit
+    position: relative
+    display: grid
+    // nome · barra · valore · occhio, tutto su una riga
+    grid-template-columns: minmax(0, 42%) minmax(24px, 1fr) auto 14px
+    align-items: center
+    column-gap: 8px
+    flex: 1
+    min-width: 0
+    min-height: 22px
+    padding: 2px 6px
+    border: 0
+    border-radius: var(--radius-sm)
+    background: none
+    text-align: left
+    cursor: pointer
+    transition: background 140ms ease
+
+    &:hover
+      background: color-mix(in srgb, var(--c) 7%, transparent)
+
+      .btree__eye
+        opacity: 1
+
+    &:focus-visible
+      outline: 2px solid var(--c)
+      outline-offset: 1px
+
+  &__lbl
+    min-width: 0
+    overflow: hidden
+    text-overflow: ellipsis
+    white-space: nowrap
+    font-family: var(--font-body)
+    font-size: 12px
+    color: var(--color-text)
+
+  &__row--group > .btree__hit .btree__lbl
+    font-family: var(--font-heading)
+    font-weight: 600
+    color: var(--color-primary)
+
+  &__val
+    flex: none
+    font-family: var(--font-body)
+    font-size: 12px
+    font-weight: 600
+    color: var(--color-text)
+    font-variant-numeric: tabular-nums
+
+  &__bar
+    display: block
+    height: 5px
+    border-radius: 3px
+    background: color-mix(in srgb, var(--color-border) 55%, transparent)
+    overflow: hidden
+
+  &__bar-tot
+    display: block
+    width: var(--w, 0%)
+    height: 100%
+    background: color-mix(in srgb, var(--c) 22%, transparent)
+    transition: width 320ms cubic-bezier(0.32, 0.72, 0, 1)
+
+  &__bar-sel
+    display: block
+    width: var(--ws, 100%)
+    height: 100%
+    background: var(--c)
+    transition: width 320ms cubic-bezier(0.32, 0.72, 0, 1)
+
+  &__eye
+    font-size: 11px
+    color: var(--c)
+    opacity: 0.55
+    transition: opacity 140ms ease
+
+  &__row--off
+    .btree__lbl
+      color: var(--color-text-disabled)
+
+    .btree__val
+      color: var(--color-text-disabled)
+      text-decoration: line-through
+
+    .btree__eye
+      color: var(--color-text-disabled)
+
+  &__sr
+    position: absolute
+    width: 1px
+    height: 1px
+    overflow: hidden
+    clip: rect(0 0 0 0)
+    white-space: nowrap
+
+@media (prefers-reduced-motion: reduce)
+  .btree__chev i,
+  .btree__bar-tot,
+  .btree__bar-sel
+    transition: none

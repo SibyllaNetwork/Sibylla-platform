@@ -54,3 +54,6 @@ export {
   gridProps, xAxisProps, yAxisProps, cursorProps,
   fmtEur, fmtEurK, fmtAxisNum, fmtPct, fmtInt, fmtDec, fmtDelta, fmtDate, fmtStamp,
 } from './chartTheme'
+
+export { default as BiBarTree, foglieDi } from './BiBarTree'
+export type { BiBarTreeNode, BiBarTreeRoot, BiBarTreeProps } from './BiBarTree'

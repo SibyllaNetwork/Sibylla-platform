@@ -10,7 +10,7 @@ import Tooltip from '../../../core/components/Tooltip'
 import Pagination from '../../../core/components/Pagination'
 import ColFilters from '../../../core/components/ColFilters'
 import {
-  ANIM, BiLegend, BiPage, BiVerticalTabs, ChartCard, ChartTooltip, DeltaBadge, KpiTile, barEndLabel,
+  ANIM, BiBarTree, BiLegend, BiPage, foglieDi, type BiBarTreeRoot, BiVerticalTabs, ChartCard, ChartTooltip, DeltaBadge, KpiTile, barEndLabel,
   CHART, cursorProps, fmtAxisNum, fmtDelta, fmtEur, fmtEurK, fmtPct, gridProps,
   reducedMotion, series, useFitRows, xAxisProps, yAxisProps,
 } from '../../../core/bi'
@@ -81,20 +81,77 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
     { value: 'ty', label: String(data.anno), icon: 'fa-calendar' },
     { value: 'ly', label: String(data.anno - 1), icon: 'fa-clock-rotate-left' },
   ]
-  const mesiGrafico = useMemo(() => (periodo === 'ty'
-    ? data.mesi.map((m) => ({
-      ...m,
-      // Andamento dell'anno precedente, tratteggiato sopra le barre
-      ricaviLYT: m.ricaviLY,
-      costiLYT: m.ricaviLY - m.gopLY,
-      gopLYT: m.gopLY,
-    }))
-    : data.mesi.map((m) => ({
-      ...m,
-      ricaviTotali: m.ricaviLY,
-      costiTotali: m.ricaviLY - m.gopLY,
-      gop: m.gopLY,
-    }))), [data, periodo])
+  // Voci di ricavo e di costo scelte nel box «Margine per reparto»: il grafico
+  // principale somma SOLO quelle. Albero (costi sopra, ricavi sotto): Costi → reparto
+  // (o indistribuiti) → singole voci di costo; Ricavi → reparti.
+  const albero = useMemo<BiBarTreeRoot[]>(() => {
+    const somma = (f: (m: (typeof data.mesi)[number]) => number) => data.mesi.reduce((acc, m) => acc + f(m), 0)
+    const voci = data.mesi[0]?.costi ?? []
+    const gruppi: { key: string; label: string }[] = [
+      { key: 'camere', label: 'Camere' },
+      { key: 'fb', label: 'Food & Beverage' },
+      { key: 'altri', label: 'Altri servizi' },
+      { key: 'ind', label: 'Indistribuiti' },
+    ]
+    return [
+      {
+        id: 'costi', label: 'Costi', color: series(5), icon: 'fa-scissors',
+        children: gruppi
+          .map((g) => ({
+            id: `g:${g.key}`,
+            label: g.label,
+            children: voci
+              .filter((v) => (v.reparto ?? 'ind') === g.key)
+              .map((v) => ({
+                id: `c:${v.key}`,
+                label: v.label,
+                value: somma((m) => m.costi.find((c) => c.key === v.key)?.valore ?? 0),
+              })),
+          }))
+          .filter((g) => g.children.length),
+      },
+      {
+        id: 'ricavi', label: 'Ricavi', color: series(0), icon: 'fa-sack-dollar',
+        children: [
+          { id: 'r:camere', label: 'Camere', value: somma((m) => m.ricaviCamere) },
+          { id: 'r:fb', label: 'Food & Beverage', value: somma((m) => m.ricaviFb) },
+          { id: 'r:altri', label: 'Altri ricavi', value: somma((m) => m.ricaviAltri) },
+        ],
+      },
+    ]
+  }, [data])
+  const tutteLeVoci = useMemo(() => albero.flatMap(foglieDi), [albero])
+  const [voci, setVoci] = useState<Set<string>>(() => new Set<string>())
+  // All'avvio (e se cambia l'insieme delle voci) tutto acceso
+  const firmaVoci = tutteLeVoci.join('|')
+  useEffect(() => { setVoci(new Set(tutteLeVoci)) }, [firmaVoci]) // eslint-disable-line react-hooks/exhaustive-deps
+  const selezioneParziale = voci.size > 0 && tutteLeVoci.some((id) => !voci.has(id))
+
+  const mesiGrafico = useMemo(() => data.mesi.map((m) => {
+    const ricSel = (voci.has('r:camere') ? m.ricaviCamere : 0)
+      + (voci.has('r:fb') ? m.ricaviFb : 0)
+      + (voci.has('r:altri') ? m.ricaviAltri : 0)
+    const cosSel = m.costi.reduce((acc, c) => acc + (voci.has(`c:${c.key}`) ? c.valore : 0), 0)
+    // L'anno precedente non ha il dettaglio per voce: si applica la stessa quota
+    const qR = m.ricaviTotali ? ricSel / m.ricaviTotali : 0
+    const qC = m.costiTotali ? cosSel / m.costiTotali : 0
+    const ricLY = m.ricaviLY * qR
+    const cosLY = (m.ricaviLY - m.gopLY) * qC
+    return periodo === 'ty'
+      ? {
+        ...m,
+        ricaviTotali: ricSel,
+        costiTotali: cosSel,
+        gop: ricSel - cosSel,
+        // Andamento dell'anno precedente, tratteggiato sopra le barre
+        ricaviLYT: ricLY,
+        costiLYT: cosLY,
+        gopLYT: ricLY - cosLY,
+      }
+      : { ...m, ricaviTotali: ricLY, costiTotali: cosLY, gop: ricLY - cosLY }
+  }), [data, periodo, voci])
+  const molGrafico = mesiGrafico.reduce((acc, m) => acc + m.gop, 0)
+  const ricGrafico = mesiGrafico.reduce((acc, m) => acc + m.ricaviTotali, 0)
 
   // Serie accese nel grafico principale (caselle sopra il grafico)
   const [serie, setSerie] = useState({ ric: true, cos: true, gop: true, ly: true })
@@ -301,10 +358,8 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
         className="fo__main-card"
         index={0}
         title={`Ricavi, costi e margine · ${annoGrafico}`}
-        subtitle={periodo === 'ly'
-          ? 'Anno precedente, mese per mese'
-          : 'Mese per mese, con il margine operativo lordo'}
-        badge={fmtEurK(periodo === 'ly' ? kpi.gopLY : kpi.gop)}
+        subtitle={`${periodo === 'ly' ? 'Anno precedente, mese per mese' : 'Mese per mese, con il margine operativo lordo'}${selezioneParziale ? ' · voci scelte' : ''}`}
+        badge={fmtEurK(molGrafico)}
         actions={vista === 'trend' ? (
           <VistaSwitch
             value={periodo}
@@ -314,8 +369,8 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
           />
         ) : undefined}
         legend={[
-          { key: 'ric', name: 'Ricavi', color: series(0), off: !serie.ric },
           { key: 'cos', name: 'Costi', color: series(5), off: !serie.cos },
+          { key: 'ric', name: 'Ricavi', color: series(0), off: !serie.ric },
           { key: 'gop', name: 'MOL', color: series(4), off: !serie.gop },
           ...(trendLY ? [{ key: 'ly', name: `${data.anno - 1}`, color: CHART.inkMuted, dashed: true }] : []),
         ]}
@@ -333,8 +388,8 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
         {vista === 'trend' ? (
           <div className="fo__trend">
           <div className="fo__serie" role="group" aria-label="Serie mostrate nel grafico">
-            <CheckboxField name="fo-ric" label="Ricavi" checked={serie.ric} onChange={() => flip('ric')} />
             <CheckboxField name="fo-cos" label="Costi" checked={serie.cos} onChange={() => flip('cos')} />
+            <CheckboxField name="fo-ric" label="Ricavi" checked={serie.ric} onChange={() => flip('ric')} />
             <CheckboxField name="fo-gop" label="MOL" checked={serie.gop} onChange={() => flip('gop')} />
             <CheckboxField
               name="fo-ly" label={`Trend ${data.anno - 1}`}
@@ -452,36 +507,27 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
         </div>
       )}
 
-      {/* ── Margine per reparto ───────────────────────────────────────────── */}
+      {/* ── Margine per reparto: voci del grafico principale ─────────────── */}
       <ChartCard
         className="fo__rep"
         index={1}
         title="Margine per reparto"
-        subtitle="Ricavi meno costi diretti, reparto per reparto"
-        footer={`Costi indistribuiti dell'anno: ${fmtEurK(data.mesi.reduce((s, m) => s + m.costiIndistribuiti, 0))}`}
+        subtitle="Clic su una voce per includerla o escluderla dal grafico"
+        actions={selezioneParziale ? (
+          <button type="button" className="sib-btn sib-btn--ghost fo__rep-reset" onClick={() => setVoci(new Set(tutteLeVoci))}>
+            <i className="fa-solid fa-rotate-left" aria-hidden="true" />Tutto
+          </button>
+        ) : undefined}
+        footer={`MOL ${selezioneParziale ? 'della selezione' : periodo === 'ly' ? String(data.anno - 1) : String(data.anno)}: ${fmtEurK(molGrafico)} · ${fmtPct(ricGrafico ? (molGrafico / ricGrafico) * 100 : 0, 0)} dei ricavi`}
       >
-        <ul className="fo__reparti">
-          {data.reparti.map((r) => (
-            <li className="fo__reparto" key={r.key}>
-              <span className="fo__reparto-top">
-                <span className="fo__reparto-lbl">{r.label}</span>
-                <span className="fo__reparto-val">{fmtEurK(r.margine)}</span>
-                <span className="fo__reparto-pct">{fmtPct(r.marginePct, 0)}</span>
-              </span>
-              {/* Barra di margine: la quota piena è il margine sul ricavo del reparto */}
-              <span className="fo__reparto-bar">
-                <span
-                  className="fo__reparto-fill"
-                  /* --w = marginalità del reparto (valore runtime) */
-                  style={{ ['--w' as any]: `${Math.max(0, Math.min(100, r.marginePct))}%` }}
-                />
-              </span>
-              <span className="fo__reparto-meta">
-                ricavi {fmtEurK(r.ricavi)} · costi diretti {fmtEurK(r.costi)}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div className="fo__rep-tree">
+          <BiBarTree
+            roots={albero}
+            selected={voci}
+            onChange={setVoci}
+            format={fmtEurK}
+          />
+        </div>
       </ChartCard>
 
       {/* ── Costi per struttura ───────────────────────────────────────────── */}
