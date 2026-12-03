@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import {
-  Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Line,
+  Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Line, Pie, PieChart,
   ReferenceLine, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis,
 } from 'recharts'
 import { SelectField } from '../../../core/components/form'
 import Pagination from '../../../core/components/Pagination'
-import VistaSwitch from '../../../core/components/VistaSwitch'
 import ColFilters from '../../../core/components/ColFilters'
 import TruncatedText from '../../../core/components/TruncatedText'
 import {
@@ -85,43 +84,6 @@ function indicatoriSelezione(d: FinanceData, pesi: Record<string, number>) {
       personalePct: mesi.map((m) => pct(m.pers, m.ricavi)),
     },
   }
-}
-
-// Costo per camera (occupata = CostPOR, disponibile = CostPAR) sulla selezione
-// del grafico: mese per mese e voce per voce, contro l'anno precedente. `k`
-// riporta l'anno precedente sui costi LY del conto economico.
-function costoCamera(ty: FinanceData, ly: FinanceData, pesi: Record<string, number>, k: number, base: 'occ' | 'disp') {
-  const camere = (m: FinanceData['mesi'][number]) => (base === 'occ' ? m.camereVendute : m.camereDisponibili)
-  const costiMese = (m: FinanceData['mesi'][number], f: number) => m.costi.reduce((acc, c) => acc + c.valore * (pesi[c.key] ?? 0) * f, 0)
-  const mesi = ty.mesi.map((m, i) => {
-    const l = ly.mesi[i]
-    const vTY = camere(m) ? costiMese(m, 1) / camere(m) : 0
-    const vLY = l && camere(l) ? costiMese(l, k) / camere(l) : 0
-    return { label: m.label, ty: vTY, ly: vLY, pct: vLY ? ((vTY - vLY) / vLY) * 100 : 0 }
-  })
-  const camTY = ty.mesi.reduce((acc, m) => acc + camere(m), 0)
-  const camLY = ly.mesi.reduce((acc, m) => acc + camere(m), 0)
-  const voci = new Map<string, { key: string; label: string; ty: number; ly: number }>()
-  const somma = (d: FinanceData, campo: 'ty' | 'ly', f: number, cam: number) => {
-    if (!cam) return
-    for (const m of d.mesi) {
-      for (const c of m.costi) {
-        const w = pesi[c.key] ?? 0
-        if (!w) continue
-        const cur = voci.get(c.key) ?? { key: c.key, label: c.label, ty: 0, ly: 0 }
-        cur[campo] += (c.valore * w * f) / cam
-        voci.set(c.key, cur)
-      }
-    }
-  }
-  somma(ty, 'ty', 1, camTY)
-  somma(ly, 'ly', k, camLY)
-  const elenco = Array.from(voci.values())
-    .map((v) => ({ ...v, diff: v.ty - v.ly, pct: v.ly ? ((v.ty - v.ly) / v.ly) * 100 : 0 }))
-    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
-  const totTY = elenco.reduce((acc, v) => acc + v.ty, 0)
-  const totLY = elenco.reduce((acc, v) => acc + v.ly, 0)
-  return { mesi, voci: elenco, totTY, totLY, pct: totLY ? ((totTY - totLY) / totLY) * 100 : 0 }
 }
 
 export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: string) => void }) {
@@ -269,25 +231,16 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
     }
   }, [dataLY, pesiSel, kpi])
 
-  // Tab Camera: CostPOR (per camera occupata) o CostPAR (per camera disponibile)
-  const [baseCamera, setBaseCamera] = useState<'occ' | 'disp'>('occ')
-  const camera = useMemo(() => {
-    const tutte: Record<string, number> = {}
-    FAMIGLIE_COSTO.forEach((f) => f.voci.forEach((v) => { tutte[v] = 1 }))
-    const pieno = indicatoriSelezione(dataLY, tutte).costi
-    const k = pieno ? kpi.costiLY / pieno : 1
-    return costoCamera(data, dataLY, pesiSel, k, baseCamera)
-  }, [data, dataLY, pesiSel, kpi, baseCamera])
-  const siglaCamera = baseCamera === 'occ' ? 'CostPOR' : 'CostPAR'
-
-  // Card in basso a sinistra: costo per camera oppure istogramma delle
-  // strutture (si apre da solo quando con l'imbuto se ne scelgono due o più)
-  const [camVista, setCamVista] = useState<'camera' | 'strutture'>('camera')
-  useEffect(() => { if (strSel.length >= 2) setCamVista('strutture') }, [strSel.length])
+  // Card Costo per camera Hotel: istogramma del costo camera per struttura
+  // Imbuto della card: strutture da mettere a confronto (vuoto = quelle
+  // scelte in alto, o tutte)
+  const [camStr, setCamStr] = useState<string[]>([])
+  const [camStrOpen, setCamStrOpen] = useState<string | null>(null)
   const costiStrutture = useMemo(() => {
     const tutte: Record<string, number> = {}
     FAMIGLIE_COSTO.forEach((f) => f.voci.forEach((v) => { tutte[v] = 1 }))
-    const ids = strSel.length ? strSel : data.strutture.map((x) => x.id)
+    const daCard = data.strutture.filter((x) => camStr.includes(x.nome)).map((x) => x.id)
+    const ids = daCard.length ? daCard : strSel.length >= 2 ? strSel : data.strutture.map((x) => x.id)
     return ids.map((id) => {
       const ty = buildFinance(anno, id)
       const ly = buildFinance(anno - 1, id)
@@ -329,7 +282,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
         voci,
       }
     })
-  }, [strSel, data.strutture, anno, pesiSel])
+  }, [strSel, camStr, data.strutture, anno, pesiSel])
   // Struttura aperta nel dettaglio (clic sulla sua barra); default la prima
   const [strDett, setStrDett] = useState<number | null>(null)
   const dettaglio = costiStrutture.find((x) => x.id === strDett) ?? costiStrutture[0]
@@ -714,75 +667,66 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
       </div>
       {stampa.menu}
 
-      {/* ── Costo per camera Hotel / Costi per struttura ──────────────────── */}
+      {/* ── Costo per camera Hotel: istogramma per struttura ──────────────── */}
       <ChartCard
         className="ca__cam"
         index={1}
-        title={camVista === 'strutture' ? `Costi per struttura · ${data.anno} e ${data.anno - 1}` : `Costo per camera Hotel · andamento ${siglaCamera}`}
-        subtitle={camVista === 'strutture'
-          ? `${strSel.length ? 'Strutture scelte con l\'imbuto' : 'Tutte le strutture'}${selParziale ? ', voci accese nel grafico Costi per mese' : ''}`
-          : baseCamera === 'occ'
-            ? 'CostPOR: costi diviso camere occupate, mese per mese contro il LY'
-            : 'CostPAR: costi diviso camere disponibili, mese per mese contro il LY'}
-        legend={camVista === 'strutture' ? [
-          { key: 'ty', name: String(data.anno), color: series(5) },
-          { key: 'ly', name: `LY ${data.anno - 1}`, color: CHART.ly },
-        ] : [
+        title={`Costo per camera Hotel · ${data.anno}`}
+        subtitle={`Costo per camera occupata di ogni struttura, contro il ${data.anno - 1}${selParziale ? ' · voci accese nel grafico Costi per mese' : ''}`}
+        legend={[
           { key: 'ty', name: String(data.anno), color: series(0) },
           { key: 'ly', name: `LY ${data.anno - 1}`, color: CHART.ly },
         ]}
-        actions={camVista === 'camera' ? (
-          <VistaSwitch
-            value={baseCamera}
-            onChange={setBaseCamera}
-            ariaLabel="Costo per camera occupata o disponibile"
-            options={[
-              { value: 'occ', label: 'CostPOR', icon: 'fa-bed' },
-              { value: 'disp', label: 'CostPAR', icon: 'fa-building' },
-            ]}
-          />
-        ) : undefined}
-        rail={(
-          <BiVerticalTabs
-            tabs={[
-              { id: 'camera', label: 'Camera' },
-              { id: 'strutture', label: 'Strutture' },
-            ]}
-            active={camVista}
-            onChange={(id) => setCamVista(id as 'camera' | 'strutture')}
-          />
+        actions={(
+          <span className="bi-print__skip">
+            <ColFilters
+              colKey="camstr" label="strutture"
+              cfg={{ options: data.strutture.map((x) => x.nome) }}
+              text={{}} multi={{ camstr: camStr }}
+              sort={null} open={camStrOpen} onOpen={setCamStrOpen}
+              onText={() => {}} onToggleSort={() => {}}
+              onToggleMulti={(_, nome) => setCamStr((v) => (v.includes(nome) ? v.filter((x) => x !== nome) : [...v, nome]))}
+            />
+          </span>
         )}
-        footer={camVista === 'strutture'
-          ? `Totale ${fmtEurK(costiStrutture.reduce((acc, x) => acc + x.ty, 0))} contro ${fmtEurK(costiStrutture.reduce((acc, x) => acc + x.ly, 0))} del ${data.anno - 1}. Clic su una struttura per il dettaglio del costo camera.`
-          : `${siglaCamera} dell'anno ${fmtEur(camera.totTY, 0)} contro ${fmtEur(camera.totLY, 0)} del ${data.anno - 1}. La linea è il ${data.anno - 1}; la variazione di ogni mese è nel tooltip.`}
+        footer={dettaglio
+          ? `Clic su una struttura per il dettaglio del costo camera. Media ${fmtEur(costiStrutture.reduce((acc, x) => acc + x.cameraTY, 0) / Math.max(1, costiStrutture.length), 0)} per camera.`
+          : undefined}
       >
-        {camVista === 'strutture' ? (
-          <div className="ca__str-body">
+        <div className="ca__str-body">
           <div className="ca__chart">
             <ResponsiveContainer width="100%" height="100%">
-              {/* Istogramma: per ogni struttura il costo dell'anno accanto a quello LY */}
-              <BarChart
-                data={costiStrutture} margin={{ top: 18, right: 8, left: -4, bottom: 0 }} barGap={3} barCategoryGap="28%"
-                onClick={(st: any) => {
-                  const i = st?.activeTooltipIndex
-                  const r = typeof i === 'number' || typeof i === 'string' ? costiStrutture[Number(i)] : undefined
-                  if (r) setStrDett(r.id)
-                }}
+              {/* Barre = costo camera dell'anno (valore dentro), linea = LY */}
+              <ComposedChart
+                data={costiStrutture} margin={{ top: 16, right: 12, left: -8, bottom: 0 }} barCategoryGap="30%"
+                accessibilityLayer={false}
               >
                 <CartesianGrid {...gridProps} />
                 <XAxis dataKey="nome" {...xAxisProps} interval={0} />
-                <YAxis {...yAxisProps} tickFormatter={fmtAxisNum} />
+                <YAxis {...yAxisProps} tickFormatter={fmtAxisNum} width={40} />
                 <RTooltip
                   cursor={{ fill: 'transparent' }}
-                  content={(
-                    <ChartTooltip
-                      names={{ ty: `Costi ${data.anno}`, ly: `Costi ${data.anno - 1}` }}
-                      format={(v) => fmtEur(v, 0)}
-                    />
-                  )}
+                  content={({ active, payload, label }: any) => {
+                    const m = payload?.[0]?.payload
+                    if (!active || !m) return null
+                    const pct = m.cameraLY ? ((m.cameraTY - m.cameraLY) / m.cameraLY) * 100 : 0
+                    return (
+                      <ChartTooltip
+                        active
+                        label={label}
+                        payload={[
+                          { dataKey: 'cameraTY', name: `Costo camera ${data.anno}`, value: m.cameraTY, color: series(0) },
+                          { dataKey: 'cameraLY', name: `Costo camera ${data.anno - 1}`, value: m.cameraLY, color: CHART.ly },
+                        ]}
+                        format={(v) => fmtEur(v, 0)}
+                        footer={`${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct).toLocaleString('it-IT', { maximumFractionDigits: 1 })}% sul ${data.anno - 1}`}
+                      />
+                    )
+                  }}
                 />
                 <Bar
-                  dataKey="ty" fill={series(5)} radius={[3, 3, 0, 0]} maxBarSize={34} cursor="pointer"
+                  dataKey="cameraTY" fill={series(0)} radius={[3, 3, 0, 0]} maxBarSize={44} cursor="pointer"
+                  onClick={(_: unknown, i: number) => { const r = costiStrutture[i]; if (r) setStrDett(r.id) }}
                   isAnimationActive={!still}
                   animationDuration={ANIM.duration} animationEasing={ANIM.easing}
                 >
@@ -790,29 +734,30 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
                     <Cell key={x.id} fillOpacity={dettaglio && x.id !== dettaglio.id ? 0.45 : 1} />
                   ))}
                   <LabelList
-                    dataKey="delta"
-                    position="top"
-                    content={({ x, y, width, value }: any) => (
+                    dataKey="cameraTY"
+                    content={({ x, y, width, height, value, index }: any) => (Number(height) > 18 ? (
                       <text
-                        x={Number(x) + Number(width) / 2} y={Number(y) - 5}
-                        textAnchor="middle" fontSize={10} fontWeight={700}
-                        fill={value > 0 ? CHART.bad : CHART.good}
+                        x={Number(x) + Number(width) / 2} y={Number(y) + Number(height) / 2 + 4}
+                        textAnchor="middle" fontSize={11} fontWeight={700} pointerEvents="none"
+                        fill={dettaglio && costiStrutture[index]?.id !== dettaglio.id ? CHART.ink : CHART.surface}
                       >
-                        {`${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toLocaleString('it-IT', { maximumFractionDigits: 1 })}%`}
+                        {fmtEur(value, 0)}
                       </text>
-                    )}
+                    ) : null)}
                   />
                 </Bar>
-                <Bar
-                  dataKey="ly" fill={CHART.ly} radius={[3, 3, 0, 0]} maxBarSize={34}
+                <Line
+                  type="linear" dataKey="cameraLY" stroke={CHART.ly} strokeWidth={2}
+                  dot={{ r: 3.5, fill: CHART.ly, stroke: CHART.surface, strokeWidth: 1.5 }}
+                  activeDot={{ r: 4.5 }}
                   isAnimationActive={!still} animationBegin={ANIM.begin(1)}
                   animationDuration={ANIM.duration} animationEasing={ANIM.easing}
                 />
-              </BarChart>
+              </ComposedChart>
             </ResponsiveContainer>
           </div>
           {dettaglio && (
-            // Dettaglio della struttura: costo per camera e voci che lo spostano
+            // Dettaglio della struttura: voci del costo camera e variazione % sul LY
             <div className="ca__dett" aria-live="polite">
               <div className="ca__dett-head">
                 <span className="ca__dett-nome">{dettaglio.nome}</span>
@@ -823,104 +768,23 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
                 </span>
               </div>
               <ul className="ca__dett-list">
-                {dettaglio.voci.map((v) => (
-                  <li key={v.key} className="ca__dett-row">
-                    <TruncatedText text={v.label} className="ca__dett-lbl" />
-                    <span className="ca__dett-val">{fmtEur(v.ty, 1)}</span>
-                    <span className={`ca__dett-diff ${v.diff > 0.05 ? 'ca__dett-diff--up' : v.diff < -0.05 ? 'ca__dett-diff--down' : ''}`}>
-                      <i className={`fa-solid ${v.diff > 0.05 ? 'fa-arrow-up' : v.diff < -0.05 ? 'fa-arrow-down' : 'fa-minus'}`} aria-hidden="true" />
-                      {`${v.diff > 0 ? '+' : v.diff < 0 ? '−' : ''}${fmtEur(Math.abs(v.diff), 1)}`}
-                    </span>
-                  </li>
-                ))}
+                {dettaglio.voci.map((v) => {
+                  const pct = v.ly ? ((v.ty - v.ly) / v.ly) * 100 : 0
+                  return (
+                    <li key={v.key} className="ca__dett-row">
+                      <TruncatedText text={v.label} className="ca__dett-lbl" />
+                      <span className="ca__dett-val">{fmtEur(v.ty, 1)}</span>
+                      <span className={`ca__dett-diff ${pct > 0.05 ? 'ca__dett-diff--up' : pct < -0.05 ? 'ca__dett-diff--down' : ''}`}>
+                        <i className={`fa-solid ${pct > 0.05 ? 'fa-arrow-up' : pct < -0.05 ? 'fa-arrow-down' : 'fa-minus'}`} aria-hidden="true" />
+                        {`${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct).toLocaleString('it-IT', { maximumFractionDigits: 1 })}%`}
+                      </span>
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           )}
-          </div>
-        ) : (
-          <div className="ca__cam-body">
-            {/* Andamento: istogramma mese per mese dell'anno in corso, con la
-                linea del LY sopra (come nello schizzo) */}
-            <div className="ca__chart">
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={camera.mesi} margin={{ top: 16, right: 8, left: -8, bottom: 0 }} barCategoryGap="22%">
-                  <CartesianGrid {...gridProps} />
-                  <XAxis dataKey="label" {...xAxisProps} interval={0} />
-                  <YAxis {...yAxisProps} tickFormatter={fmtAxisNum} width={40} />
-                  <RTooltip
-                    cursor={{ fill: 'transparent' }}
-                    content={({ active, payload, label }: any) => {
-                      const m = payload?.[0]?.payload
-                      if (!active || !m) return null
-                      return (
-                        <ChartTooltip
-                          active
-                          label={label}
-                          payload={[
-                            { dataKey: 'ty', name: `${siglaCamera} ${data.anno}`, value: m.ty, color: series(0) },
-                            { dataKey: 'ly', name: `${siglaCamera} ${data.anno - 1}`, value: m.ly, color: CHART.ly },
-                          ]}
-                          format={(v) => fmtEur(v, 0)}
-                          footer={`${m.pct > 0 ? '+' : m.pct < 0 ? '−' : ''}${Math.abs(m.pct).toLocaleString('it-IT', { maximumFractionDigits: 1 })}% sul ${data.anno - 1}`}
-                        />
-                      )
-                    }}
-                  />
-                  {/* Barre = anno in corso, col valore scritto dentro */}
-                  <Bar
-                    dataKey="ty" fill={series(0)} radius={[3, 3, 0, 0]} maxBarSize={30}
-                    isAnimationActive={!still}
-                    animationDuration={ANIM.duration} animationEasing={ANIM.easing}
-                  >
-                    <LabelList
-                      dataKey="ty"
-                      position="insideTop"
-                      content={({ x, y, width, height, value }: any) => (Number(height) > 18 ? (
-                        <text
-                          x={Number(x) + Number(width) / 2} y={Number(y) + Number(height) / 2 + 3}
-                          textAnchor="middle" fontSize={9} fontWeight={700} fill="#fff"
-                        >
-                          {Math.round(value)}
-                        </text>
-                      ) : null)}
-                    />
-                  </Bar>
-                  {/* Linea = LY, coi punti sopra ogni mese */}
-                  <Line
-                    type="monotone" dataKey="ly" stroke={CHART.ly} strokeWidth={2}
-                    dot={{ r: 3, fill: CHART.ly, stroke: CHART.surface, strokeWidth: 1.5 }}
-                    activeDot={{ r: 4 }}
-                    isAnimationActive={!still} animationBegin={ANIM.begin(1)}
-                    animationDuration={ANIM.duration} animationEasing={ANIM.easing}
-                  />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-            {/* Dettaglio: voce per voce, quanto vale per camera e come è cambiata */}
-            <div className="ca__dett">
-              <div className="ca__dett-head">
-                <span className="ca__dett-nome">Dettaglio {siglaCamera}</span>
-                <span className="ca__dett-cam">
-                  <strong>{fmtEur(camera.totTY, 0)}</strong>
-                  <DeltaBadge value={camera.pct} invert size="sm" />
-                  <span className="ca__dett-ly">LY {fmtEur(camera.totLY, 0)}</span>
-                </span>
-              </div>
-              <ul className="ca__dett-list">
-                {camera.voci.map((v) => (
-                  <li key={v.key} className="ca__dett-row">
-                    <TruncatedText text={v.label} className="ca__dett-lbl" />
-                    <span className="ca__dett-val">{fmtEur(v.ty, 1)}</span>
-                    <span className={`ca__dett-diff ${v.pct > 0.05 ? 'ca__dett-diff--up' : v.pct < -0.05 ? 'ca__dett-diff--down' : ''}`}>
-                      <i className={`fa-solid ${v.pct > 0.05 ? 'fa-arrow-up' : v.pct < -0.05 ? 'fa-arrow-down' : 'fa-minus'}`} aria-hidden="true" />
-                      {`${v.pct > 0 ? '+' : v.pct < 0 ? '−' : ''}${Math.abs(v.pct).toLocaleString('it-IT', { maximumFractionDigits: 1 })}%`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        )}
+        </div>
       </ChartCard>
 
       {/* ── Scostamento dal budget ───────────────────────────────────────── */}
@@ -966,36 +830,66 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
         </div>
       </ChartCard>
 
-      {/* ── Centri di costo ──────────────────────────────────────────────── */}
+      {/* ── CostPOR e CostPAR ────────────────────────────────────────────── */}
       <ChartCard
         className="ca__centri"
         index={3}
-        title="Per centro di costo"
-        subtitle="Quanto pesano sui ricavi che il reparto genera"
+        title="CostPOR e CostPAR"
+        subtitle={`Parte fissa e variabile, contro il LY${selParziale ? ' · voci accese' : ''}`}
+        legend={[
+          { key: 'fis', name: 'Fisso', color: series(0) },
+          { key: 'var', name: 'Variabile', color: series(4) },
+        ]}
       >
-        <ul className="ca__reparti">
-          {kpi.centri.map((c) => (
-            <li className="ca__reparto" key={c.key}>
-              <span className="ca__reparto-top">
-                <TruncatedText text={c.label} className="ca__reparto-lbl" />
-                <span className="ca__reparto-val">{fmtEurK(c.valore)}</span>
-                <span className="ca__reparto-pct">{fmtPct(c.incidenza, 0)}</span>
-              </span>
-              {/* Barra = incidenza del costo sui ricavi del centro: oltre il 100%
-                  il reparto costa più di quanto porta. */}
-              <span className="ca__reparto-bar">
-                <span
-                  className="ca__reparto-fill"
-                  /* --w = incidenza sui ricavi del centro (valore runtime) */
-                  style={{ ['--w' as any]: `${Math.max(0, Math.min(100, c.incidenza))}%` }}
-                />
-              </span>
-              <span className="ca__reparto-meta">
-                ricavi {fmtEurK(c.ricavi)} · {fmtPct(c.quota, 0)} dei costi totali
-              </span>
-            </li>
-          ))}
-        </ul>
+        {/* CostPOR e CostPAR: costo per camera occupata e per camera disponibile,
+            ciascuno diviso in parte fissa e variabile, con il valore LY */}
+          <div className="ca__ring-pair">
+            {[
+              { key: 'por', sigla: 'CostPOR', nome: 'per camera occupata', tot: sel.perCamera, fissi: sel.perCameraFissi, ly: selLY.perCamera },
+              { key: 'par', sigla: 'CostPAR', nome: 'per camera disponibile', tot: sel.perDisp, fissi: sel.perDispFissi, ly: selLY.perDisp },
+            ].map((r) => (
+              <div className="ca__ring" key={r.key}>
+                <span className="ca__ring-sigla">{r.sigla}</span>
+                <div className="ca__ring-chart">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart accessibilityLayer={false}>
+                      <Pie
+                        data={[
+                          { k: 'Fisso', v: Math.max(0, r.fissi) },
+                          { k: 'Variabile', v: Math.max(0, r.tot - r.fissi) },
+                        ]}
+                        dataKey="v" nameKey="k" innerRadius="74%" outerRadius="97%"
+                        startAngle={90} endAngle={-270} paddingAngle={2}
+                        stroke={CHART.surface} strokeWidth={2}
+                        isAnimationActive={!still}
+                        animationDuration={ANIM.duration} animationEasing={ANIM.easing}
+                      >
+                        <Cell fill={series(0)} />
+                        <Cell fill={series(4)} />
+                      </Pie>
+                      <RTooltip
+                        content={({ active, payload }: any) => (active && payload?.length ? (
+                          <ChartTooltip
+                            active
+                            label={`${r.sigla} · ${payload[0].name}`}
+                            payload={[{ dataKey: 'v', name: payload[0].name, value: payload[0].value, color: payload[0].payload.fill }]}
+                            format={(v) => fmtEur(v, 1)}
+                            footer={`${fmtPct(r.tot ? (payload[0].value / r.tot) * 100 : 0, 0)} del ${r.sigla}`}
+                          />
+                        ) : null)}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <span className="ca__ring-center">
+                    <strong>{fmtEur(r.tot, 0)}</strong>
+                    <DeltaBadge value={r.ly ? ((r.tot - r.ly) / r.ly) * 100 : 0} invert size="sm" />
+                    <span className="ca__ring-ly">LY {fmtEur(r.ly, 0)}</span>
+                  </span>
+                </div>
+                <span className="ca__ring-nome">{r.nome}</span>
+              </div>
+            ))}
+          </div>
       </ChartCard>
     </BiPage>
   )
