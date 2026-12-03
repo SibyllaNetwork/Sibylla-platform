@@ -9,6 +9,7 @@ import { bookingStore } from '../../../../core/bookingStore';
 import DettaglioCamereModal from './DettaglioCamereModal';
 import GestisciDateModal from './GestisciDateModal';
 import SpostaPrenModal from './SpostaPrenModal';
+import LogPrenotazioneModal from './LogPrenotazioneModal';
 import Modal from '../../../../core/components/Modal';
 import './PrenContextMenu.sass';
 
@@ -24,7 +25,7 @@ interface Props {
   onClose    : () => void;
 }
 
-type View = 'menu' | 'sposta' | 'date' | 'dettaglio' | 'annulla';
+type View = 'menu' | 'sposta' | 'date' | 'dettaglio' | 'log' | 'annulla';
 
 const PrenContextMenu: React.FC<Props> = ({
   pren, x, y, struttura, navigate, onParcheggio, onClona, onCheckIn, onClose,
@@ -65,6 +66,7 @@ const PrenContextMenu: React.FC<Props> = ({
     { key: 'clona',      icon: 'fa-clone',              label: 'Clona',               run: () => { onClona(pren.id); onClose(); } },
     { key: 'modifica',   icon: 'fa-pen',                label: 'Modifica',            run: () => { if (navigate) { bookingStore.editing = pren; navigate('nuova-prenotazione'); } onClose(); } },
     { key: 'visualizza', icon: 'fa-eye',                label: 'Visualizza',          run: () => setView('dettaglio') },
+    { key: 'log',        icon: 'fa-clock-rotate-left',  label: 'Log prenotazione',    run: () => setView('log') },
     { key: 'checkin',    icon: 'fa-right-to-bracket',   label: 'Check-in',            run: () => { onCheckIn(pren.id); onClose(); } },
   ];
 
@@ -94,6 +96,7 @@ const PrenContextMenu: React.FC<Props> = ({
       <SpostaPrenModal    open={view === 'sposta'} pren={pren} onClose={onClose} onConfirm={() => {}} />
       <GestisciDateModal  open={view === 'date'}   pren={pren} onClose={onClose} onConfirm={() => {}} />
       <DettaglioCamereModal open={view === 'dettaglio'} pren={pren} struttura={struttura} onClose={onClose} />
+      <LogPrenotazioneModal open={view === 'log'} pren={pren} onClose={onClose} />
       {view === 'annulla' && (
         <Modal open onClose={onClose} title={`Annulla prenotazione N.${pren.booking}`} size="sm">
           <div className="annulla-pren">

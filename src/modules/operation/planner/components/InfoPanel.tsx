@@ -7,6 +7,7 @@ import DettaglioCamereModal from './DettaglioCamereModal';
 import ModificaPrenModal from './ModificaPrenModal';
 import GestisciDateModal from './GestisciDateModal';
 import SpostaPrenModal from './SpostaPrenModal';
+import LogPrenotazioneModal from './LogPrenotazioneModal';
 import Modal from '../../../../core/components/Modal';
 import { bookingStore } from '../../../../core/bookingStore';
 
@@ -28,7 +29,7 @@ const STATO_LABEL: Record<string, string> = {
 
 const dm = (s: string) => { const d = parseDt(s); return `${d.getDate()} ${MO[d.getMonth()].toLowerCase()}`; };
 
-type ModalKey = null | 'dettaglio' | 'modifica' | 'date' | 'sposta' | 'annulla';
+type ModalKey = null | 'dettaglio' | 'modifica' | 'date' | 'sposta' | 'log' | 'annulla';
 
 const PendCard: React.FC<{ title: string; count: number; items: PrenPendente[]; onOpen: () => void }> = ({ title, count, items, onOpen }) => (
   <div className="info-panel__card">
@@ -53,6 +54,7 @@ const ACT = [
   { key: 'modifica', icon: 'fa-pen',                    label: 'Modifica prenotazione' },
   { key: 'date',     icon: 'fa-calendar',               label: 'Gestisci date' },
   { key: 'sposta',   icon: 'fa-arrow-right-arrow-left', label: 'Sposta prenotazione' },
+  { key: 'log',      icon: 'fa-clock-rotate-left',      label: 'Log prenotazione' },
   { key: 'annulla',  icon: 'fa-trash',                  label: 'Annulla prenotazione' },
 ] as const;
 
@@ -153,6 +155,7 @@ const InfoPanel: React.FC<Props> = ({ selected, struttura, pendingDa, pendingAl,
       <ModificaPrenModal   open={modal === 'modifica'}  pren={selected} onClose={() => setModal(null)} />
       <GestisciDateModal   open={modal === 'date'}      pren={selected} onClose={() => setModal(null)} onConfirm={() => {}} />
       <SpostaPrenModal     open={modal === 'sposta'}    pren={selected} onClose={() => setModal(null)} onConfirm={() => {}} />
+      <LogPrenotazioneModal open={modal === 'log'}      pren={selected} onClose={() => setModal(null)} />
       {modal === 'annulla' && selected && (
         <Modal open onClose={() => setModal(null)} title={`Annulla prenotazione N.${selected.booking}`} size="sm">
           <div className="annulla-pren">

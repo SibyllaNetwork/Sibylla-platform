@@ -1456,8 +1456,13 @@
     gap: 6px
     margin-top: 12px
 
+    // 6 azioni: si stringono insieme se il pannello è stretto
+    > .action-buttons__item
+      flex: 0 1 34px
+      min-width: 0
+
   &__act-btn
-    width: 34px
+    width: 100%
     height: 34px
     border-radius: $radius-md
     border: none
