@@ -51,6 +51,8 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
   const mock = useMemo(() => buildFinance(anno, strutturaId), [anno, strutturaId])
   const data: FinanceData = useMemo(() => ({ ...mock, ...(remoto ?? {}) }), [mock, remoto])
   const kpi = useMemo(() => computeFinanceKpi(data), [data])
+  // Mesi delle curve nelle card (con l'anno, per il valore sotto il mouse)
+  const mesiSpark = useMemo(() => kpi.sparkMesi.map((m) => `${m} ${data.anno}`), [kpi, data.anno])
   const bep = useMemo(() => computeBep(data.mesi), [data])
 
   useEffect(() => {
@@ -247,34 +249,44 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
         <KpiTile
           label="Ricavi totali" icon="fa-sack-dollar" slot={0} index={0}
           value={kpi.ricavi} format={(n) => fmtEurK(n)}
-          delta={kpi.deltaRicavi} spark={kpi.sparkRicavi}
+          delta={kpi.deltaRicavi} spark={kpi.sparkRicavi} sparkLabels={mesiSpark}
           sparkVariant="background"
           compare={{ label: 'LY', value: kpi.ricaviLY }}
-          info={`Ricavi di tutti i reparti (camere, food & beverage, altri servizi) nell'anno selezionato, a confronto con il ${data.anno - 1}: LY è il totale dell'anno precedente e la variazione è calcolata su quello; la curva di sfondo è l'andamento mese per mese.`}
+          onClick={() => navigate('sales-overview')} clickHint="Sales overview"
+          info={`Ricavi di tutti i reparti (camere, food & beverage, altri servizi) nell'anno selezionato, a confronto con il ${data.anno - 1}: LY è il totale dell'anno precedente e la variazione è calcolata su quello. La curva è l'andamento mese per mese: passaci sopra col mouse per leggere il valore di ogni mese. Clic sul riquadro per aprire Sales overview.`}
         />
         <KpiTile
           label="Costi totali" icon="fa-scissors" slot={5} index={1}
           value={kpi.costi} format={(n) => fmtEurK(n)}
-          delta={kpi.deltaCosti} invertDelta spark={kpi.sparkCosti}
+          delta={kpi.deltaCosti} invertDelta spark={kpi.sparkCosti} sparkLabels={mesiSpark}
           sparkVariant="background"
           compare={{ label: 'LY', value: kpi.costiLY }}
-          info={`Costi diretti di reparto più i costi indistribuiti (amministrazione, marketing, energia, struttura), a confronto con il ${data.anno - 1}: LY è il totale dell'anno precedente; un aumento dei costi è segnato in rosso. La curva di sfondo è l'andamento mese per mese.`}
+          onClick={() => navigate('cost-analysis')} clickHint="Cost analysis"
+          info={`Costi diretti di reparto più i costi indistribuiti (amministrazione, marketing, energia, struttura), a confronto con il ${data.anno - 1}: LY è il totale dell'anno precedente; un aumento dei costi è segnato in rosso. Passa col mouse sulla curva per il valore di ogni mese. Clic sul riquadro per aprire Cost analysis.`}
         />
         <KpiTile
           label="MOL" icon="fa-chart-pie" slot={4} index={2}
           value={kpi.gop} format={(n) => fmtEurK(n)}
-          delta={kpi.deltaGop} spark={kpi.sparkGop} sparkVariant="background"
-          info="Margine operativo lordo: ricavi totali meno tutti i costi operativi."
+          delta={kpi.deltaGop} spark={kpi.sparkGop} sparkLabels={mesiSpark}
+          sparkVariant="background"
+          compare={{ label: 'LY', value: kpi.gopLY }}
+          info={`Margine operativo lordo: ricavi totali meno tutti i costi operativi, a confronto con il ${data.anno - 1} (LY). Passa col mouse sulla curva per il valore di ogni mese.`}
         />
         <KpiTile
           label="Marginalità" icon="fa-percent" slot={3} index={3}
           value={kpi.gopPct} format={(n) => fmtPct(n)}
-          info="MOL diviso ricavi totali: quanta parte del ricavo resta dopo i costi operativi."
+          delta={kpi.deltaGopPct} deltaSuffix=" pt" spark={kpi.sparkGopPct} sparkLabels={mesiSpark}
+          sparkVariant="background"
+          compare={{ label: 'LY', value: kpi.gopPctLY }}
+          info={`MOL diviso ricavi totali: quanta parte del ricavo resta dopo i costi operativi. La variazione è in punti percentuali sul ${data.anno - 1} (LY). Passa col mouse sulla curva per la marginalità di ogni mese.`}
         />
         <KpiTile
           label="GOPPAR" icon="fa-bed" slot={6} index={4}
           value={kpi.goppar} format={(n) => fmtEur(n, 0)}
-          info="MOL (GOP) per camera disponibile: il margine misurato sulla capacità della struttura."
+          delta={kpi.deltaGoppar} spark={kpi.sparkGoppar} sparkLabels={mesiSpark}
+          sparkVariant="background"
+          compare={{ label: 'LY', value: kpi.gopparLY }}
+          info={`MOL per camera disponibile: il margine misurato sulla capacità della struttura, a confronto con il ${data.anno - 1} (LY, a parità di camere). Passa col mouse sulla curva per il valore di ogni mese.`}
         />
       </div>
 

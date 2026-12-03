@@ -88,27 +88,107 @@
     flex: none
 
   // ── Variante con l'andamento come sfondo del riquadro ─────────────────────
-  // La curva parte dal basso a sinistra e corre lungo tutto il riquadro, dietro
-  // valore, variazione e confronto; la sfumatura sotto la curva tiene leggibili
-  // i numeri.
+  // La curva corre lungo tutto il riquadro dietro i numeri, ma sfuma verso
+  // sinistra (dove stanno valore e confronto) con una maschera orizzontale:
+  // piena a destra, quasi trasparente sotto i testi. Il pallino segna il dato
+  // più recente; passando il mouse sulla curva il riquadro mostra il valore
+  // del mese sotto il cursore.
   &__spark-bg
     position: absolute
-    inset: 28px 0 0
-    pointer-events: none
-    opacity: 0.85
+    inset: 30px 0 0
+    -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.22) 30%, rgba(0, 0, 0, 0.75) 58%, #000 78%)
+    mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.22) 30%, rgba(0, 0, 0, 0.75) 58%, #000 78%)
+    transition: opacity 200ms ease
 
   &--spark-bg
-    .kpi-tile__head,
-    .kpi-tile__body
+    padding: 11px 14px 12px
+    background: radial-gradient(120% 140% at 100% 100%, color-mix(in srgb, var(--kpi-c, var(--chart-1)) 7%, transparent) 0%, transparent 62%), var(--color-surface)
+    transition: border-color 160ms ease, box-shadow 200ms ease
+
+    &:hover
+      box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--kpi-c, var(--chart-1)) 55%, transparent)
+
+    .kpi-tile__head
       position: relative
       z-index: 1
 
+    // Il corpo lascia passare il mouse alla curva sottostante
     .kpi-tile__body
+      position: relative
+      z-index: 1
       flex: 1
       align-items: flex-end
+      pointer-events: none
 
     .kpi-tile__val
+      font-size: 22px
+      letter-spacing: -0.01em
+      text-shadow: 0 0 8px var(--color-surface), 0 0 2px var(--color-surface)
+
+    .kpi-tile__sub
       text-shadow: 0 0 6px var(--color-surface)
+
+  // Mouse sulla curva: il valore diventa quello del mese, nel colore dello slot
+  &--scrub
+    .kpi-tile__val
+      color: var(--kpi-c, var(--chart-1))
+
+  // Mese del punto sotto il cursore
+  &__point
+    display: inline-flex
+    align-items: center
+    gap: 5px
+    font-family: var(--font-body)
+    font-size: 11px
+    font-weight: 600
+    color: var(--color-text)
+    white-space: nowrap
+
+    i
+      font-size: 10px
+      color: var(--kpi-c, var(--chart-1))
+
+  // ── Riquadro cliccabile (porta alla pagina di dettaglio) ──────────────────
+  &--link
+    cursor: pointer
+
+    &:focus-visible
+      outline: 2px solid var(--kpi-c, var(--chart-1))
+      outline-offset: 2px
+
+    &:hover .kpi-tile__go,
+    &:focus-visible .kpi-tile__go
+      color: var(--kpi-c, var(--chart-1))
+
+    &:hover .kpi-tile__go-txt,
+    &:focus-visible .kpi-tile__go-txt
+      max-width: 140px
+      opacity: 1
+
+  &__go
+    display: inline-flex
+    align-items: center
+    gap: 5px
+    flex: none
+    font-family: var(--font-body)
+    font-size: 11px
+    font-weight: 600
+    color: var(--color-text-disabled)
+    transition: color 160ms ease
+
+    i
+      font-size: 11px
+      transition: transform 200ms ease
+
+  &--link:hover &__go i
+    transform: translateX(2px)
+
+  &__go-txt
+    max-width: 0
+    overflow: hidden
+    white-space: nowrap
+    opacity: 0
+    transition: max-width 240ms ease, opacity 160ms ease
 
   // Variazione e confronto sulla stessa riga, sotto il valore
   &__sub
@@ -198,8 +278,27 @@
     opacity: 1
     transform: none
 
+// Alone del dato più recente sulla curva di sfondo
+.sparkline__end-halo
+  opacity: 0.18
+  transform-box: fill-box
+  transform-origin: center
+  animation: kpi-end-pulse 2.4s ease-in-out infinite
+
+@keyframes kpi-end-pulse
+  0%, 100%
+    opacity: 0.18
+    transform: scale(1)
+  50%
+    opacity: 0.05
+    transform: scale(1.5)
+
 @media (prefers-reduced-motion: reduce)
   .kpi-tile
+    animation: none
+    transition: none
+
+  .sparkline__end-halo
     animation: none
 
     &__range-mark

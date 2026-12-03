@@ -23,6 +23,8 @@ export interface KpiTileProps {
   delta?: number
   /** Testo della variazione se diverso dal default (es. '+3,1 pt YoY'). */
   deltaLabel?: string
+  /** Suffisso della variazione (default '%'; ' pt' per le percentuali). */
+  deltaSuffix?: string
   /** Metrica dove salire è peggio (costi, cancellazioni). */
   invertDelta?: boolean
   /** Serie per il micro-andamento. */
@@ -33,21 +35,34 @@ export interface KpiTileProps {
   /** Confronto con un riferimento (es. anno precedente): valore, etichetta e,
    *  se c'è, la sua serie tratteggiata nel micro-andamento. */
   compare?: { label: string; value: number; spark?: number[] }
+  /** Etichette dei punti della serie (es. mesi): passando il mouse sulla curva
+   *  il riquadro mostra il valore del punto, con la sua etichetta. */
+  sparkLabels?: string[]
+  /** Formattatore del valore del singolo punto (default: `format`). */
+  sparkFormat?: (n: number) => string
   /** Indice dello slot categoriale usato dall'icona e dalla sparkline. */
   slot?: number
   icon?: string
   /** Testo della tooltip informativa (come si calcola, su cosa è confrontato). */
   info?: string
+  /** Rende il riquadro cliccabile (es. apre la pagina di dettaglio). */
+  onClick?: () => void
+  /** Testo dell'azione mostrato all'hover (es. 'Apri Sales overview'). */
+  clickHint?: string
   /** Posizione nella fila: sfasa ingresso e animazioni. */
   index?: number
   className?: string
 }
 
 export default function KpiTile({
-  label, value, format, delta, deltaLabel, invertDelta, spark, sparkVariant = 'inline', compare,
-  slot = 0, icon, info, index = 0, className,
+  label, value, format, delta, deltaLabel, deltaSuffix, invertDelta, spark, sparkVariant = 'inline',
+  compare, sparkLabels, sparkFormat, slot = 0, icon, info, onClick, clickHint, index = 0, className,
 }: KpiTileProps) {
   const shown = useCountUp(value)
+  // Punto della curva sotto il mouse (variante di sfondo): il riquadro ne
+  // mostra il valore al posto del totale, finché il mouse resta sulla curva.
+  const [attivo, setAttivo] = React.useState<number | null>(null)
+  const puntoAttivo = attivo !== null && spark && spark[attivo] !== undefined ? attivo : null
   const color = seriesColor(slot)
 
   // Posizione del valore dentro il proprio minimo-massimo di periodo: dice se il
@@ -66,7 +81,15 @@ export default function KpiTile({
 
   return (
     <div
-      className={clsx('kpi-tile', sfondo && 'kpi-tile--spark-bg', className)}
+      className={clsx('kpi-tile', sfondo && 'kpi-tile--spark-bg',
+        puntoAttivo !== null && 'kpi-tile--scrub', onClick && 'kpi-tile--link', className)}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-label={onClick ? clickHint ?? label : undefined}
+      onClick={onClick}
+      onKeyDown={onClick ? (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() }
+      } : undefined}
       /* --kpi-c = colore dello slot categoriale, --kpi-i = posizione per lo
          sfasamento dell'animazione d'ingresso (valori runtime, non stili) */
       style={{ ['--kpi-c' as any]: color, ['--kpi-i' as any]: index }}
@@ -76,8 +99,10 @@ export default function KpiTile({
           values={spark}
           color={color}
           height="100%"
-          fillOpacity={0.32}
+          fillOpacity={0.3}
           delay={index * 90}
+          endDot
+          onActive={sparkLabels ? setAttivo : undefined}
           className="kpi-tile__spark-bg"
         />
       )}
@@ -92,18 +117,37 @@ export default function KpiTile({
         <TruncatedText text={label} className="kpi-tile__label" />
         {info && (
           <Tooltip text={info}>
-            <i className="fa-solid fa-circle-info kpi-tile__info" aria-hidden="true" />
+            <i
+              className="fa-solid fa-circle-info kpi-tile__info"
+              aria-hidden="true"
+              onClick={onClick ? (e) => e.stopPropagation() : undefined}
+            />
           </Tooltip>
+        )}
+        {onClick && (
+          <span className="kpi-tile__go">
+            {clickHint && <span className="kpi-tile__go-txt">{clickHint}</span>}
+            <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+          </span>
         )}
       </div>
 
       <div className="kpi-tile__body">
         <div className="kpi-tile__figures">
-          <span className="kpi-tile__val">{format(shown)}</span>
-          {(delta !== undefined || compare) && (
+          <span className="kpi-tile__val">
+            {puntoAttivo !== null ? (sparkFormat ?? format)(spark![puntoAttivo]) : format(shown)}
+          </span>
+          {puntoAttivo !== null ? (
+            <span className="kpi-tile__sub">
+              <span className="kpi-tile__point">
+                <i className="fa-solid fa-calendar-day" aria-hidden="true" />
+                {sparkLabels?.[puntoAttivo]}
+              </span>
+            </span>
+          ) : (delta !== undefined || compare) && (
             <span className="kpi-tile__sub">
               {delta !== undefined && (
-                <DeltaBadge value={delta} label={deltaLabel} invert={invertDelta} size="sm" />
+                <DeltaBadge value={delta} label={deltaLabel} suffix={deltaSuffix} invert={invertDelta} size="sm" />
               )}
               {compare && (
                 <span className="kpi-tile__cmp">

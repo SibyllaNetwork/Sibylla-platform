@@ -451,6 +451,13 @@ export interface FinanceKpi {
   gopLY: number
   deltaGop: number
   goppar: number
+  /** Marginalità (MOL / ricavi) dell'anno precedente, in %. */
+  gopPctLY: number
+  /** Variazione della marginalità in punti percentuali. */
+  deltaGopPct: number
+  /** GOPPAR dell'anno precedente (stessa capacità). */
+  gopparLY: number
+  deltaGoppar: number
   cassa: number
   costiFissi: number
   costiVariabili: number
@@ -460,6 +467,10 @@ export interface FinanceKpi {
   sparkCosti: number[]
   sparkCostiLY: number[]
   sparkGop: number[]
+  sparkGopPct: number[]
+  sparkGoppar: number[]
+  /** Etichette dei mesi delle serie (Gen, Feb…). */
+  sparkMesi: string[]
   sparkCassa: number[]
 }
 
@@ -480,6 +491,11 @@ export function computeFinanceKpi(d: FinanceData, soloConsuntivo = false): Finan
     .reduce((a, c) => a + c.valore, 0))
   const pct = (a: number, b: number) => (b ? ((a - b) / b) * 100 : 0)
 
+  const gopPct = ricavi ? (gop / ricavi) * 100 : 0
+  const gopPctLY = ricaviLY ? (gopLY / ricaviLY) * 100 : 0
+  const goppar = camereDisp ? gop / camereDisp : 0
+  const gopparLY = camereDisp ? gopLY / camereDisp : 0
+
   return {
     ricavi,
     ricaviLY,
@@ -488,10 +504,14 @@ export function computeFinanceKpi(d: FinanceData, soloConsuntivo = false): Finan
     costiLY: ricaviLY - gopLY,
     deltaCosti: pct(costi, ricaviLY - gopLY),
     gop,
-    gopPct: ricavi ? (gop / ricavi) * 100 : 0,
+    gopPct,
     gopLY,
     deltaGop: pct(gop, gopLY),
-    goppar: camereDisp ? gop / camereDisp : 0,
+    goppar,
+    gopPctLY,
+    deltaGopPct: gopPct - gopPctLY,
+    gopparLY,
+    deltaGoppar: pct(goppar, gopparLY),
     cassa: base[base.length - 1]?.saldoCumulato ?? 0,
     costiFissi: somma((m) => m.costiFissi),
     costiVariabili: somma((m) => m.costiVariabili),
@@ -501,6 +521,9 @@ export function computeFinanceKpi(d: FinanceData, soloConsuntivo = false): Finan
     sparkCosti: base.map((m) => m.costiTotali),
     sparkCostiLY: base.map((m) => m.ricaviLY - m.gopLY),
     sparkGop: base.map((m) => m.gop),
+    sparkGopPct: base.map((m) => (m.ricaviTotali ? (m.gop / m.ricaviTotali) * 100 : 0)),
+    sparkGoppar: base.map((m) => (m.camereDisponibili ? m.gop / m.camereDisponibili : 0)),
+    sparkMesi: base.map((m) => m.label),
     sparkCassa: base.map((m) => m.saldoCumulato),
   }
 }
