@@ -972,7 +972,7 @@ export default function CentroNotifiche({ navigate }: { navigate: (p: string) =>
         const p = turnoVistaId ? pubblicazioniTurni.find(x => x.id === turnoVistaId) : null
         return (
           <Modal open={!!p} onClose={() => setTurnoVistaId(null)} title={p ? `Turno della settimana ${etichettaSettimana(p.lunedi)}` : ''} size="xl">
-            {p && <TurnoSettimanale lunedi={p.lunedi} assegnazioni={p.assegnazioni} />}
+            {p && <TurnoSettimanale lunedi={p.lunedi} assegnazioni={p.assegnazioni} fasce={p.fasce} />}
           </Modal>
         )
       })()}

@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import TruncatedText from '../../../core/components/TruncatedText'
 import { DIPENDENTI_HR, REPARTI_HR, useHrGestioneStore } from '../../../store/useHrGestioneStore'
 import {
-  GIORNI_BREVI, assenzaDi, giorniSettimana, giornoMese, type Assegnazioni,
+  FASCIA_INFO, GIORNI_BREVI, assenzaDi, chiaveTurno, giorniSettimana, giornoMese, type Assegnazioni, type Fascia,
 } from '../../../store/useTurniPersonaleStore'
 import './TurnoSettimanale.sass'
 
@@ -12,7 +12,7 @@ import './TurnoSettimanale.sass'
  * È la "visualizzazione digitale" aperta dal pulsante "Visualizza turno" della
  * notifica che ricevono i dipendenti (nessun download: il PDF ha il suo pulsante).
  */
-export default function TurnoSettimanale({ lunedi, assegnazioni }: { lunedi: string; assegnazioni: Assegnazioni }) {
+export default function TurnoSettimanale({ lunedi, assegnazioni, fasce }: { lunedi: string; assegnazioni: Assegnazioni; fasce?: Record<string, Fascia> }) {
   const richieste = useHrGestioneStore(s => s.richieste)
   const giorni = giorniSettimana(lunedi)
 
@@ -53,7 +53,9 @@ export default function TurnoSettimanale({ lunedi, assegnazioni }: { lunedi: str
                         const assente = a && !a.inAttesa
                         return (
                           <td key={g} className={clsx('tsv__c', inTurno && 'tsv__on', !inTurno && assente && 'tsv__abs')}>
-                            {inTurno ? <i className="fa-solid fa-check" aria-label="In turno" /> : assente ? a!.tipo : <span className="tsv__riposo">Riposo</span>}
+                            {inTurno ? (fasce?.[chiaveTurno(g, d.id)]
+                              ? <span className={`tsv__f tsv__f--${fasce[chiaveTurno(g, d.id)]}`}><i className={`fa-solid ${FASCIA_INFO[fasce[chiaveTurno(g, d.id)]].icona}`} aria-hidden="true" />{FASCIA_INFO[fasce[chiaveTurno(g, d.id)]].nome}</span>
+                              : <i className="fa-solid fa-check" aria-label="In turno" />) : assente ? a!.tipo : <span className="tsv__riposo">Riposo</span>}
                           </td>
                         )
                       })}

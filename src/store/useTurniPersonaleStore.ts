@@ -102,6 +102,132 @@ export function assenzaDi(richieste: RichiestaAssenza[], id: number, iso: string
 export const bloccaTurno = (a: AssenzaGiorno | null) =>
   !!a && !a.inAttesa && a.tipo !== 'Permesso' && !(a.tipo === 'ROL' && a.ore != null && a.ore < 8)
 
+
+// ─── Regole del personale ────────────────────────────────────────────────────
+// Vincoli per persona che entrano nella costruzione dei turni: dove può
+// lavorare, in quali fasce e giorni, quanti turni, con chi. «Obbligo» blocca il
+// pennello e il suggerimento; «Preferenza» si rispetta quando si può e, se
+// infranta, è solo segnalata.
+export type TipoRegola =
+  | 'solo-fasce' | 'mai-fasce' | 'mai-strutture' | 'solo-strutture'
+  | 'giorni-liberi' | 'max-turni-settimana' | 'max-notti-consecutive' | 'non-con' | 'sempre-con'
+export type ForzaRegola = 'obbligo' | 'preferenza'
+
+export interface RegolaTurno {
+  id: string
+  dipendenteId: number
+  tipo: TipoRegola
+  fasce?: Fascia[]
+  strutture?: string[]
+  /** 0 = lunedì … 6 = domenica. */
+  giorni?: number[]
+  numero?: number
+  collegaId?: number
+  forza: ForzaRegola
+  attiva: boolean
+  nota?: string
+}
+
+export const TIPI_REGOLA: { value: TipoRegola; label: string; icona: string }[] = [
+  { value: 'solo-fasce',            label: 'Lavora solo in certe fasce',        icona: 'fa-clock' },
+  { value: 'mai-fasce',             label: 'Non lavora in certe fasce',         icona: 'fa-clock-rotate-left' },
+  { value: 'mai-strutture',         label: 'Non lavora in certe strutture',     icona: 'fa-hotel' },
+  { value: 'solo-strutture',        label: 'Lavora solo in certe strutture',    icona: 'fa-building-circle-check' },
+  { value: 'giorni-liberi',         label: 'Giorni in cui non lavora',          icona: 'fa-calendar-xmark' },
+  { value: 'max-turni-settimana',   label: 'Massimo di turni a settimana',      icona: 'fa-gauge' },
+  { value: 'max-notti-consecutive', label: 'Massimo di notti di fila',          icona: 'fa-moon' },
+  { value: 'non-con',               label: 'Non nello stesso turno di…',        icona: 'fa-people-arrows' },
+  { value: 'sempre-con',            label: 'Sempre nello stesso turno di…',     icona: 'fa-people-pulling' },
+]
+
+const elenca = (xs: string[]) => xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`
+const FASCIA_LOWER: Record<Fascia, string> = { M: 'mattina', P: 'pomeriggio', N: 'notte' }
+
+/** La regola in italiano: «Francesco Rossi lavora solo di mattina». */
+export function descriviRegola(r: RegolaTurno, conNome = true) {
+  const chi = conNome ? `${nomeDipendente(r.dipendenteId)} ` : ''
+  const fs = elenca((r.fasce ?? []).map(f => FASCIA_LOWER[f]))
+  const sts = elenca(r.strutture ?? [])
+  const gg = elenca((r.giorni ?? []).map(g => GIORNI_LUNGHI[g].toLowerCase()))
+  switch (r.tipo) {
+    case 'solo-fasce':            return `${chi}lavora solo di ${fs}`
+    case 'mai-fasce':             return `${chi}non lavora di ${fs}`
+    case 'mai-strutture':         return `${chi}non può lavorare a ${sts}`
+    case 'solo-strutture':        return `${chi}lavora solo a ${sts}`
+    case 'giorni-liberi':         return `${chi}non lavora ${gg}`
+    case 'max-turni-settimana':   return `${chi}fa al massimo ${r.numero} turni a settimana`
+    case 'max-notti-consecutive': return `${chi}fa al massimo ${r.numero} ${r.numero === 1 ? 'notte' : 'notti'} di fila`
+    case 'non-con':               return `${chi}non lavora nello stesso turno di ${nomeDipendente(r.collegaId ?? 0)}`
+    case 'sempre-con':            return `${chi}lavora sempre nello stesso turno di ${nomeDipendente(r.collegaId ?? 0)}`
+  }
+}
+
+export interface ContestoRegole {
+  struttura?: string
+  /** Fascia di una persona in un giorno (null = non in turno). */
+  fasciaDi: (iso: string, id: number) => Fascia | null
+  /** Turni della persona nella settimana di `iso`. */
+  turniSettimana?: (iso: string, id: number) => number
+}
+export interface Violazione { regola: RegolaTurno; testo: string; forza: ForzaRegola }
+
+/** Regole infrante se la persona fa la fascia `f` nel giorno `iso`. */
+export function violazioniRegole(regole: RegolaTurno[], id: number, iso: string, f: Fascia, ctx: ContestoRegole): Violazione[] {
+  const wd = (parse(iso).getDay() + 6) % 7
+  const out: Violazione[] = []
+  for (const r of regole) {
+    if (!r.attiva || r.dipendenteId !== id) continue
+    let ko = false
+    switch (r.tipo) {
+      case 'solo-fasce':     ko = !(r.fasce ?? []).includes(f); break
+      case 'mai-fasce':      ko = (r.fasce ?? []).includes(f); break
+      case 'mai-strutture':  ko = !!ctx.struttura && (r.strutture ?? []).includes(ctx.struttura); break
+      case 'solo-strutture': ko = !!ctx.struttura && !!r.strutture?.length && !r.strutture.includes(ctx.struttura); break
+      case 'giorni-liberi':  ko = (r.giorni ?? []).includes(wd); break
+      case 'max-turni-settimana': ko = !!ctx.turniSettimana && ctx.turniSettimana(iso, id) > (r.numero ?? 7); break
+      case 'max-notti-consecutive': {
+        if (f !== 'N') break
+        let n = 1
+        for (let d = addGiorni(iso, -1); ctx.fasciaDi(d, id) === 'N'; d = addGiorni(d, -1)) n++
+        for (let d = addGiorni(iso, 1); ctx.fasciaDi(d, id) === 'N'; d = addGiorni(d, 1)) n++
+        ko = n > (r.numero ?? 7)
+        break
+      }
+      case 'non-con':    ko = r.collegaId != null && ctx.fasciaDi(iso, r.collegaId) === f; break
+      case 'sempre-con': { const c = r.collegaId != null ? ctx.fasciaDi(iso, r.collegaId) : null; ko = c != null && c !== f; break }
+    }
+    if (ko) out.push({ regola: r, testo: descriviRegola(r), forza: r.forza })
+  }
+  return out
+}
+
+/** Regole che escludono la persona da un intero giorno (struttura, giorni liberi). */
+export function bloccataNelGiorno(regole: RegolaTurno[], id: number, iso: string, struttura?: string, conPreferenze = false) {
+  const wd = (parse(iso).getDay() + 6) % 7
+  return regole.some(r => r.attiva && r.dipendenteId === id && (r.forza === 'obbligo' || conPreferenze) && (
+    (r.tipo === 'giorni-liberi' && (r.giorni ?? []).includes(wd)) ||
+    (r.tipo === 'mai-strutture' && !!struttura && (r.strutture ?? []).includes(struttura)) ||
+    (r.tipo === 'solo-strutture' && !!struttura && !!r.strutture?.length && !r.strutture.includes(struttura))
+  ))
+}
+/** Persona esclusa dalla struttura per regola (obbligo). */
+export const esclusaDallaStruttura = (regole: RegolaTurno[], id: number, struttura?: string) =>
+  !!struttura && regole.some(r => r.attiva && r.dipendenteId === id && r.forza === 'obbligo' && (
+    (r.tipo === 'mai-strutture' && (r.strutture ?? []).includes(struttura)) ||
+    (r.tipo === 'solo-strutture' && !!r.strutture?.length && !r.strutture.includes(struttura))))
+
+const maxTurniRegola = (regole: RegolaTurno[], id: number) =>
+  Math.min(...regole.filter(r => r.attiva && r.dipendenteId === id && r.tipo === 'max-turni-settimana').map(r => r.numero ?? 7), 7)
+
+export const REGOLE_SEED: RegolaTurno[] = [
+  { id: 'rg-1', dipendenteId: 11, tipo: 'solo-fasce', fasce: ['M'], forza: 'obbligo', attiva: true, nota: 'Accordo di conciliazione: figli piccoli' },
+  { id: 'rg-2', dipendenteId: 5, tipo: 'mai-strutture', strutture: ['Hotel Siracusa'], forza: 'obbligo', attiva: true, nota: 'Distanza da casa' },
+  { id: 'rg-3', dipendenteId: 1, tipo: 'max-notti-consecutive', numero: 2, forza: 'obbligo', attiva: true },
+  { id: 'rg-4', dipendenteId: 4, tipo: 'giorni-liberi', giorni: [6], forza: 'preferenza', attiva: true },
+  { id: 'rg-5', dipendenteId: 3, tipo: 'non-con', collegaId: 12, forza: 'preferenza', attiva: true, nota: 'Coprono la stessa postazione' },
+  { id: 'rg-6', dipendenteId: 2, tipo: 'mai-fasce', fasce: ['N'], forza: 'obbligo', attiva: true },
+]
+
 // ─── Algoritmo di Sibylla ─────────────────────────────────────────────────────
 export type Assegnazioni = Record<string, number[]>
 
@@ -117,7 +243,7 @@ export interface SuggerimentoTurni {
   note: string[]
 }
 
-export function suggerisciTurni(lunedi: string, richieste: RichiestaAssenza[]): SuggerimentoTurni {
+export function suggerisciTurni(lunedi: string, richieste: RichiestaAssenza[], regole: RegolaTurno[] = [], struttura?: string): SuggerimentoTurni {
   const giorni = giorniSettimana(lunedi)
   const out: Assegnazioni = Object.fromEntries(giorni.map(g => [g, [] as number[]]))
   const scoperture: SuggerimentoTurni['scoperture'] = []
@@ -126,10 +252,12 @@ export function suggerisciTurni(lunedi: string, richieste: RichiestaAssenza[]): 
   const perCarico = [...giorni].sort((a, b) => occupazione(b) - occupazione(a))
 
   for (const rep of REPARTI_HR) {
-    const staff = DIPENDENTI_HR.filter(d => d.reparto === rep)
-    const residui = new Map(staff.map(d => [d.id, contrattoDi(d.id).giorni]))
-    // Disponibile: nessuna assenza approvata; le richieste in attesa vengono evitate.
-    const libero = (id: number, iso: string) => !assenzaDi(richieste, id, iso)
+    const staff = DIPENDENTI_HR.filter(d => d.reparto === rep && !esclusaDallaStruttura(regole, d.id, struttura))
+    const residui = new Map(staff.map(d => [d.id, Math.min(contrattoDi(d.id).giorni, maxTurniRegola(regole, d.id))]))
+    // Disponibile: nessuna assenza (le richieste in attesa vengono evitate) e nessuna regola
+    // che lo escluda dal giorno; le preferenze si rispettano finché c'è qualcun altro.
+    const libero = (id: number, iso: string) => !assenzaDi(richieste, id, iso) && !bloccataNelGiorno(regole, id, iso, struttura)
+    const preferisce = (id: number, iso: string) => !bloccataNelGiorno(regole, id, iso, struttura, true)
     const assegna = (id: number, iso: string) => { out[iso].push(id); residui.set(id, (residui.get(id) ?? 0) - 1) }
 
     // 1° giro: copre il fabbisogno dei giorni più carichi.
@@ -137,7 +265,7 @@ export function suggerisciTurni(lunedi: string, richieste: RichiestaAssenza[]): 
       let serve = fabbisognoReparto(rep, iso)
       const candidati = () => staff
         .filter(d => (residui.get(d.id) ?? 0) > 0 && !out[iso].includes(d.id) && libero(d.id, iso))
-        .sort((a, b) => (residui.get(b.id) ?? 0) - (residui.get(a.id) ?? 0))
+        .sort((a, b) => Number(preferisce(b.id, iso)) - Number(preferisce(a.id, iso)) || (residui.get(b.id) ?? 0) - (residui.get(a.id) ?? 0))
       while (serve > 0) {
         const c = candidati()[0]
         if (!c) break
@@ -149,7 +277,7 @@ export function suggerisciTurni(lunedi: string, richieste: RichiestaAssenza[]): 
     for (const d of staff) {
       for (const iso of perCarico) {
         if ((residui.get(d.id) ?? 0) <= 0) break
-        if (out[iso].includes(d.id) || !libero(d.id, iso)) continue
+        if (out[iso].includes(d.id) || !libero(d.id, iso) || !preferisce(d.id, iso)) continue
         if (fabbisognoReparto(rep, iso) === 0) continue
         assegna(d.id, iso)
       }
@@ -194,6 +322,113 @@ export function suggerisciTurni(lunedi: string, richieste: RichiestaAssenza[]): 
   return { lunedi, assegnazioni: out, occupazioneMedia, picco: { iso: giorni[iPicco], occ: occs[iPicco] }, turni, fabbisognoTot, assenzeConsiderate, scoperture, note }
 }
 
+
+// ─── Fasce: mattina, pomeriggio, notte (orari diversi per reparto) ───────────
+export type Fascia = 'M' | 'P' | 'N'
+export const FASCE: Fascia[] = ['M', 'P', 'N']
+export const FASCIA_INFO: Record<Fascia, { nome: string; icona: string }> = {
+  M: { nome: 'Mattina',    icona: 'fa-sun' },
+  P: { nome: 'Pomeriggio', icona: 'fa-cloud-sun' },
+  N: { nome: 'Notte',      icona: 'fa-moon' },
+}
+export interface OrarioFascia { attiva: boolean; inizio: string; fine: string }
+export type OrariReparto = Record<Fascia, OrarioFascia>
+export type OrariFasce = Record<Reparto, OrariReparto>
+
+const of = (inizio: string, fine: string, attiva = true): OrarioFascia => ({ attiva, inizio, fine })
+export const ORARI_DEFAULT: OrariFasce = {
+  'Front office':    { M: of('07:00', '15:00'), P: of('15:00', '23:00'), N: of('23:00', '07:00') },
+  'F&B':             { M: of('06:30', '14:30'), P: of('16:00', '24:00'), N: of('00:00', '06:00', false) },
+  Housekeeping:      { M: of('08:00', '16:00'), P: of('14:00', '22:00'), N: of('22:00', '06:00', false) },
+  Manutenzione:      { M: of('07:00', '15:00'), P: of('13:00', '21:00'), N: of('21:00', '07:00', false) },
+  Cucina:            { M: of('06:00', '14:00'), P: of('15:00', '23:00'), N: of('23:00', '06:00', false) },
+  Amministrazione:   { M: of('08:30', '14:30'), P: of('13:00', '18:00', false), N: of('22:00', '06:00', false) },
+}
+
+export const minuti = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m }
+/** Durata della fascia in ore (la notte scavalca la mezzanotte). */
+export const oreFascia = (o: OrarioFascia) => { const a = minuti(o.inizio); let b = minuti(o.fine); if (b <= a) b += 1440; return (b - a) / 60 }
+/** Fine della fascia in minuti dal mezzanotte del giorno d'inizio. */
+const fineAss = (o: OrarioFascia) => { const a = minuti(o.inizio); const b = minuti(o.fine); return b <= a ? b + 1440 : b }
+/** Ore di riposo tra la fascia di un giorno e quella del giorno dopo. */
+export const riposoTra = (ieri: OrarioFascia, oggi: OrarioFascia) => (1440 + minuti(oggi.inizio) - fineAss(ieri)) / 60
+export const RIPOSO_MINIMO = 11
+
+export const chiaveTurno = (iso: string, id: number) => `${iso}|${id}`
+export const repartoDi = (id: number) => DIPENDENTI_HR.find(d => d.id === id)?.reparto as Reparto
+
+/** Persone necessarie in una fascia: il fabbisogno del giorno ripartito su mattina, pomeriggio e notte. */
+export function fabbisognoFascia(rep: Reparto, iso: string, f: Fascia, orari: OrariFasce = ORARI_DEFAULT) {
+  const o = orari[rep]?.[f]
+  if (!o?.attiva) return 0
+  const base = fabbisognoReparto(rep, iso)
+  if (base === 0) return 0
+  if (f === 'N') return 1
+  if (f === 'M') return Math.max(1, Math.ceil(base / 2))
+  return Math.max(1, Math.floor(base / 2))
+}
+
+/**
+ * Mattina, pomeriggio o notte per ogni persona in servizio: prima la notte, poi
+ * il pomeriggio e la mattina, rispettando le 11 ore di riposo (rotazione in
+ * avanti) e preferendo chi ieri faceva la stessa fascia.
+ */
+export function distribuisciFasce(assegnazioni: Assegnazioni, giorni: string[], orari: OrariFasce, base: Record<string, Fascia> = {}, regole: RegolaTurno[] = [], struttura?: string) {
+  const out: Record<string, Fascia> = {}
+  const ieriDi = (iso: string, id: number) => out[chiaveTurno(addGiorni(iso, -1), id)] ?? base[chiaveTurno(addGiorni(iso, -1), id)]
+  for (const iso of [...giorni].sort()) {
+    for (const rep of REPARTI_HR) {
+      const ids = (assegnazioni[iso] ?? []).filter(id => repartoDi(id) === rep)
+      const liberi = new Set(ids)
+      const fasciaDi = (d: string, id: number) => out[chiaveTurno(d, id)] ?? base[chiaveTurno(d, id)] ?? null
+      const ctx = { struttura, fasciaDi }
+      const ok = (id: number, f: Fascia, conPreferenze = false) => {
+        const ieri = ieriDi(iso, id)
+        if (ieri && riposoTra(orari[rep][ieri], orari[rep][f]) < RIPOSO_MINIMO) return false
+        return !violazioniRegole(regole, id, iso, f, ctx).some(v => v.forza === 'obbligo' || conPreferenze)
+      }
+      for (const f of ['N', 'P', 'M'] as Fascia[]) {
+        let serve = fabbisognoFascia(rep, iso, f, orari)
+        const cand = () => Array.from(liberi).filter(id => ok(id, f))
+          .sort((a, b) => Number(ok(b, f, true)) - Number(ok(a, f, true)) || Number(ieriDi(iso, b) === f) - Number(ieriDi(iso, a) === f))
+        while (serve > 0) { const c = cand()[0]; if (c == null) break; out[chiaveTurno(iso, c)] = f; liberi.delete(c); serve-- }
+      }
+      // Chi resta va sulla prima fascia attiva compatibile (di solito la mattina).
+      for (const id of Array.from(liberi)) {
+        const f = FASCE.find(x => orari[rep][x].attiva && ok(id, x, true)) ?? FASCE.find(x => orari[rep][x].attiva && ok(id, x))
+          ?? FASCE.find(x => orari[rep][x].attiva) ?? 'M'
+        out[chiaveTurno(iso, id)] = f
+      }
+    }
+  }
+  return out
+}
+
+// ─── Invio del turno al personale (sempre settimanale) ───────────────────────
+export interface InvioTurni {
+  /** Giorno della settimana dell'invio: 0 = lunedì … 6 = domenica. */
+  giorno: number
+  ora: string
+  /** Settimane di anticipo: 1 = la settimana successiva. */
+  anticipo: number
+  automatico: boolean
+  /** Promemoria all'HR il giorno prima se la settimana è ancora in bozza. */
+  promemoria: boolean
+}
+export const INVIO_DEFAULT: InvioTurni = { giorno: 3, ora: '17:00', anticipo: 1, automatico: true, promemoria: true }
+
+/** Prossimo invio programmato e settimana che parte. */
+export function prossimoInvio(inv: InvioTurni, adesso = new Date()) {
+  const [h, m] = inv.ora.split(':').map(Number)
+  const d = new Date(adesso)
+  const wd = (d.getDay() + 6) % 7
+  d.setDate(d.getDate() + ((inv.giorno - wd + 7) % 7))
+  d.setHours(h, m, 0, 0)
+  if (d <= adesso) d.setDate(d.getDate() + 7)
+  const lunedi = addGiorni(lunediDi(isoOf(d)), 7 * inv.anticipo)
+  return { quando: d, lunedi }
+}
+
 // ─── Store ────────────────────────────────────────────────────────────────────
 export type OrigineTurno = 'manuale' | 'sibylla'
 
@@ -203,6 +438,8 @@ export interface SettimanaTurni {
   modificata?: boolean
   salvataAt?: string
   pubblicataAt?: string
+  /** Modificata dopo la pubblicazione: va inviata di nuovo. */
+  daRipubblicare?: boolean
 }
 
 export interface PubblicazioneTurno {
@@ -212,11 +449,21 @@ export interface PubblicazioneTurno {
   at: string
   /** Fotografia del turno inviato ai dipendenti. */
   assegnazioni: Assegnazioni
+  /** Fascia di ogni turno inviato ("iso|id" → M/P/N). */
+  fasce?: Record<string, Fascia>
   destinatari: number
 }
 
+export type VistaTurni = 'settimana' | 'mese' | 'trimestre'
+
 interface TurniState {
   assegnazioni: Assegnazioni
+  /** Fascia di ogni turno: "iso|id" → M/P/N. */
+  fasce: Record<string, Fascia>
+  orari: OrariFasce
+  invio: InvioTurni
+  vista: VistaTurni
+  regole: RegolaTurno[]
   settimane: Record<string, SettimanaTurni>
   pubblicazioni: PubblicazioneTurno[]
   /** Settimana da aprire quando si arriva da una notifica. */
@@ -230,6 +477,15 @@ interface TurniState {
   salva: (lunedi: string) => void
   pubblica: (lunedi: string) => PubblicazioneTurno
   setFocus: (lunedi: string | null) => void
+  /** Turno di una persona in un giorno: fascia, oppure null per toglierlo. */
+  imposta: (iso: string, id: number, f: Fascia | null) => void
+  /** Più settimane suggerite insieme (mese o trimestre). */
+  applicaSuggerimenti: (s: SuggerimentoTurni[], struttura?: string) => void
+  setOrari: (o: OrariFasce) => void
+  setInvio: (i: InvioTurni) => void
+  setVista: (v: VistaTurni) => void
+  salvaRegola: (r: RegolaTurno) => void
+  eliminaRegola: (id: string) => void
 }
 
 const uid = () => `pt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
@@ -237,27 +493,32 @@ const settimanaDi = (iso: string) => lunediDi(iso)
 const toccata = (st: TurniState, iso: string): Record<string, SettimanaTurni> => {
   const l = settimanaDi(iso)
   const cur = st.settimane[l] ?? { origine: 'manuale' as OrigineTurno }
-  return { ...st.settimane, [l]: { ...cur, modificata: cur.origine === 'sibylla' ? true : cur.modificata } }
+  return { ...st.settimane, [l]: { ...cur, modificata: cur.origine === 'sibylla' ? true : cur.modificata, daRipubblicare: cur.pubblicataAt ? true : cur.daRipubblicare } }
 }
 
-function seed(): Pick<TurniState, 'assegnazioni' | 'settimane' | 'pubblicazioni' | 'focusLunedi'> {
+function seed(): Pick<TurniState, 'assegnazioni' | 'fasce' | 'orari' | 'invio' | 'vista' | 'regole' | 'settimane' | 'pubblicazioni' | 'focusLunedi'> {
   const richieste = useHrGestioneStore.getState().richieste
   const oggi = lunediDi(isoOf(new Date()))
   const prec = addGiorni(oggi, -7)
   const assegnazioni: Assegnazioni = {}
   const pubblicazioni: PubblicazioneTurno[] = []
   // Settimana scorsa e corrente: generate da Sibylla, la corrente ritoccata a mano.
-  for (const l of [prec, oggi]) {
-    const s = suggerisciTurni(l, richieste)
+  const prox = addGiorni(oggi, 7)
+  let fasce: Record<string, Fascia> = {}
+  for (const l of [prec, oggi, prox]) {
+    const s = suggerisciTurni(l, richieste, REGOLE_SEED)
     Object.assign(assegnazioni, s.assegnazioni)
-    const at = `${addGiorni(l, -3)}T17:30:00`
-    pubblicazioni.unshift({ id: `pt-seed-${l}`, lunedi: l, at, assegnazioni: s.assegnazioni, destinatari: new Set(Object.values(s.assegnazioni).flat()).size })
+    fasce = { ...fasce, ...distribuisciFasce(s.assegnazioni, giorniSettimana(l), ORARI_DEFAULT, fasce, REGOLE_SEED) }
+    if (l === prox) continue
+    const at = `${addGiorni(l, -4)}T17:00:00`
+    pubblicazioni.unshift({ id: `pt-seed-${l}`, lunedi: l, at, assegnazioni: s.assegnazioni, fasce, destinatari: new Set(Object.values(s.assegnazioni).flat()).size })
   }
   return {
-    assegnazioni,
+    assegnazioni, fasce, orari: ORARI_DEFAULT, invio: INVIO_DEFAULT, vista: 'settimana', regole: REGOLE_SEED,
     settimane: {
       [prec]: { origine: 'sibylla', salvataAt: `${addGiorni(prec, -3)}T17:20:00`, pubblicataAt: `${addGiorni(prec, -3)}T17:30:00` },
-      [oggi]: { origine: 'sibylla', modificata: true, salvataAt: `${addGiorni(oggi, -3)}T17:20:00`, pubblicataAt: `${addGiorni(oggi, -3)}T17:30:00` },
+      [oggi]: { origine: 'sibylla', modificata: true, salvataAt: `${addGiorni(oggi, -4)}T16:50:00`, pubblicataAt: `${addGiorni(oggi, -4)}T17:00:00` },
+      [prox]: { origine: 'sibylla', salvataAt: `${addGiorni(oggi, -1)}T11:10:00` },
     },
     pubblicazioni,
     focusLunedi: null,
@@ -284,27 +545,56 @@ export const useTurniPersonaleStore = create<TurniState>()(persist((set, get) =>
   }),
   svuota: (lunedi) => set(st => {
     const next = { ...st.assegnazioni }
-    for (const g of giorniSettimana(lunedi)) next[g] = []
-    return { assegnazioni: next, settimane: { ...st.settimane, [lunedi]: { origine: 'manuale' } } }
+    const gs = giorniSettimana(lunedi)
+    for (const g of gs) next[g] = []
+    const fasce = Object.fromEntries(Object.entries(st.fasce).filter(([k]) => !gs.includes(k.split('|')[0])))
+    const prima = st.settimane[lunedi]
+    return { assegnazioni: next, fasce, settimane: { ...st.settimane, [lunedi]: { origine: 'manuale', pubblicataAt: prima?.pubblicataAt, daRipubblicare: !!prima?.pubblicataAt } } }
   }),
-  applicaSuggerimento: (s) => set(st => ({
-    assegnazioni: { ...st.assegnazioni, ...s.assegnazioni },
-    settimane: { ...st.settimane, [s.lunedi]: { ...st.settimane[s.lunedi], origine: 'sibylla', modificata: false } },
-  })),
+  applicaSuggerimento: (s) => get().applicaSuggerimenti([s]),
+  applicaSuggerimenti: (xs, struttura) => set(st => {
+    let assegnazioni = { ...st.assegnazioni }
+    let fasce = { ...st.fasce }
+    const settimane = { ...st.settimane }
+    for (const s of [...xs].sort((a, b) => a.lunedi.localeCompare(b.lunedi))) {
+      const gs = giorniSettimana(s.lunedi)
+      assegnazioni = { ...assegnazioni, ...s.assegnazioni }
+      fasce = Object.fromEntries(Object.entries(fasce).filter(([k]) => !gs.includes(k.split('|')[0])))
+      fasce = { ...fasce, ...distribuisciFasce(s.assegnazioni, gs, st.orari, fasce, st.regole, struttura) }
+      const prima = settimane[s.lunedi]
+      settimane[s.lunedi] = { ...prima, origine: 'sibylla', modificata: false, daRipubblicare: !!prima?.pubblicataAt }
+    }
+    return { assegnazioni, fasce, settimane }
+  }),
+  imposta: (iso, id, f) => set(st => {
+    const k = chiaveTurno(iso, id)
+    const giorno = st.assegnazioni[iso] ?? []
+    const fasce = { ...st.fasce }
+    if (f) fasce[k] = f; else delete fasce[k]
+    const assegnazioni = { ...st.assegnazioni, [iso]: f ? (giorno.includes(id) ? giorno : [...giorno, id]) : giorno.filter(x => x !== id) }
+    return { assegnazioni, fasce, settimane: toccata(st, iso) }
+  }),
+  setOrari: (orari) => set({ orari }),
+  setInvio: (invio) => set({ invio }),
+  setVista: (vista) => set({ vista }),
+  salvaRegola: (r) => set(st => ({ regole: st.regole.some(x => x.id === r.id) ? st.regole.map(x => x.id === r.id ? r : x) : [...st.regole, r] })),
+  eliminaRegola: (id) => set(st => ({ regole: st.regole.filter(x => x.id !== id) })),
   salva: (lunedi) => set(st => ({ settimane: { ...st.settimane, [lunedi]: { ...(st.settimane[lunedi] ?? { origine: 'manuale' }), salvataAt: new Date().toISOString() } } })),
   pubblica: (lunedi) => {
     const st = get()
     const snap: Assegnazioni = Object.fromEntries(giorniSettimana(lunedi).map(g => [g, [...(st.assegnazioni[g] ?? [])]]))
     const at = new Date().toISOString()
-    const p: PubblicazioneTurno = { id: uid(), lunedi, at, assegnazioni: snap, destinatari: new Set(Object.values(snap).flat()).size }
+    const gs = giorniSettimana(lunedi)
+    const fasce = Object.fromEntries(Object.entries(st.fasce).filter(([k]) => gs.includes(k.split('|')[0])))
+    const p: PubblicazioneTurno = { id: uid(), lunedi, at, assegnazioni: snap, fasce, destinatari: new Set(Object.values(snap).flat()).size }
     set({
       pubblicazioni: [p, ...st.pubblicazioni],
-      settimane: { ...st.settimane, [lunedi]: { ...(st.settimane[lunedi] ?? { origine: 'manuale' }), salvataAt: at, pubblicataAt: at } },
+      settimane: { ...st.settimane, [lunedi]: { ...(st.settimane[lunedi] ?? { origine: 'manuale' }), salvataAt: at, pubblicataAt: at, daRipubblicare: false } },
     })
     return p
   },
   setFocus: (lunedi) => set({ focusLunedi: lunedi }),
-}), { name: 'sibylla.turni-personale', version: 1, migrate: () => seed() as unknown as TurniState }))
+}), { name: 'sibylla.turni-personale', version: 3, migrate: () => seed() as unknown as TurniState }))
 
 /** Giorni ancora assegnabili al dipendente nella settimana (contratto − assegnati). */
 export function giorniResidui(assegnazioni: Assegnazioni, lunedi: string, id: number) {

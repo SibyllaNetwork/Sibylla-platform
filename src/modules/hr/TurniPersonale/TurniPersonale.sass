@@ -1,662 +1,1563 @@
 // ─── TURNI DEL PERSONALE ─────────────────────────────────────────────────────
-// Impostazione di Calendario strategie: filtri + status bar + (elenco personale
-// | settimana a 7 righe). Colori dei reparti dalla palette --chart-* (data-rep).
-@use 'sass:math'
+// Calendario dei turni a fasce (mattina / pomeriggio / notte) per reparto, in
+// vista settimana, mese o trimestre. Colori delle fasce dalla palette --chart-*:
+// mattina oro, pomeriggio terracotta, notte viola.
 @use '../../../styles/tokens' as *
-@use '../../../styles/mixins' as *
 
-$reparti: (1: var(--chart-1), 2: var(--chart-2), 3: var(--chart-5), 4: var(--chart-4), 5: var(--chart-7), 6: var(--chart-3))
+$fasce: (M: var(--chart-4), P: var(--chart-2), N: var(--chart-7))
 
 .tpe
+  --fM: var(--chart-4)
+  --fP: var(--chart-2)
+  --fN: var(--chart-7)
   display: flex
   flex-direction: column
-  gap: 12px
+  gap: 14px
   font-size: 13px
   container-type: inline-size
   container-name: turni
 
-  [data-rep]
-    --rep: #{$primary}
+  .vsw
+    margin-right: 4px
 
-  @each $i, $c in $reparti
-    [data-rep="#{$i}"]
-      --rep: #{$c}
+// Tinta per fascia, su qualsiasi elemento con classe --M/--P/--N.
+@mixin fascia
+  @each $f, $c in $fasce
+    &--#{$f}
+      --f: #{$c}
 
-// ── Filtri ──
-.tpe__filters
+// Etichetta di fascia in linea: icona/lettera colorata + testo (niente pillola).
+.tpe-f
+  display: inline-flex
+  align-items: center
+  gap: 5px
+  color: var(--f)
+  font-weight: 600
+  white-space: nowrap
+  @include fascia
+
+  i
+    font-size: 12px
+
+// ── Barra filtri ─────────────────────────────────────────────────────────────
+.tpe__bar
   display: flex
   align-items: flex-end
   gap: 12px
   flex-wrap: wrap
 
 .tpe__field
-  width: 190px
+  width: 180px
 
   &--struttura
     width: 220px
 
-.tpe__week
+.tpe__period
   display: flex
   flex-direction: column
-  gap: 6px
+  gap: 4px
 
-.tpe__week-label
+.tpe__period-label
   font-family: $font-heading
   font-size: 12px
   font-weight: 600
   color: $primary
 
-.tpe__week-nav
+.tpe__period-nav
   display: flex
   align-items: center
-  gap: 8px
+  gap: 6px
   height: 34px
 
 .tpe__nav-btn
-  width: 34px
-  height: 34px
+  display: grid
+  place-items: center
+  width: 30px
+  height: 30px
   border: 1px solid $border
   border-radius: 8px
-  background: var(--color-surface)
-  color: var(--color-primary)
+  background: $white
+  color: $primary
   cursor: pointer
-  display: inline-flex
-  align-items: center
-  justify-content: center
+  transition: background $motion-fast, transform $motion-fast
 
   &:hover
-    border-color: var(--color-primary)
+    background: var(--color-primary-50)
 
-.tpe__week-txt
-  min-width: 150px
-  text-align: center
+  &:active
+    transform: scale(0.94)
+
+.tpe__period-txt
+  min-width: 190px
   font-family: $font-heading
-  font-size: 14px
+  font-size: 15px
   font-weight: 700
-  color: $text-active
-  white-space: nowrap
+  color: $primary
+  text-align: center
+  animation: tpe-slide 0.3s $motion-ease both
 
 .tpe__today
-  height: 34px
+  height: 30px
 
 .tpe__spacer
-  flex: 1 1 auto
+  flex: 1
 
-.tpe__btn
-  height: 34px
-  display: inline-flex
-  align-items: center
-  gap: 6px
-  white-space: nowrap
+.tpe__bar .sib-btn i
+  margin-right: 6px
 
-// ── Status bar ──
-.tpe__statusbar
-  display: flex
-  align-items: center
-  gap: 8px
-  padding: 8px 14px
-  border: 1px solid $primary-200
-  border-radius: 8px
-  background: $primary-50
-  font-size: 12px
-  color: $text-active
-
-  strong
-    color: $primary
-    font-weight: 700
-
-.tpe__statusbar-ico
-  color: $primary
-  font-size: 14px
-
-.tpe__sep
-  margin: 0 8px
-  color: $text-disabled
-
-.tpe__meta
-  color: $text-inactive
-
-.tpe__statusbar-link
-  border: 0
-  background: none
-  padding: 0
-  cursor: pointer
-  font-size: 12px
-  font-weight: 600
-  color: $link
-
-  &:hover
-    text-decoration: underline
-
-.tpe__statusbar-stato
-  margin-left: auto
-  font-size: 11px
-  font-weight: 600
-  color: $text-inactive
-  white-space: nowrap
-
-.tpe__dot
-  width: 12px
-  height: 12px
-  flex-shrink: 0
-  border-radius: 50%
-  background: var(--rep)
-
-// ── Layout ──
-.tpe__layout
+// ── Fasce: pennello + giornata ───────────────────────────────────────────────
+.tpe-fasce
   display: grid
-  grid-template-columns: 270px minmax(0, 1fr)
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr)
   gap: 14px
-  align-items: start
-
-// ── Elenco del personale ──
-.tpe__sidebar
-  position: sticky
-  top: 12px
-  display: flex
-  flex-direction: column
-  max-height: calc(100vh - 140px)
-  overflow: hidden
+  padding: 14px
   border: 1px solid $border
-  border-radius: $radius-xl
-  background: var(--color-surface)
+  border-radius: 12px
+  background: linear-gradient(115deg, color-mix(in srgb, var(--color-primary) 5%, $white), $white 55%)
 
-.tpe__sidebar-head
-  display: flex
-  align-items: center
-  justify-content: space-between
-  padding: 12px 14px
-  border-bottom: 1px solid $border
+  &__brushes
+    display: grid
+    grid-template-columns: repeat(4, minmax(0, 1fr))
+    gap: 8px
+    align-content: start
 
-.tpe__sidebar-title
-  font-family: $font-heading
-  font-size: 13px
-  font-weight: 700
-  color: $primary
+  &__hint
+    grid-column: 1 / -1
+    display: flex
+    align-items: center
+    gap: 8px
+    margin: 2px 0 0
+    font-size: 12px
+    color: $text-inactive
 
-.tpe__sidebar-count
-  min-width: 24px
-  height: 20px
-  padding: 0 7px
-  display: inline-flex
-  align-items: center
-  justify-content: center
-  border: 1px solid $border
-  border-radius: 10px
-  background: $bg
-  font-size: 11px
-  font-weight: 700
-  color: $text-inactive
+    i
+      color: $primary
 
-.tpe__sidebar-search
-  padding: 10px 12px
-  border-bottom: 1px solid $border
+  &__regole
+    grid-column: 1 / -1
+    display: grid
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+    gap: 6px 14px
+    padding-top: 10px
+    border-top: 1px dashed $border
 
-.tpe__list
-  flex: 1 1 auto
-  overflow-y: auto
-  padding: 6px
-  display: flex
-  flex-direction: column
-  gap: 2px
-  +custom-scrollbar
+  &__regole-t
+    grid-column: 1 / -1
+    display: flex
+    align-items: center
+    gap: 6px
+    font-family: $font-heading
+    font-size: 12px
+    font-weight: 600
+    color: $primary
 
-.tpe__list-empty
-  padding: 18px 14px
-  text-align: center
-  font-size: 12px
-  color: $text-disabled
+  &__regola
+    display: flex
+    align-items: center
+    gap: 7px
+    min-width: 0
+    font-size: 12px
+    color: $text-active
+    animation: tpe-in 0.3s $motion-ease both
+    animation-delay: calc(var(--i) * 50ms)
 
-.tpe__emp
+    i
+      flex: 0 0 auto
+      font-size: 10px
+
+    &--obbligo i
+      color: $primary
+    &--preferenza i
+      color: var(--color-warning)
+
+  &__regole-all
+    grid-column: 1 / -1
+    justify-self: start
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    padding: 0
+    border: 0
+    background: transparent
+    color: $primary
+    font-family: $font-body
+    font-size: 12px
+    font-weight: 600
+    cursor: pointer
+
+    &:hover
+      text-decoration: underline
+
+.tpe-brush
+  --f: #{$text-inactive}
   position: relative
   display: flex
   align-items: center
-  gap: 8px
-  padding: 8px 10px 8px 8px
-  border: 1px solid transparent
-  border-radius: 8px
-  cursor: grab
-  user-select: none
-  transition: $transition-fast
+  gap: 10px
+  min-width: 0
+  padding: 10px 12px
+  border: 1px solid $border
+  border-radius: 10px
+  background: $white
+  font-family: $font-body
+  text-align: left
+  cursor: pointer
+  overflow: hidden
+  transition: border-color $motion-fast, box-shadow $motion-base $motion-ease, transform $motion-base $motion-ease
+  @include fascia
 
   &::before
     content: ''
     position: absolute
-    left: 0
-    top: 8px
-    bottom: 8px
-    width: 3px
-    border-radius: 0 3px 3px 0
-    background: var(--rep)
-
-  &:hover:not(.tpe__emp--active)
-    background: $bg
-
-  &:active
-    cursor: grabbing
-
-  &:focus-visible
-    outline: 2px solid $link
-    outline-offset: 1px
-
-  &--active
-    border-color: $primary-200
-    background: $primary-50
-
-.tpe__grip
-  color: $text-disabled
-  font-size: 12px
-
-.tpe__emp-body
-  flex: 1 1 auto
-  min-width: 0
-  display: flex
-  flex-direction: column
-  gap: 1px
-
-.tpe__emp-name
-  display: block
-  min-width: 0
-  font-size: 12px
-  font-weight: 600
-  color: $text-active
-
-  .tpe__emp--active &
-    color: $primary
-    font-weight: 700
-
-.tpe__emp-sub
-  display: block
-  min-width: 0
-  font-size: 10.5px
-  color: $text-inactive
-
-.tpe__emp-abs
-  font-size: 13px
-  color: $warning
-  cursor: help
-
-  &--attesa
-    color: $text-disabled
-
-// Cerchietto: giorni ancora assegnabili secondo il contratto.
-.tpe__count
-  flex-shrink: 0
-  width: 26px
-  height: 26px
-  border-radius: 50%
-  display: inline-flex
-  align-items: center
-  justify-content: center
-  background: var(--color-primary)
-  color: #fff
-  font-size: 12px
-  font-weight: 700
-  cursor: help
-
-  &--done
-    background: $bg
-    border: 1px solid $border
-    color: $text-disabled
-
-  &--over
-    background: $error
-
-.tpe__sidebar-foot
-  display: grid
-  grid-template-columns: 1fr
-  gap: 6px
-  padding: 10px 12px
-  border-top: 1px solid $border
-  background: $bg
-
-.tpe__tool
-  height: 32px
-  display: inline-flex
-  align-items: center
-  justify-content: center
-  gap: 6px
-  border: 1px solid $border
-  border-radius: 6px
-  background: var(--color-surface)
-  color: $text-inactive
-  font-family: $font-body
-  font-size: 12px
-  font-weight: 600
-  cursor: pointer
-
-  &:hover:not(:disabled)
-    border-color: $primary
-    color: $primary
-
-  &:disabled
-    opacity: .5
-    cursor: not-allowed
-
-.tpe__save
-  height: 36px
-  display: inline-flex
-  align-items: center
-  justify-content: center
-  gap: 6px
-
-// ── Settimana ──
-.tpe__week-grid
-  --tpe-cols: 70px 120px minmax(0, 1fr) 76px
-  min-width: 0
-  display: flex
-  flex-direction: column
-  gap: 6px
-  padding: 14px
-  border: 1px solid $border
-  border-radius: $radius-xl
-  background: var(--color-surface)
-
-.tpe__head
-  display: grid
-  grid-template-columns: var(--tpe-cols)
-  gap: 12px
-  padding: 0 10px 4px
-  font-size: 12px
-  font-weight: 600
-  color: $text-inactive
-
-.tpe__head-r
-  text-align: right
-
-.tpe__day
-  display: grid
-  grid-template-columns: var(--tpe-cols)
-  align-items: center
-  gap: 12px
-  min-height: 64px
-  padding: 8px 10px
-  border: 1px dashed transparent
-  border-radius: 10px
-  background: $bg
-  transition: $transition-fast
-
-  &--today
-    box-shadow: inset 0 0 0 1px $link
-
-  &--clickable
-    cursor: copy
-
-    &:hover
-      border-color: $primary-300
-
-  &--over
-    border-color: var(--color-primary)
-    background: $primary-50
-
-.tpe__badge
-  align-self: stretch
-  min-height: 46px
-  display: flex
-  flex-direction: column
-  align-items: center
-  justify-content: center
-  border-radius: 10px
-  background: var(--color-primary)
-  color: #fff
-
-  &--we
-    background: $primary-700
-
-.tpe__badge-wd
-  font-family: $font-heading
-  font-size: 13px
-  font-weight: 800
-  line-height: 1.1
-
-.tpe__badge-dm
-  font-size: 10px
-  font-weight: 600
-  opacity: .85
-
-.tpe__occ
-  min-width: 0
-  display: flex
-  flex-direction: column
-  align-items: stretch
-  gap: 5px
-
-.tpe__occ-val
-  cursor: help
-  font-weight: 700
-  color: $text-active
-
-.tpe__occ-bar
-  width: 100%
-  height: 6px
-  border-radius: 3px
-  background: $border
-  overflow: hidden
-
-.tpe__occ-fill
-  display: block
-  height: 100%
-  border-radius: 3px
-
-  &--basso
-    background: $success
-
-  &--medio
-    background: $warning
-
-  &--alto
-    background: $error
-
-  @for $i from 0 through 20
-    &[data-occ="#{$i * 5}"]
-      width: math.percentage(math.div($i * 5, 100))
-
-.tpe__chips
-  min-width: 0
-  display: flex
-  flex-wrap: wrap
-  align-items: center
-  gap: 6px
-
-.tpe__drop-hint
-  font-size: 12px
-  color: $text-disabled
-
-.tpe__chip
-  max-width: 170px
-  min-width: 0
-  height: 28px
-  display: inline-flex
-  align-items: center
-  gap: 6px
-  padding: 0 6px 0 10px
-  border: 1px solid $border
-  border-left: 3px solid var(--rep)
-  border-radius: 6px
-  background: var(--color-surface)
-  cursor: grab
-  font-size: 12px
-  font-weight: 600
-  color: $text-active
-
-  &--attesa
-    border-style: dashed
-    border-left-style: solid
-
-  &--assente
-    border-left-color: $text-disabled
-    background: repeating-linear-gradient(-45deg, transparent, transparent 4px, rgba(15, 17, 23, .05) 4px, rgba(15, 17, 23, .05) 8px)
-    color: $text-inactive
-    font-weight: 500
-    cursor: default
-    padding-right: 10px
-
-  &--assente-attesa
-    border-style: dashed
-    border-left-style: solid
-
-.tpe__chip-name
-  display: block
-  min-width: 0
-
-.tpe__chip-x
-  border: 0
-  background: none
-  padding: 2px
-  cursor: pointer
-  display: inline-flex
-  color: var(--color-primary)
-  font-size: 12px
+    inset: 0
+    background: var(--f)
+    opacity: 0
+    transition: opacity $motion-base
 
   &:hover
-    color: $error
+    border-color: var(--f)
+    transform: translateY(-1px)
 
-.tpe__cop
-  justify-self: end
-  display: inline-flex
-  align-items: center
-  gap: 5px
-  font-weight: 700
-  cursor: help
+  &--on
+    border-color: var(--f)
+    box-shadow: 0 0 0 1px var(--f), 0 8px 18px color-mix(in srgb, var(--f) 22%, transparent)
 
-  &--ok
-    color: $success
+    &::before
+      opacity: 0.07
 
-  &--sotto
-    color: $warning
+    .tpe-brush__ico
+      background: var(--f)
+      color: #fff
+      transform: rotate(-8deg) scale(1.05)
 
-.tpe__legend
-  list-style: none
-  margin: 6px 0 0
-  padding: 0
-  display: flex
-  flex-wrap: wrap
-  gap: 6px 14px
-  font-size: 12px
-  color: $text-inactive
+  &--off
+    opacity: 0.5
 
-  li
-    display: inline-flex
-    align-items: center
-    gap: 6px
+  &--gomma
+    --f: #{$text-active}
 
-.tpe__sw
-  width: 16px
-  height: 12px
-  border: 1px solid $border
-  border-radius: 3px
+  &__ico
+    position: relative
+    flex: 0 0 auto
+    display: grid
+    place-items: center
+    width: 34px
+    height: 34px
+    border-radius: 10px
+    background: color-mix(in srgb, var(--f) 14%, transparent)
+    color: var(--f)
+    font-size: 15px
+    transition: background $motion-base, color $motion-base, transform $motion-base $motion-ease
 
-  &--assente
-    background: repeating-linear-gradient(-45deg, transparent, transparent 2px, rgba(15, 17, 23, .12) 2px, rgba(15, 17, 23, .12) 4px)
+  &__txt
+    position: relative
+    display: flex
+    flex-direction: column
+    min-width: 0
 
-  &--attesa
-    border-style: dashed
-    border-color: $text-inactive
-
-// ── Modale suggerimento ──
-.tpe-modal
-  display: flex
-  flex-direction: column
-  gap: 14px
-  padding: 4px 0 0
-
-.tpe-modal__lead
-  margin: 0
-  font-size: 13px
-  color: $text-active
-
-.tpe-modal__kpi
-  margin: 0
-  display: grid
-  grid-template-columns: repeat(4, minmax(0, 1fr))
-  gap: 10px
-
-  div
-    padding: 10px 12px
-    border: 1px solid $border
-    border-radius: 8px
-
-  dt
-    font-size: 11px
-    color: $text-inactive
-
-  dd
-    margin: 2px 0 0
+  &__nome
+    font-family: $font-heading
+    font-size: 13px
     font-weight: 700
     color: $text-active
 
-.tpe-modal__days
-  display: grid
-  grid-template-columns: repeat(7, minmax(0, 1fr))
-  gap: 6px
+  &__ore
+    overflow: hidden
+    font-size: 11px
+    color: $text-inactive
+    white-space: nowrap
+    text-overflow: ellipsis
 
-.tpe-modal__day
+  &__key
+    position: absolute
+    top: 6px
+    right: 8px
+    font-family: $font-heading
+    font-size: 11px
+    font-weight: 700
+    color: var(--f)
+    opacity: 0.5
+
+// Giornata per reparto: le fasce sulle 24 ore.
+.tpe-day
   display: flex
   flex-direction: column
+  gap: 6px
+  min-width: 0
+
+  &__head
+    display: flex
+    align-items: center
+    justify-content: space-between
+
+  &__title
+    font-family: $font-heading
+    font-size: 12px
+    font-weight: 600
+    color: $primary
+
+  &__edit
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    border: 0
+    background: transparent
+    color: $primary
+    font-family: $font-body
+    font-size: 12px
+    font-weight: 600
+    cursor: pointer
+
+    &:hover
+      text-decoration: underline
+
+  &__rows
+    display: flex
+    flex-direction: column
+    gap: 4px
+
+  &__row
+    display: grid
+    grid-template-columns: 120px minmax(0, 1fr)
+    align-items: center
+    gap: 10px
+    animation: tpe-in 0.35s $motion-ease both
+    animation-delay: calc(var(--i, 0) * 40ms)
+
+    &--scale
+      animation: none
+
+  &__rep
+    display: flex
+    align-items: center
+    gap: 6px
+    min-width: 0
+    font-size: 12px
+    color: $text-active
+
+    i
+      flex: 0 0 auto
+      width: 14px
+      color: $primary
+      font-size: 11px
+
+  &__scale
+    position: relative
+    height: 12px
+    font-size: 10px
+    color: $text-inactive
+
+    span
+      position: absolute
+      left: calc(var(--h) / 24 * 100%)
+      transform: translateX(-50%)
+
+.tpe-rib
+  position: relative
+  display: block
+  height: 16px
+  border-radius: 4px
+  background: repeating-linear-gradient(90deg, var(--color-border) 0 1px, transparent 1px calc(100% / 24)), var(--color-bg)
+
+  &__seg
+    position: absolute
+    top: 0
+    bottom: 0
+    left: calc(var(--da) / 24 * 100%)
+    width: calc((var(--a) - var(--da)) / 24 * 100%)
+    border-radius: 4px
+    background: var(--f)
+    transform-origin: left
+    animation: tpe-grow 0.5s $motion-ease both
+    @include fascia
+
+    > span
+      width: 100%
+      height: 100%
+
+  &__lbl
+    display: grid
+    place-items: center
+    width: 100%
+    color: #fff
+    font-family: $font-heading
+    font-size: 10px
+    font-weight: 700
+
+// ── Invio settimanale ────────────────────────────────────────────────────────
+.tpe-invio
+  display: flex
   align-items: center
-  gap: 2px
-  padding: 8px 4px
-  border-radius: 8px
-  background: $bg
-
-.tpe-modal__day-wd
-  font-size: 11px
-  font-weight: 700
-  color: $primary
-
-.tpe-modal__day-n
-  font-family: $font-heading
-  font-size: 18px
-  font-weight: 700
+  gap: 12px
+  padding: 10px 14px
+  border: 1px solid color-mix(in srgb, var(--color-primary) 22%, var(--color-border))
+  border-left: 3px solid var(--color-primary)
+  border-radius: 10px
+  background: $white
   color: $text-active
 
-.tpe-modal__day-occ
-  font-size: 11px
-  color: $text-inactive
+  &--off
+    border-left-color: var(--color-text-inactive)
 
-.tpe-modal__notes
-  margin: 0
-  padding-left: 18px
-  display: flex
-  flex-direction: column
+  &__ico
+    display: grid
+    place-items: center
+    width: 30px
+    height: 30px
+    border-radius: 50%
+    background: color-mix(in srgb, var(--color-primary) 10%, transparent)
+    color: $primary
+    animation: tpe-fly 3.2s $motion-ease infinite
+
+  &--off &__ico
+    animation: none
+    color: $text-inactive
+
+  &__txt
+    flex: 1
+    min-width: 0
+
+    strong
+      color: $primary
+
+  &__btn
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    flex: 0 0 auto
+    height: 30px
+    padding: 0 12px
+    border: 1px solid $border
+    border-radius: 8px
+    background: $white
+    color: $primary
+    font-family: $font-body
+    font-size: 12px
+    font-weight: 600
+    cursor: pointer
+
+    &:hover
+      border-color: var(--color-primary)
+
+// Stato della settimana: icona + testo colorato.
+.tpe-st
+  display: inline-flex
+  align-items: center
   gap: 5px
-  font-size: 12px
-  color: $text-active
+  font-size: 11px
+  font-weight: 600
+  white-space: nowrap
 
-.tpe-modal__warn
-  margin: 0
+  &--pubblicata
+    color: var(--color-success)
+  &--da-ripubblicare
+    color: var(--color-warning)
+  &--bozza
+    color: $primary
+  &--vuota
+    color: $text-inactive
+    font-weight: 400
+
+// ── Calendario ───────────────────────────────────────────────────────────────
+.tpe-cal
   display: flex
+  flex-direction: column
+  border: 1px solid $border
+  border-radius: 12px
+  background: $white
+  overflow: hidden
+  animation: tpe-in 0.35s $motion-ease both
+
+  &__foot
+    display: flex
+    flex-wrap: wrap
+    align-items: center
+    gap: 8px 20px
+    padding: 10px 14px
+    border-top: 1px solid $border
+    color: $text-active
+
+    strong
+      color: $primary
+
+  &__sum
+    display: inline-flex
+    flex-wrap: wrap
+    align-items: center
+    gap: 6px 14px
+
+  &__alert
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    font-weight: 600
+
+    &--ok
+      color: var(--color-success)
+    &--ko
+      color: var(--color-error)
+    &--warn
+      color: var(--color-warning)
+
+  &__legend
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    margin-left: auto
+    color: $text-inactive
+    font-size: 12px
+
+body.tpe-painting
+  cursor: crosshair
+  user-select: none
+
+// Griglia persona × giorno (settimana e mese).
+.tpe-grid
+  &__table
+    width: 100%
+    border-collapse: separate
+    border-spacing: 0
+    table-layout: fixed
+
+  &__c-dip
+    width: 220px
+
+  &__c-tot
+    width: 64px
+
+  th, td
+    border-bottom: 1px solid $border
+
+  &__weeks th
+    padding: 0
+    border-bottom: 0
+    background: $white
+
+  &__week
+    border-left: 1px solid $border
+
+    &:first-of-type
+      border-left: 0
+
+  &__week-in
+    display: flex
+    align-items: center
+    justify-content: center
+    gap: 8px
+    height: 30px
+    padding: 0 6px
+    border-bottom: 2px solid var(--color-primary-100)
+
+  &__week-lbl
+    overflow: hidden
+    font-size: 11px
+    font-weight: 600
+    color: $text-inactive
+    white-space: nowrap
+    text-overflow: ellipsis
+
+  &__week-act
+    display: grid
+    place-items: center
+    width: 22px
+    height: 22px
+    border: 0
+    border-radius: 6px
+    background: transparent
+    color: $primary
+    font-size: 11px
+    cursor: pointer
+
+    &:hover
+      background: var(--color-primary-50)
+
+  &__days th
+    position: sticky
+    top: 0
+    z-index: 2
+    padding: 6px 2px
+    background: $white
+    font-weight: 400
+
+  &__dip-h, &__tot-h
+    font-family: $font-heading
+    font-size: 12px
+    font-weight: 600 !important
+    color: $text-inactive
+    text-align: left
+
+  &__dip-h
+    padding-left: 14px !important
+
+  &__tot-h
+    text-align: center
+
+  &__dh
+    display: flex
+    flex-direction: column
+    align-items: center
+    gap: 2px
+    width: 100%
+
+  &__wd
+    font-size: 10px
+    font-weight: 600
+    color: $text-inactive
+
+  &__dn
+    font-family: $font-heading
+    font-size: 13px
+    font-weight: 700
+    color: $text-active
+    white-space: nowrap
+
+  &__occ
+    width: 70%
+    height: 3px
+    border-radius: 2px
+    background: linear-gradient(90deg, var(--occ-c) var(--occ), var(--color-border) var(--occ))
+
+    &--basso
+      --occ-c: var(--color-success)
+    &--medio
+      --occ-c: var(--color-warning)
+    &--alto
+      --occ-c: var(--color-error)
+
+  &__we
+    background: color-mix(in srgb, var(--color-bg) 70%, transparent)
+
+  &__today
+    background: color-mix(in srgb, var(--color-primary) 6%, transparent)
+
+  &__days &__today &__dn
+    color: $primary
+
+  &__days &__today
+    box-shadow: inset 0 -2px 0 var(--color-primary)
+
+  &__fest &__dn
+    color: var(--color-error)
+
+  // Riga del reparto: nome, orari, copertura del giorno.
+  &__group
+    th, td
+      padding: 6px 2px
+      background: var(--color-bg)
+
+    th
+      padding-left: 14px
+      text-align: left
+
+  &__group-name
+    display: flex
+    align-items: center
+    gap: 8px
+    font-family: $font-heading
+    font-size: 13px
+    font-weight: 700
+    color: $primary
+
+  &__group-ore
+    display: flex
+    flex-wrap: wrap
+    gap: 2px 10px
+    margin-top: 2px
+    font-size: 10px
+
+  &__row:hover th, &__row:hover td
+    background-color: color-mix(in srgb, var(--color-primary) 3%, transparent)
+
+  &__dip
+    padding: 6px 8px 6px 14px
+    text-align: left
+    font-weight: 400
+
+  &__dip, &__dip-txt
+    display: flex
+    align-items: center
+    gap: 10px
+    min-width: 0
+
+  &__dip-txt
+    flex-direction: column
+    align-items: flex-start
+    gap: 0
+
+  &__avatar
+    flex: 0 0 auto
+    display: grid
+    place-items: center
+    width: 28px
+    height: 28px
+    border-radius: 50%
+    background: color-mix(in srgb, var(--color-primary) 12%, transparent)
+    color: $primary
+    font-family: $font-heading
+    font-size: 11px
+    font-weight: 700
+
+  &__dip-nome
+    max-width: 100%
+    font-weight: 600
+    color: $text-active
+
+  &__dip-sub
+    max-width: 100%
+    font-size: 11px
+    color: $text-inactive
+
+  &__tot
+    text-align: center
+    font-weight: 600
+    color: $text-active
+    font-variant-numeric: tabular-nums
+
+    &--over
+      color: var(--color-error)
+
+// Casella: pennello in hover, chip della fascia, assenza.
+.tpe-cell
+  position: relative
+  height: 44px
+  padding: 3px
+  cursor: crosshair
+  user-select: none
+
+  @each $f, $c in $fasce
+    &--hover-#{$f}:hover::after
+      content: '#{$f}'
+      position: absolute
+      inset: 4px
+      display: grid
+      place-items: center
+      border: 1.5px dashed #{$c}
+      border-radius: 7px
+      color: #{$c}
+      font-family: $font-heading
+      font-size: 11px
+      font-weight: 700
+      opacity: 0.7
+
+  &--abs
+    cursor: not-allowed
+    background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--color-text-inactive) 12%, transparent) 5px 6px)
+
+  > span
+    width: 100%
+    height: 100%
+
+.tpe-chip
+  position: relative
+  display: flex
+  flex-direction: column
   align-items: center
-  gap: 6px
-  padding: 8px 12px
-  border-radius: 8px
-  background: $warning-light
-  font-size: 12px
-  color: $text-active
+  justify-content: center
+  gap: 0
+  width: 100%
+  height: 100%
+  border-radius: 7px
+  border-left: 3px solid var(--f)
+  background: color-mix(in srgb, var(--f) 15%, $white)
+  color: color-mix(in srgb, var(--f) 80%, #000)
+  line-height: 1.15
+  animation: tpe-pop 0.25s $motion-ease both
+  @include fascia
 
   i
-    color: $warning
+    position: absolute
+    top: 4px
+    left: 6px
+    font-size: 10px
+    opacity: 0.8
 
-.tpe-modal__actions
+  &__l
+    font-family: $font-heading
+    font-size: 11px
+    font-weight: 700
+
+  &__h
+    font-size: 10px
+    font-variant-numeric: tabular-nums
+    opacity: 0.85
+
+  &--N
+    background: color-mix(in srgb, var(--f) 80%, #000)
+    color: #fff
+
+  &--attesa
+    outline: 1.5px dashed var(--color-warning)
+    outline-offset: -2px
+
+  &--warn
+    box-shadow: inset 0 0 0 1.5px var(--color-error)
+
+  .tpe-chip__warn
+    top: 3px
+    right: 4px
+    left: auto
+    color: var(--color-error)
+    font-size: 10px
+    opacity: 1
+
+.tpe-abs
+  display: grid
+  place-items: center
+  width: 100%
+  height: 100%
+  color: $text-inactive
+  font-size: 11px
+  font-weight: 600
+
+  &--attesa
+    color: var(--color-warning)
+    font-style: italic
+
+  &--leg
+    display: inline-grid
+    width: auto
+    height: auto
+    padding: 0 4px
+    border: 1px dashed $border
+    border-radius: 4px
+
+// Copertura del reparto: una tacca per fascia (piena se coperta).
+.tpe-cov
   display: flex
-  justify-content: flex-end
-  gap: 8px
+  justify-content: center
+  gap: 2px
+  width: 100%
 
-// ── Responsività (container query sul root pagina) ──
+  &__f
+    flex: 1
+    max-width: 34px
+    height: 16px
+    border-radius: 4px
+    background: color-mix(in srgb, var(--f) 22%, transparent)
+    color: color-mix(in srgb, var(--f) 75%, #000)
+    font-size: 10px
+    font-weight: 700
+    line-height: 16px
+    text-align: center
+    font-variant-numeric: tabular-nums
+    @include fascia
+
+    &--sotto
+      background: transparent
+      box-shadow: inset 0 0 0 1.5px var(--color-error)
+      color: var(--color-error)
+
+    &--zero
+      opacity: 0.35
+
+  &--mini &__f
+    height: 6px
+    border-radius: 2px
+
+    &--sotto
+      background: var(--color-error)
+      box-shadow: none
+
+// Vista mese: caselle strette, solo lettere.
+.tpe-grid--mese
+  .tpe-grid__c-dip
+    width: 190px
+
+  .tpe-grid__c-tot
+    width: 46px
+
+  .tpe-grid__dip-sub
+    display: none
+
+  .tpe-cell
+    height: 32px
+    padding: 2px 1px
+
+  .tpe-chip
+    border-left-width: 0
+    border-radius: 4px
+
+  .tpe-abs
+    font-size: 9px
+
+  .tpe-grid__dn
+    font-size: 12px
+
+// ── Trimestre: tre mesi a calendario ─────────────────────────────────────────
+.tpe-q
+  display: grid
+  grid-template-columns: repeat(3, minmax(0, 1fr))
+  gap: 18px
+  padding: 16px
+
+  &__mese
+    animation: tpe-in 0.4s $motion-ease both
+    animation-delay: calc(var(--i) * 80ms)
+
+  &__title
+    margin: 0 0 8px
+    font-family: $font-heading
+    font-size: 15px
+    font-weight: 700
+    color: $primary
+
+    span
+      font-weight: 500
+      color: $text-inactive
+
+  &__wd, &__week
+    display: grid
+    grid-template-columns: 22px repeat(7, minmax(0, 1fr))
+    gap: 4px
+
+  &__wd
+    margin-bottom: 4px
+    font-size: 10px
+    font-weight: 600
+    color: $text-inactive
+    text-align: center
+
+  &__week
+    align-items: center
+    margin-bottom: 4px
+
+    > span
+      display: flex
+      justify-content: center
+
+  &__day
+    display: flex
+    flex-direction: column
+    gap: 4px
+    width: 100%
+    height: 48px
+    padding: 5px 5px 6px
+    border: 1px solid $border
+    border-radius: 8px
+    background: $white
+    font-family: $font-body
+    text-align: left
+    cursor: pointer
+    transition: transform $motion-fast, box-shadow $motion-base, border-color $motion-fast
+
+    &:hover
+      transform: translateY(-2px)
+      border-color: var(--color-primary)
+      box-shadow: $shadow-md
+
+    &--out
+      height: 48px
+      border: 0
+      background: transparent
+      cursor: default
+
+    &--we
+      background: var(--color-bg)
+
+    &--today
+      border-color: var(--color-primary)
+      box-shadow: inset 0 0 0 1px var(--color-primary)
+
+    &--sotto
+      border-color: color-mix(in srgb, var(--color-error) 55%, var(--color-border))
+
+    &--vuoto .tpe-q__n
+      color: $text-inactive
+
+  &__n
+    font-family: $font-heading
+    font-size: 12px
+    font-weight: 700
+    color: $text-active
+
+  &__bars
+    display: flex
+    flex-direction: column
+    gap: 2px
+    margin-top: auto
+
+  &__bar
+    height: 4px
+    border-radius: 2px
+    background: color-mix(in srgb, var(--f) 18%, transparent)
+    overflow: hidden
+    @include fascia
+
+    span
+      display: block
+      width: var(--p)
+      height: 100%
+      background: var(--f)
+      transform-origin: left
+      animation: tpe-grow 0.6s $motion-ease both
+
+  &__tip
+    display: flex
+    flex-direction: column
+    gap: 2px
+
+    em
+      opacity: 0.7
+      font-size: 11px
+
+// ── Modali ───────────────────────────────────────────────────────────────────
+.tpe-sug
+  display: flex
+  flex-direction: column
+  gap: 12px
+
+  &__lead
+    margin: 0
+    color: $text-active
+    line-height: 1.5
+
+  &__weeks
+    display: flex
+    flex-direction: column
+    gap: 6px
+    max-height: 300px
+    overflow-y: auto
+
+  &__week
+    display: grid
+    grid-template-columns: 150px minmax(0, 1fr) 70px 100px
+    align-items: center
+    gap: 12px
+    font-size: 12px
+    animation: tpe-in 0.3s $motion-ease both
+    animation-delay: calc(var(--i) * 35ms)
+
+  &__week-lbl
+    font-weight: 600
+    color: $text-active
+
+  &__track
+    height: 8px
+    border-radius: 4px
+    background: var(--color-bg)
+    overflow: hidden
+
+    span
+      display: block
+      width: var(--p)
+      height: 100%
+      border-radius: 4px
+      background: linear-gradient(90deg, var(--color-primary-300), var(--color-primary))
+      transform-origin: left
+      animation: tpe-grow 0.6s $motion-ease both
+
+  &__week-n
+    text-align: right
+    font-variant-numeric: tabular-nums
+
+  &__week-sc
+    color: var(--color-success)
+    font-weight: 600
+
+    &--ko
+      color: var(--color-warning)
+
+  &__tot
+    margin: 0
+
+    strong
+      color: $primary
+
+  &__notes
+    margin: 0
+    padding-left: 18px
+    color: $text-active
+    font-size: 12px
+    line-height: 1.5
+
+  &__warn
+    display: flex
+    gap: 8px
+    margin: 0
+    color: var(--color-warning)
+    font-size: 12px
+
+  &__actions
+    display: flex
+    justify-content: flex-end
+    gap: 10px
+    margin-top: 4px
+
+    .sib-btn i
+      margin-right: 6px
+
+.tpe-ora
+  display: flex
+  flex-direction: column
+  gap: 12px
+
+  &__lead, &__note
+    margin: 0
+    color: $text-active
+
+  &__note
+    display: flex
+    gap: 8px
+    font-size: 12px
+    color: $text-inactive
+
+    i
+      margin-top: 2px
+      color: $primary
+
+  &__table
+    table-layout: fixed
+
+  &__c-rep
+    width: 130px
+
+  &__c-rib
+    width: 110px
+
+  &__rep
+    display: flex
+    align-items: center
+    gap: 8px
+    font-weight: 600
+
+    i
+      color: $primary
+
+  &__cell
+    display: flex
+    flex-direction: column
+    gap: 6px
+
+    &--off .tpe-ora__sels
+      opacity: 0.45
+
+  &__top
+    display: flex
+    align-items: center
+    gap: 8px
+
+  &__sels
+    display: grid
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+    gap: 6px
+
+  &__sel
+    min-width: 0
+
+  // Orari compatti: meno margine a destra della doppia freccia (2 classi per battere .sib-select).
+  &__sel .sib-select
+    padding-left: 8px
+    padding-right: 20px
+    background-position: right 4px center
+    font-size: 12px
+
+  &__h
+    flex: 0 0 auto
+    font-size: 11px
+    color: $text-inactive
+
+.tpe-inv
+  display: flex
+  flex-direction: column
+  gap: 14px
+
+  &__lead
+    margin: 0
+    color: $text-active
+    line-height: 1.5
+
+    strong
+      color: $primary
+
+  &__label
+    margin-bottom: -8px
+    font-family: $font-heading
+    font-size: 12px
+    font-weight: 600
+    color: $primary
+
+  &__days
+    display: grid
+    grid-template-columns: repeat(7, minmax(0, 1fr))
+    gap: 6px
+
+  &__day
+    height: 40px
+    border: 1px solid $border
+    border-radius: 8px
+    background: $white
+    color: $text-active
+    font-family: $font-heading
+    font-size: 13px
+    font-weight: 600
+    cursor: pointer
+    transition: border-color $motion-fast, background $motion-fast, color $motion-fast, transform $motion-fast
+
+    &:hover
+      border-color: var(--color-primary)
+
+    &--we
+      background: var(--color-bg)
+
+    &--on
+      border-color: var(--color-primary)
+      background: var(--color-primary)
+      color: #fff
+      transform: translateY(-2px)
+
+  &__row
+    display: grid
+    grid-template-columns: 140px minmax(0, 1fr)
+    gap: 12px
+
+  &__preview
+    display: flex
+    gap: 10px
+    padding: 10px 12px
+    border-radius: 8px
+    background: var(--color-bg)
+    color: $text-active
+    line-height: 1.5
+
+    i
+      margin-top: 4px
+      color: $primary
+
+    strong
+      color: $primary
+
+
+// ── Regole del personale ─────────────────────────────────────────────────────
+.tpe-grid__rules
+  flex: 0 0 auto
+  display: inline-flex
+  align-items: center
+  gap: 4px
+  margin-left: auto
+  padding: 2px 4px
+  border: 0
+  border-radius: 6px
+  background: transparent
+  color: $primary
+  font-family: $font-body
+  font-size: 11px
+  font-weight: 700
+  cursor: pointer
+
+  &:hover
+    background: var(--color-primary-50)
+
+.tpe-grid__row--esclusa
+  .tpe-grid__dip-nome, .tpe-grid__avatar
+    opacity: 0.5
+
+  .tpe-grid__dip-sub
+    color: var(--color-error)
+
+  .tpe-cell
+    cursor: not-allowed
+    background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--color-error) 8%, transparent) 5px 6px)
+
+  .tpe-cell::after
+    display: none
+
+.tpe-chip--pref
+  box-shadow: inset 0 0 0 1.5px var(--color-warning)
+
+  .tpe-chip__warn
+    color: var(--color-warning)
+
+.tpe-reg-tip
+  display: flex
+  flex-direction: column
+  gap: 2px
+
+.tpe-reg
+  display: flex
+  flex-direction: column
+  gap: 14px
+
+  &__lead
+    margin: 0
+    color: $text-active
+    line-height: 1.5
+
+    strong
+      color: $primary
+
+  &__builder
+    display: flex
+    flex-direction: column
+    gap: 12px
+    padding: 14px
+    border: 1px solid $border
+    border-radius: 12px
+    background: linear-gradient(115deg, color-mix(in srgb, var(--color-primary) 5%, $white), $white 60%)
+    transition: border-color $motion-base, box-shadow $motion-base
+
+    &--edit
+      border-color: var(--color-primary)
+      box-shadow: 0 0 0 3px var(--color-focus-ring)
+
+  &__row
+    display: grid
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr)
+    gap: 12px
+    align-items: end
+
+  &__value
+    display: flex
+    flex-wrap: wrap
+    gap: 8px
+    min-height: 34px
+    align-items: flex-end
+
+  &__opt
+    --f: #{$primary}
+    display: inline-flex
+    align-items: center
+    gap: 7px
+    height: 34px
+    padding: 0 14px
+    border: 1px solid $border
+    border-radius: 8px
+    background: $white
+    color: $text-active
+    font-family: $font-body
+    font-size: 13px
+    cursor: pointer
+    transition: border-color $motion-fast, background $motion-fast, color $motion-fast, transform $motion-fast
+    @include fascia
+
+    i
+      color: var(--f)
+
+    &:hover
+      border-color: var(--f)
+
+    &--on
+      border-color: var(--f)
+      background: var(--f)
+      color: #fff
+      transform: translateY(-1px)
+
+      i
+        color: #fff
+
+    &--day
+      min-width: 92px
+      justify-content: center
+
+  &__num
+    width: 260px
+
+  &__preview
+    display: flex
+    align-items: center
+    gap: 12px
+    padding-top: 12px
+    border-top: 1px dashed $border
+
+    .sib-btn i
+      margin-right: 6px
+
+  &__sentence
+    flex: 1
+    min-width: 0
+    font-family: $font-heading
+    font-size: 15px
+    font-weight: 600
+    color: $primary
+    animation: tpe-slide 0.25s $motion-ease both
+
+    em
+      font-family: $font-body
+      font-weight: 400
+      color: $text-inactive
+
+  &__ico
+    flex: 0 0 auto
+    display: grid
+    place-items: center
+    width: 32px
+    height: 32px
+    border-radius: 9px
+    font-size: 14px
+
+    &--obbligo
+      background: color-mix(in srgb, var(--color-primary) 12%, transparent)
+      color: $primary
+
+    &--preferenza
+      background: color-mix(in srgb, var(--color-warning) 14%, transparent)
+      color: var(--color-warning)
+
+  &__forza
+    display: inline-flex
+    align-items: center
+    gap: 5px
+    margin-left: 8px
+    font-family: $font-body
+    font-size: 12px
+    font-weight: 600
+    white-space: nowrap
+
+    &--obbligo
+      color: $primary
+    &--preferenza
+      color: var(--color-warning)
+
+  &__list-head
+    display: flex
+    align-items: center
+    justify-content: space-between
+    gap: 12px
+    color: $text-active
+
+    strong
+      color: $primary
+
+  &__filtro
+    width: 240px
+
+  &__list
+    display: grid
+    grid-template-columns: minmax(0, 1fr)
+    gap: 10px
+    max-height: 360px
+    overflow-y: auto
+    align-items: start
+
+  &__person
+    padding: 10px 12px
+    border: 1px solid $border
+    border-radius: 10px
+    background: $white
+    animation: tpe-in 0.3s $motion-ease both
+    animation-delay: calc(var(--i) * 30ms)
+
+    header
+      display: flex
+      align-items: center
+      gap: 8px
+      margin-bottom: 6px
+      color: $text-active
+
+  &__rep
+    display: inline-flex
+    align-items: center
+    gap: 5px
+    margin-left: auto
+    font-size: 11px
+    color: $text-inactive
+
+  &__empty
+    margin: 0
+    font-size: 12px
+    color: $text-inactive
+
+  &__item
+    display: flex
+    align-items: center
+    gap: 10px
+    padding: 6px 0
+    transition: opacity $motion-base
+
+    & + &
+      border-top: 1px dashed $border
+
+    &--off
+      opacity: 0.5
+
+    &--edit
+      background: var(--color-primary-50)
+
+    .tpe-reg__ico
+      width: 26px
+      height: 26px
+      font-size: 12px
+
+    .tpe-reg__forza
+      margin-left: 0
+
+  &__txt
+    flex: 1
+    min-width: 0
+    display: flex
+    flex-direction: column
+
+  &__frase
+    font-weight: 600
+    color: $text-active
+
+  &__nota
+    font-size: 11px
+    color: $text-inactive
+
+  &__act
+    display: grid
+    place-items: center
+    width: 26px
+    height: 26px
+    border: 0
+    background: transparent
+    color: $primary
+    font-size: 14px
+    cursor: pointer
+
+    &:hover
+      color: var(--color-primary-700)
+
+// ── Spazio stretto ───────────────────────────────────────────────────────────
 @container turni (max-width: 1180px)
-  .tpe__layout
-    grid-template-columns: 230px minmax(0, 1fr)
-
-  .tpe__week-grid
-    --tpe-cols: 60px 90px minmax(0, 1fr) 64px
-
-  .tpe__chip
-    max-width: 140px
+  .tpe-fasce
+    grid-template-columns: minmax(0, 1fr)
+  .tpe-grid__c-dip
+    width: 180px
+  .tpe-grid--mese .tpe-grid__c-dip
+    width: 150px
+  .tpe-grid--mese .tpe-grid__avatar
+    display: none
+  .tpe-chip__h
+    display: none
+  .tpe-q
+    gap: 12px
 
 @container turni (max-width: 900px)
-  .tpe__layout
-    grid-template-columns: 1fr
+  .tpe-reg__row, .tpe-reg__list
+    grid-template-columns: minmax(0, 1fr)
+  .tpe-fasce__brushes
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+  .tpe-q
+    grid-template-columns: minmax(0, 1fr)
 
-  .tpe__sidebar
-    position: static
-    max-height: 340px
+// ── Animazioni ───────────────────────────────────────────────────────────────
+@keyframes tpe-in
+  from
+    opacity: 0
+    transform: translateY(8px)
+
+@keyframes tpe-slide
+  from
+    opacity: 0
+    transform: translateX(10px)
+
+@keyframes tpe-grow
+  from
+    transform: scaleX(0)
+
+@keyframes tpe-pop
+  from
+    opacity: 0
+    transform: scale(0.7)
+
+@keyframes tpe-fly
+  0%, 80%, 100%
+    transform: translate(0, 0)
+  88%
+    transform: translate(3px, -3px)
+
+@media (prefers-reduced-motion: reduce)
+  .tpe *, .tpe *::before
+    animation: none !important
+    transition: none !important
