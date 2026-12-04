@@ -8,6 +8,7 @@ import { SelectField, DatePickerField, SearchField, InputField, TextareaField, C
 import { apiFetchSibylla } from '../../../services/api'
 import { useT } from '../../../core/i18n/copy'
 import './Anagrafiche.sass'
+import StoricoSoggiorniModal from './StoricoSoggiorniModal'
 import { useStrutturaCorrente } from '../../../hooks/useStrutturaCorrente'
 import { usePmsStore } from '../_data/pmsDemo'
 import { pmsDi } from '../_data/pmsDi'
@@ -145,7 +146,7 @@ export default function Anagrafiche() {
   const [detailRow, setDetailRow] = useState<Anagrafica | null>(null)
   const [editAz, setEditAz] = useState<Azienda | null>(null)
   const [detailAz, setDetailAz] = useState<Azienda | null>(null)
-  const [storicoName, setStoricoName] = useState<string | null>(null)
+  const [storico, setStorico] = useState<{ name: string; azienda: boolean } | null>(null)
 
   // Filtri per colonna (multi-scelta)
   const [openFilter, setOpenFilter] = useState<FilterKey | null>(null)
@@ -324,7 +325,7 @@ export default function Anagrafiche() {
                       </button>
                     </Tooltip>
                     <Tooltip text="Storico prenotazioni">
-                      <button type="button" className="sib-btn sib-btn--icon" aria-label="Storico prenotazioni" onClick={() => setStoricoName(a.nomeCognome)}>
+                      <button type="button" className="sib-btn sib-btn--icon" aria-label="Storico prenotazioni" onClick={() => setStorico({ name: a.nomeCognome, azienda: false })}>
                         <i className="fa-solid fa-clock-rotate-left" />
                       </button>
                     </Tooltip>
@@ -383,7 +384,7 @@ export default function Anagrafiche() {
                       </button>
                     </Tooltip>
                     <Tooltip text="Storico prenotazioni">
-                      <button type="button" className="sib-btn sib-btn--icon" aria-label="Storico prenotazioni" onClick={() => setStoricoName(a.ragioneSociale)}>
+                      <button type="button" className="sib-btn sib-btn--icon" aria-label="Storico prenotazioni" onClick={() => setStorico({ name: a.ragioneSociale, azienda: true })}>
                         <i className="fa-solid fa-clock-rotate-left" />
                       </button>
                     </Tooltip>
@@ -438,7 +439,7 @@ export default function Anagrafiche() {
       {creaOspiteOpen && <CreaAnagraficaOspiteModal onClose={() => setCreaOspiteOpen(false)} onSave={creaOspite} />}
 
       {/* ─── Storico soggiorni ──────────────────────────────────────────────── */}
-      {storicoName && <StoricoSoggiorniModal name={storicoName} onClose={() => setStoricoName(null)} />}
+      {storico && <StoricoSoggiorniModal name={storico.name} azienda={storico.azienda} strutture={elenco} onClose={() => setStorico(null)} />}
     </div>
   )
 }
@@ -475,78 +476,6 @@ function ColFilterHeader({ label, options, selected, open, onToggleOpen, onToggl
         </>
       )}
     </div>
-  )
-}
-
-// ─── STORICO SOGGIORNI ──────────────────────────────────────────────────────────
-interface Soggiorno {
-  id: number; nPren: string; camera: string; intestatario: string
-  dataIn: string; dataOut: string; dataAddebito: string; azienda: string
-  trattamento: string; persone: number; importo: string; stato: string
-}
-
-function StoricoSoggiorniModal({ name, onClose }: { name: string; onClose: () => void }) {
-  const stays: Soggiorno[] = [
-    { id: 1, nPren: '15379', camera: '105', intestatario: name, dataIn: '19/06/2026', dataOut: '22/06/2026', dataAddebito: '17/06/2026', azienda: '-',          trattamento: 'Bed & Breakfast', persone: 2, importo: '224,46 €', stato: 'Confermata' },
-    { id: 2, nPren: '14902', camera: '203', intestatario: name, dataIn: '02/03/2026', dataOut: '05/03/2026', dataAddebito: '28/02/2026', azienda: 'GAR S.R.L',  trattamento: 'Mezza pensione',  persone: 1, importo: '310,00 €', stato: 'Chiusa' },
-    { id: 3, nPren: '14710', camera: '101', intestatario: name, dataIn: '10/12/2025', dataOut: '14/12/2025', dataAddebito: '05/12/2025', azienda: '-',          trattamento: 'Room only',       persone: 2, importo: '180,00 €', stato: 'Chiusa' },
-  ]
-  const [openId, setOpenId] = useState<number | null>(stays[0]?.id ?? null)
-
-  return (
-    <Modal open onClose={onClose} title="Storico soggiorni" size="xl">
-      <div className="sib-table-wrap">
-        <table className="sib-table">
-          <thead>
-            <tr>
-              <th style={{ width: 36 }} />
-              <th>N. prenotazione</th>
-              <th>Camera n.</th>
-              <th>Intestatario</th>
-              <th>Data in</th>
-              <th>Data Out</th>
-              <th>Data addebito</th>
-              <th>Azienda</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stays.map((s) => (
-              <React.Fragment key={s.id}>
-                <tr>
-                  <td className="text-center">
-                    <button type="button" className="sib-btn sib-btn--icon" aria-label={openId === s.id ? 'Comprimi' : 'Espandi'} onClick={() => setOpenId(openId === s.id ? null : s.id)}>
-                      <i className={`fa-solid ${openId === s.id ? 'fa-chevron-up' : 'fa-chevron-down'}`} />
-                    </button>
-                  </td>
-                  <td>{s.nPren}</td>
-                  <td>{s.camera}</td>
-                  <td>{s.intestatario}</td>
-                  <td>{s.dataIn}</td>
-                  <td>{s.dataOut}</td>
-                  <td>{s.dataAddebito}</td>
-                  <td className={s.azienda === '-' ? 'sib-cell--muted' : ''}>{s.azienda}</td>
-                </tr>
-                {openId === s.id && (
-                  <tr>
-                    <td colSpan={8} className="bg-bg">
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 py-2 px-1">
-                        <div className="flex flex-col gap-1"><span className="text-[10px] font-bold uppercase tracking-wide text-ink-muted">Trattamento</span><span className="text-[13px] text-ink">{s.trattamento}</span></div>
-                        <div className="flex flex-col gap-1"><span className="text-[10px] font-bold uppercase tracking-wide text-ink-muted">N° persone</span><span className="text-[13px] text-ink">{s.persone}</span></div>
-                        <div className="flex flex-col gap-1"><span className="text-[10px] font-bold uppercase tracking-wide text-ink-muted">Importo</span><span className="text-[13px] text-ink">{s.importo}</span></div>
-                        <div className="flex flex-col gap-1"><span className="text-[10px] font-bold uppercase tracking-wide text-ink-muted">Stato</span><span className="text-[13px] text-ink">{s.stato}</span></div>
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </React.Fragment>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex justify-end mt-5">
-        <button type="button" className="sib-btn sib-btn--secondary" onClick={onClose}>Chiudi</button>
-      </div>
-    </Modal>
   )
 }
 

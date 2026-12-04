@@ -1,0 +1,674 @@
+// ─── STORICO SOGGIORNI (Anagrafiche) ─────────────────────────────────────────
+// Stesso linguaggio del Log prenotazione del Planner (.prlog).
+@use '../../../styles/tokens' as *
+
+@mixin tone($c)
+  --tone: #{$c}
+
+@mixin stati
+  &--in-arrivo
+    @include tone(var(--color-link))
+  &--in-casa
+    @include tone(var(--color-success))
+  &--concluso
+    @include tone(var(--color-primary))
+  &--no-show
+    @include tone(var(--color-warning))
+  &--cancellato
+    @include tone(var(--color-error))
+
+.stsog
+  --tone: #{$primary}
+  width: 100%
+  max-width: 1000px
+  height: min(88vh, 860px)
+  display: flex
+  flex-direction: column
+  overflow: hidden
+  background: $white
+  border-radius: 14px
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28)
+  font-family: $font-body
+  animation: stsog-in 0.28s $motion-ease both
+  container-type: inline-size
+  container-name: stsog
+
+  &__overlay
+    position: fixed
+    inset: 0
+    z-index: 3000
+    display: flex
+    align-items: center
+    justify-content: center
+    padding: 24px
+    background: rgba(15, 23, 42, 0.5)
+    backdrop-filter: blur(2px)
+    animation: stsog-fade 0.2s ease both
+
+  // ── Testata ───────────────────────────────────────────────────────────────
+  &__head
+    display: flex
+    align-items: center
+    gap: 14px
+    padding: 18px 22px 16px
+    border-bottom: 1px solid $border
+    background: linear-gradient(120deg, color-mix(in srgb, var(--color-primary) 7%, transparent), transparent 60%)
+
+  &__head-ico
+    flex: 0 0 auto
+    display: grid
+    place-items: center
+    width: 44px
+    height: 44px
+    border-radius: 12px
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-700))
+    color: #fff
+    font-family: $font-heading
+    font-size: 16px
+    font-weight: 700
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--color-primary) 35%, transparent)
+
+  &__head-txt
+    flex: 1
+    min-width: 0
+
+    h3
+      margin: 0
+      overflow: hidden
+      font-family: $font-heading
+      font-size: 18px
+      font-weight: 700
+      color: $primary
+      white-space: nowrap
+      text-overflow: ellipsis
+
+  &__head-name
+    margin-left: 6px
+    font-weight: 500
+    color: $text-inactive
+
+  &__sub
+    display: flex
+    flex-wrap: wrap
+    gap: 4px 18px
+    margin: 4px 0 0
+    font-size: 13px
+    color: $text-active
+
+    i
+      margin-right: 6px
+      font-size: 12px
+      color: $primary
+
+  &__close
+    align-self: flex-start
+    padding: 4px 8px
+    border: 0
+    background: transparent
+    color: $text-inactive
+    font-size: 20px
+    line-height: 1
+    cursor: pointer
+    transition: color $motion-fast, transform $motion-fast
+
+    &:hover
+      color: $primary
+      transform: rotate(90deg)
+
+  // ── Strumenti ─────────────────────────────────────────────────────────────
+  &__tools
+    display: flex
+    flex-direction: column
+    gap: 10px
+    padding: 14px 22px 12px
+    border-bottom: 1px solid $border
+
+  &__toolbar
+    display: flex
+    flex-wrap: wrap
+    align-items: center
+    gap: 10px 12px
+
+  &__search
+    flex: 1 1 240px
+    min-width: 200px
+
+  &__select
+    flex: 0 0 200px
+
+    &--anno
+      flex-basis: 150px
+
+  &__stati
+    display: flex
+    flex-wrap: wrap
+    align-items: center
+    gap: 6px
+
+  // Scorciatoia per stato: icona + testo, bordo sottile (niente pillola).
+  &__stato
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    height: 28px
+    padding: 0 10px
+    border: 1px solid $border
+    border-radius: 6px
+    background: transparent
+    color: $text-active
+    font-family: $font-body
+    font-size: 12px
+    white-space: nowrap
+    cursor: pointer
+    transition: border-color $motion-fast, color $motion-fast, box-shadow $motion-fast
+    @include stati
+
+    i
+      color: var(--tone)
+      font-size: 12px
+
+    &:hover
+      border-color: var(--tone)
+
+    &--on
+      border-color: var(--tone)
+      color: var(--tone)
+      font-weight: 600
+      box-shadow: inset 0 0 0 1px var(--tone)
+
+  &__stato-n
+    color: $text-inactive
+    font-weight: 400
+
+  &__reset
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    margin-left: auto
+    padding: 0 4px
+    border: 0
+    background: transparent
+    color: $primary
+    font-family: $font-body
+    font-size: 12px
+    font-weight: 600
+    cursor: pointer
+
+    &:hover
+      text-decoration: underline
+
+  // ── Timeline ──────────────────────────────────────────────────────────────
+  &__scroll
+    flex: 1
+    min-height: 0
+    overflow-y: auto
+    padding: 0 22px 18px
+    background: $bg
+
+  &__year-head
+    position: sticky
+    top: 0
+    z-index: 2
+    display: flex
+    align-items: baseline
+    gap: 10px
+    margin: 0 -22px
+    padding: 14px 22px 8px
+    background: $bg
+    font-family: $font-heading
+    font-size: 15px
+    font-weight: 700
+    color: $primary
+
+  &__year-n
+    font-family: $font-body
+    font-size: 12px
+    font-weight: 400
+    color: $text-inactive
+
+  &__list
+    position: relative
+    margin: 0
+    padding: 0
+    list-style: none
+
+    &::before
+      content: ''
+      position: absolute
+      top: 8px
+      bottom: 8px
+      left: 69px
+      width: 2px
+      background: linear-gradient(var(--color-primary-200), var(--color-border))
+      border-radius: 2px
+
+  &__item
+    position: relative
+    display: grid
+    grid-template-columns: 48px 44px minmax(0, 1fr)
+    align-items: start
+    padding: 6px 0
+    animation: stsog-item 0.32s $motion-ease both
+    @include stati
+
+    @for $i from 1 through 12
+      &:nth-child(#{$i})
+        animation-delay: #{0.04s * $i}
+
+  &__date
+    display: flex
+    flex-direction: column
+    align-items: center
+    padding-top: 8px
+    line-height: 1.1
+    color: $text-inactive
+    font-size: 11px
+    text-transform: lowercase
+
+    strong
+      font-family: $font-heading
+      font-size: 17px
+      font-variant-numeric: tabular-nums
+      color: $text-active
+
+  &__node
+    position: relative
+    z-index: 1
+    display: grid
+    place-items: center
+    width: 32px
+    height: 32px
+    margin: 8px 0 0 6px
+    border-radius: 50%
+    border: 2px solid var(--tone)
+    background: $white
+    color: var(--tone)
+    font-size: 13px
+    box-shadow: 0 0 0 4px $bg
+    transition: transform $motion-base $motion-ease, background $motion-base, color $motion-base
+
+  &__card
+    overflow: hidden
+    border: 1px solid $border
+    border-left: 3px solid var(--tone)
+    border-radius: 10px
+    background: $white
+    transition: box-shadow $motion-base $motion-ease, transform $motion-base $motion-ease
+
+  &__item:hover &__card
+    box-shadow: $shadow-md
+    transform: translateX(2px)
+
+  &__item:hover &__node,
+  &__item--open &__node
+    background: var(--tone)
+    color: #fff
+    transform: scale(1.08)
+
+  // Cancellati: scheda tratteggiata e attenuata.
+  &__item--cancellato &__card
+    border-style: dashed
+    border-left-style: solid
+    background: color-mix(in srgb, var(--color-surface) 70%, transparent)
+
+  &__item--cancellato &__node
+    border-style: dashed
+
+  &__card-head
+    display: flex
+    align-items: center
+    gap: 16px
+    width: 100%
+    padding: 11px 14px
+    border: 0
+    background: transparent
+    font-family: $font-body
+    text-align: left
+    cursor: pointer
+
+  &__main
+    flex: 1
+    min-width: 0
+    display: flex
+    flex-direction: column
+    gap: 4px
+
+  &__title-row
+    display: flex
+    align-items: center
+    gap: 8px
+    min-width: 0
+
+  &__kind
+    flex: 0 0 auto
+    font-size: 11px
+    font-weight: 600
+    color: var(--tone)
+
+  &__num
+    flex: 0 0 auto
+    font-family: $font-heading
+    font-size: 14px
+    font-weight: 700
+    color: $primary
+    font-variant-numeric: tabular-nums
+
+  &__title
+    min-width: 0
+    font-family: $font-heading
+    font-size: 14px
+    font-weight: 600
+    color: $text-active
+
+  &__meta
+    display: flex
+    flex-wrap: wrap
+    gap: 2px 14px
+    font-size: 12px
+    color: $text-inactive
+
+    i
+      margin-right: 5px
+      font-size: 11px
+      color: var(--color-primary-300)
+
+  &__amount
+    flex: 0 0 auto
+    display: flex
+    flex-direction: column
+    align-items: flex-end
+    gap: 2px
+    min-width: 120px
+
+    strong
+      font-family: $font-heading
+      font-size: 15px
+      font-variant-numeric: tabular-nums
+      color: $text-active
+
+  &__saldo
+    display: inline-flex
+    align-items: center
+    gap: 5px
+    font-size: 11px
+    font-weight: 600
+
+    i
+      font-size: 6px
+
+    &--ok
+      color: var(--color-success)
+    &--due
+      color: var(--color-warning)
+    &--muted
+      color: $text-inactive
+      font-weight: 400
+
+  &__chev
+    flex: 0 0 auto
+    font-size: 12px
+    color: $text-inactive
+    transition: transform $motion-base $motion-ease
+
+  &__item--open &__chev
+    transform: rotate(180deg)
+    color: $primary
+
+  // Corpo espandibile: 0fr → 1fr per animare l'altezza.
+  &__body
+    display: grid
+    grid-template-rows: 0fr
+    transition: grid-template-rows 0.28s $motion-ease
+
+  &__item--open &__body
+    grid-template-rows: 1fr
+
+  &__body-in
+    min-height: 0
+    overflow: hidden
+
+  &__item--open &__body-in
+    display: flex
+    flex-direction: column
+    gap: 10px
+    padding: 0 14px 14px
+
+  &__grid
+    display: grid
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr)
+    gap: 10px
+
+  &__block
+    padding: 10px 12px
+    border-radius: 8px
+    background: $bg
+
+    h5
+      display: flex
+      align-items: center
+      gap: 7px
+      margin: 0 0 6px
+      font-family: $font-heading
+      font-size: 12px
+      font-weight: 700
+      color: $primary
+
+      i
+        font-size: 12px
+
+  &__count
+    font-family: $font-body
+    font-weight: 400
+    color: $text-inactive
+
+  &__kv
+    margin: 0
+    font-size: 13px
+
+  &__kv-row
+    display: grid
+    grid-template-columns: 110px minmax(0, 1fr)
+    gap: 12px
+    padding: 4px 0
+
+    & + &
+      border-top: 1px dashed $border
+
+    dt
+      color: $text-inactive
+
+    dd
+      margin: 0
+      overflow: hidden
+      color: $text-active
+      font-weight: 600
+      white-space: nowrap
+      text-overflow: ellipsis
+
+  &__muted
+    color: $text-inactive
+    font-weight: 400
+
+  &__guests
+    display: flex
+    flex-direction: column
+    gap: 6px
+    margin: 0
+    padding: 0
+    list-style: none
+
+    li
+      display: flex
+      align-items: center
+      gap: 8px
+      min-width: 0
+      font-size: 13px
+
+  &__avatar
+    flex: 0 0 auto
+    display: grid
+    place-items: center
+    width: 26px
+    height: 26px
+    border-radius: 50%
+    background: color-mix(in srgb, var(--color-primary) 14%, transparent)
+    color: $primary
+    font-family: $font-heading
+    font-size: 10px
+    font-weight: 700
+
+  &__guest-name
+    flex: 1
+    min-width: 0
+    color: $text-active
+    font-weight: 600
+
+  &__guest-tag
+    flex: 0 0 auto
+    font-size: 11px
+    color: $text-inactive
+
+  &__note
+    display: flex
+    gap: 8px
+    margin: 10px 0 0
+    padding-top: 8px
+    border-top: 1px dashed $border
+    font-size: 12px
+    color: $text-active
+
+    i
+      margin-top: 2px
+      color: var(--color-warning)
+
+  &__empty-line
+    margin: 0
+    font-size: 13px
+    color: $text-inactive
+
+    strong
+      color: $text-active
+
+  // Conto: addebiti, pagamenti e totali su una griglia a colonne fisse.
+  &__ledger
+    font-size: 12px
+
+  &__ledger-row
+    display: grid
+    grid-template-columns: 130px minmax(0, 1fr) 90px 44px 100px
+    gap: 10px
+    align-items: center
+    padding: 5px 0
+    color: $text-active
+
+    & + &
+      border-top: 1px dashed $border
+
+    &--head
+      padding-top: 0
+      color: $text-inactive
+      font-weight: 600
+
+    &--pay
+      color: var(--color-success)
+
+      .stsog__muted
+        color: var(--color-success)
+
+  &__r
+    text-align: right
+
+  &__tnum
+    font-variant-numeric: tabular-nums
+    white-space: nowrap
+
+  &__ledger-tot
+    display: flex
+    justify-content: flex-end
+    gap: 22px
+    margin-top: 6px
+    padding-top: 8px
+    border-top: 1px solid $border
+    font-size: 13px
+    color: $text-inactive
+
+    strong
+      margin-left: 6px
+      color: $text-active
+      font-variant-numeric: tabular-nums
+
+  &__due strong
+    color: var(--color-warning)
+
+  &__ok strong
+    color: var(--color-success)
+
+  &__empty
+    display: flex
+    flex-direction: column
+    align-items: center
+    gap: 10px
+    padding: 64px 16px
+    color: $text-inactive
+    text-align: center
+
+    i
+      font-size: 32px
+      color: var(--color-primary-300)
+
+    p
+      margin: 0
+
+  // ── Piede ─────────────────────────────────────────────────────────────────
+  &__foot
+    display: flex
+    align-items: center
+    justify-content: space-between
+    gap: 12px
+    padding: 12px 22px
+    border-top: 1px solid $border
+    font-size: 13px
+    color: $text-active
+
+    strong
+      color: $primary
+
+  &__foot-act
+    display: flex
+    align-items: center
+    gap: 10px
+
+    .sib-btn i
+      margin-right: 6px
+
+// Modale stretta: blocchi in colonna, conto senza reparto.
+@container stsog (max-width: 760px)
+  .stsog__grid
+    grid-template-columns: minmax(0, 1fr)
+  .stsog__meta-opt
+    display: none
+  .stsog__select
+    flex: 1 1 160px
+  .stsog__ledger-row
+    grid-template-columns: 90px minmax(0, 1fr) 0 36px 90px
+    > :nth-child(3)
+      overflow: hidden
+      visibility: hidden
+
+@keyframes stsog-fade
+  from
+    opacity: 0
+
+@keyframes stsog-in
+  from
+    opacity: 0
+    transform: translateY(14px) scale(0.98)
+
+@keyframes stsog-item
+  from
+    opacity: 0
+    transform: translateY(8px)
+
+@media (prefers-reduced-motion: reduce)
+  .stsog, .stsog__overlay, .stsog__item
+    animation: none
