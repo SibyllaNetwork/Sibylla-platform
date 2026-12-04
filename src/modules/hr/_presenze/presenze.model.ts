@@ -6,6 +6,10 @@
 //  Vista giornaliera (timeline 24h) e vista dettagliata (mese per dipendente)
 //  leggono le stesse funzioni: una modifica si vede in entrambe.
 
+import {
+  minuti, repartoDi, settimanaPianificata, turnoDi, useTurniPersonaleStore, type Fascia,
+} from '../../../store/useTurniPersonaleStore'
+
 export type SegmentoTipo = 'presente' | 'assenza' | 'permesso' | 'ferie' | 'pausa'
 
 export interface SegmentoPresenza {
@@ -23,6 +27,10 @@ export interface Timbratura {
   verso: VersoTimbratura
   postazione: string
   note?: string
+  /** Struttura in cui è stata timbrata (kiosk o QR della struttura, oppure scelta dall'HR). */
+  struttura?: string
+  /** Demo: timbrata in una struttura diversa da quella del turno. */
+  fuoriSede?: boolean
 }
 
 export const GIORNO_MIN = 24 * 60
@@ -60,12 +68,59 @@ export const giornataStandard = (): SegmentoPresenza[] => [
   { tipo: 'presente', start_min: 14 * 60, end_min: 18 * 60 },
 ]
 
-/** Turno previsto del giorno (mock deterministico): mattina 7–16 o pomeriggio 13–22, domenica riposo. */
-export function turnoPrevisto(dipId: number, d: Date): { inizio: number; fine: number } | null {
+export interface TurnoPrevisto {
+  /** Minuti dalla mezzanotte; per la notte la fine si ferma a mezzanotte (il resto è del giorno dopo). */
+  inizio: number
+  fine: number
+  fascia?: Fascia
+}
+
+/**
+ * Turno previsto del giorno. Nelle settimane pianificate in «Turni del
+ * personale» è il turno assegnato (fascia e orari del reparto, nessun turno =
+ * riposo); prima che esistano i turni resta il mock deterministico di sempre:
+ * mattina 7–16 o pomeriggio 13–22, domenica riposo.
+ */
+export function turnoPrevisto(dipId: number, d: Date): TurnoPrevisto | null {
+  const iso = isoDi(d)
+  const st = useTurniPersonaleStore.getState()
+  if (settimanaPianificata(st, iso)) {
+    const t = turnoDi(st, dipId, iso)
+    return t ? { inizio: t.inizio, fine: Math.min(t.fine, GIORNO_MIN), fascia: t.fascia } : null
+  }
   if (d.getDay() === 0) return null
   const seed = (dipId * 7 + d.getDate() * 3 + d.getMonth()) % 14
   const mattina = seed % 2 === 0
   return { inizio: (mattina ? 7 : 13) * 60, fine: (mattina ? 16 : 22) * 60 }
+}
+
+/** Turno della fascia indicata con gli orari del reparto della persona (null se il reparto non la prevede). */
+export function turnoDellaFascia(dipId: number, f: Fascia): TurnoPrevisto | null {
+  const o = useTurniPersonaleStore.getState().orari[repartoDi(dipId)]?.[f]
+  if (!o?.attiva) return null
+  const inizio = minuti(o.inizio)
+  let fine = minuti(o.fine)
+  if (fine <= inizio) fine += GIORNO_MIN
+  return { inizio, fine: Math.min(fine, GIORNO_MIN), fascia: f }
+}
+
+// ── Timbrature che non tornano col turno (demo) ──────────────────────────────
+export type AnomaliaDemo = 'orario' | 'struttura' | 'senza-turno' | 'mancata'
+
+/**
+ * Ogni tanto il dipendente timbra nella fascia sbagliata, in un'altra
+ * struttura, in un giorno di riposo, oppure non timbra affatto. Deterministico
+ * per persona e giorno; oggi ce n'è sempre qualcuno da far vedere.
+ */
+export function anomaliaDemo(dipId: number, iso: string): AnomaliaDemo | null {
+  const d = dataDa(iso)
+  const doy = Math.round((d.getTime() - new Date(d.getFullYear(), 0, 1).getTime()) / 86_400_000)
+  if (iso === isoDi(new Date())) {
+    if (dipId === 1 + (doy % 12)) return 'struttura'
+    if (dipId === 1 + ((doy + 6) % 12)) return 'orario'
+  }
+  const h = (dipId * 37 + doy * 11) % 29
+  return h === 0 ? 'orario' : h === 1 ? 'struttura' : h === 2 ? 'senza-turno' : h === 3 ? 'mancata' : null
 }
 
 /** Minuti di ritardo all'ingresso (mock): qualche giorno ogni tanto. */
@@ -75,14 +130,16 @@ export function ritardoDi(dipId: number, d: Date) {
 
 // Presenze del giorno (mock deterministico per dipendente+data). Ferie, malattia,
 // ROL e permessi arrivano dalle richieste approvate dall'HR, non da qui.
-export function segmentiGiorno(dipId: number, d: Date): SegmentoPresenza[] {
-  const turno = turnoPrevisto(dipId, d)
-  if (!turno) return [{ tipo: 'assenza', start_min: 0, end_min: GIORNO_MIN, note: 'Riposo' }]   // domenica
+export function segmentiGiorno(dipId: number, d: Date, turno: TurnoPrevisto | null = turnoPrevisto(dipId, d)): SegmentoPresenza[] {
+  if (!turno) return [{ tipo: 'assenza', start_min: 0, end_min: GIORNO_MIN, note: 'Riposo' }]
   const seed = (dipId * 7 + d.getDate() * 3 + d.getMonth()) % 14
   const s0 = dipId * 31 + d.getDate() * 5 + d.getMonth()
   // Qualche minuto di anticipo o ritardo, e ogni tanto un'ora di straordinario a fine turno.
-  const ingresso = turno.inizio + scarto(s0, 6) + ritardoDi(dipId, d)
-  const uscita = turno.fine + scarto(s0 + 1, 5) + (seed === 9 ? 75 : 0)
+  const ingresso = Math.max(0, turno.inizio + scarto(s0, 6) + ritardoDi(dipId, d))
+  const notte = turno.fine >= GIORNO_MIN
+  const uscita = notte ? GIORNO_MIN : Math.min(GIORNO_MIN, turno.fine + scarto(s0 + 1, 5) + (seed === 9 ? 75 : 0))
+  // Pausa di un'ora solo nei turni lunghi (da 7 ore in su), dopo cinque ore.
+  if (turno.fine - turno.inizio < 7 * 60 || notte) return [{ tipo: 'presente', start_min: ingresso, end_min: uscita }]
   const pausa = turno.inizio + 5 * 60
   return [
     { tipo: 'presente', start_min: ingresso,   end_min: pausa },

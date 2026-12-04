@@ -18,7 +18,10 @@ import { toast } from '../../../core/components/Toast/useToast'
 import { exportReportPickupPdf } from './reportPickupPdf'
 import { useHrGestioneStore } from '../../../store/useHrGestioneStore'
 import { useAvvisiRitardoOggi, testoAvvisoRitardo } from '../../hr/_presenze/avvisiRitardo'
-import { minToHHMM } from '../../hr/_presenze/presenze.model'
+import { useRegoleTimbraturaStore } from '../../../store/useRegoleTimbraturaStore'
+import { ETICHETTA_DISCREPANZA, testoNotificaHr, useDiscrepanzeTurni, type Discrepanza } from '../../hr/_presenze/coerenzaTurni'
+import { FASCIA_INFO as FASCIA_TURNO } from '../../../store/useTurniPersonaleStore'
+import { isoDi as isoDiPresenze, minToHHMM } from '../../hr/_presenze/presenze.model'
 import {
   useTurniPersonaleStore, suggerisciTurni, suggerimentiPerCadenza, etichettaSettimana, giornoMese, GIORNI_LUNGHI,
   giorniSettimana,
@@ -63,6 +66,8 @@ interface NotificaUI {
   channel?: string
   /** Turni del personale: suggerimento di Sibylla (HR) o turno pubblicato (dipendente). */
   turni?: { kind: 'suggerimento'; lunedi: string } | { kind: 'pubblicato'; pubblicazioneId: string }
+  /** Timbratura che non coincide col turno (all'ufficio del personale). */
+  timbratura?: Discrepanza
 }
 
 const fmtEUR = (n: number) =>
@@ -493,6 +498,29 @@ export default function CentroNotifiche({ navigate }: { navigate: (p: string) =>
     date: 'Oggi', time: minToHHMM(a.avvisatoAlle), group: 'oggi' as const,
     read: false, source: 'platform' as const, channel: 'App Op!',
   })), [ritardoOn, avvisiRitardo])
+  // Timbrature che non coincidono col turno → sempre all'ufficio del personale
+  // (con il messaggio inviato al dipendente nell'App Op!).
+  const discrepanze = useDiscrepanzeTurni(7)
+  const timbratureNotifs: NotificaUI[] = useMemo(() => {
+    const oggi = new Date()
+    return discrepanze.map((x, i) => {
+      const d = new Date(`${x.iso}T00:00:00`)
+      const sameDay = x.iso === isoDiPresenze(oggi)
+      const sameMonth = d.getMonth() === oggi.getMonth() && d.getFullYear() === oggi.getFullYear()
+      return {
+        id: 920000 + i,
+        sev: x.tipi.includes('struttura') || x.tipi.includes('mancata') ? 'error' as const : 'warning' as const,
+        title: x.titolo,
+        text: testoNotificaHr(x, false),
+        ref: `Ufficio del personale · ${x.dip.reparto}`,
+        date: `${WEEKDAYS[d.getDay()]} ${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]}`,
+        time: minToHHMM(x.alle),
+        group: (sameDay ? 'oggi' : sameMonth ? 'mese-corrente' : 'precedenti') as NotificaUI['group'],
+        read: !sameDay, source: 'platform' as const,
+        timbratura: x,
+      }
+    })
+  }, [discrepanze])
   const applicaSuggerimentoTurni = useTurniPersonaleStore((s) => s.applicaSuggerimento)
   const setFocusTurni = useTurniPersonaleStore((s) => s.setFocus)
   const assegnazioniTurni = useTurniPersonaleStore((s) => s.assegnazioni)
@@ -514,8 +542,8 @@ export default function CentroNotifiche({ navigate }: { navigate: (p: string) =>
   }
 
   const allNotifications = useMemo(
-    () => [...ritardoNotifs, ...turniNotifs, ...pagamentiNotifs, ...vccNotifs, ...cityTaxNotifs, ...reportNotifs, ...efficienzaNotifs, ...praticheNotifs, ...richiesteNotifs, ...sollecitiNotifs, ...sogliaNotifs, ...items],
-    [sollecitiNotifs, sogliaNotifs, ritardoNotifs, turniNotifs, pagamentiNotifs, vccNotifs, cityTaxNotifs, reportNotifs, efficienzaNotifs, praticheNotifs, richiesteNotifs, items],
+    () => [...timbratureNotifs, ...ritardoNotifs, ...turniNotifs, ...pagamentiNotifs, ...vccNotifs, ...cityTaxNotifs, ...reportNotifs, ...efficienzaNotifs, ...praticheNotifs, ...richiesteNotifs, ...sollecitiNotifs, ...sogliaNotifs, ...items],
+    [timbratureNotifs, sollecitiNotifs, sogliaNotifs, ritardoNotifs, turniNotifs, pagamentiNotifs, vccNotifs, cityTaxNotifs, reportNotifs, efficienzaNotifs, praticheNotifs, richiesteNotifs, items],
   )
   const initialReadIds = useMemo(
     () => allNotifications.filter((n) => n.read).map((n) => n.id),
@@ -739,9 +767,10 @@ export default function CentroNotifiche({ navigate }: { navigate: (p: string) =>
                 </Tooltip>
               </header>
 
-              {selectedNotif.text && (
+              {selectedNotif.text && !selectedNotif.timbratura && (
                 <p className="notifiche__detail-lead">{selectedNotif.text}</p>
               )}
+              {selectedNotif.timbratura && <DettaglioTimbratura x={selectedNotif.timbratura} navigate={navigate} />}
 
               {selectedNotif.turni?.kind === 'suggerimento' ? (() => {
                 const lun = selectedNotif.turni.lunedi
@@ -1024,5 +1053,45 @@ export default function CentroNotifiche({ navigate }: { navigate: (p: string) =>
         })()}
       </Modal>
     </div>
+  )
+}
+
+/** Dettaglio di una timbratura che non coincide col turno: confronto e messaggio al dipendente. */
+function DettaglioTimbratura({ x, navigate }: { x: Discrepanza; navigate: (p: string) => void }) {
+  const giorno = new Date(`${x.iso}T00:00:00`).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })
+  const fascia = x.turno ? FASCIA_TURNO[x.turno.fascia] : null
+  return (
+    <>
+      <p className="notifiche__detail-lead">{x.testoHr}</p>
+      <dl className="notifiche__detail-list">
+        <div className="notifiche__detail-list-row"><dt>Dipendente</dt><dd>{x.dip.nome} {x.dip.cognome} · {x.dip.reparto}</dd></div>
+        <div className="notifiche__detail-list-row"><dt>Giorno</dt><dd>{giorno}</dd></div>
+        <div className="notifiche__detail-list-row"><dt>Discrepanza</dt><dd>{x.tipi.map((t) => ETICHETTA_DISCREPANZA[t]).join(' · ')}</dd></div>
+        <div className="notifiche__detail-list-row">
+          <dt>Turno previsto</dt>
+          <dd>{x.turno && fascia ? `${fascia.nome} ${x.turno.orario.inizio}–${x.turno.orario.fine}${x.strutturaTurno ? ` · ${x.strutturaTurno}` : ''}` : `Nessuno (${x.motivo ?? 'riposo'})`}</dd>
+        </div>
+        <div className="notifiche__detail-list-row">
+          <dt>Timbratura</dt>
+          <dd>{x.timbratura
+            ? `Entrata ${minToHHMM(x.timbratura.min)}${x.fasciaTimbratura && x.fasciaTimbratura !== x.turno?.fascia ? ` (${FASCIA_TURNO[x.fasciaTimbratura].nome.toLowerCase()})` : ''}${x.strutturaTimbratura ? ` · ${x.strutturaTimbratura}` : ''} · ${x.timbratura.postazione}`
+            : 'Nessuna entrata'}</dd>
+        </div>
+      </dl>
+      {useRegoleTimbraturaStore.getState().regole.avvisaDipendente && (
+        <blockquote className="notifiche__detail-msg">
+          <span className="notifiche__detail-msg-head"><i className="fa-solid fa-mobile-screen" aria-hidden="true" />Inviato a {x.dip.nome} nell'App Op!</span>
+          {x.testoDipendente}
+        </blockquote>
+      )}
+      <div className="notifiche__detail-actions">
+        <button type="button" className="sib-btn sib-btn--secondary" onClick={() => navigate('turni-personale')}>
+          <i className="fa-light fa-calendar-week" aria-hidden="true" /> Apri Turni del personale
+        </button>
+        <button type="button" className="sib-btn sib-btn--primary" onClick={() => navigate('hr-timbrature')}>
+          <i className="fa-light fa-fingerprint" aria-hidden="true" /> Apri Timbrature
+        </button>
+      </div>
+    </>
   )
 }

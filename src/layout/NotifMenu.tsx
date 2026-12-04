@@ -9,7 +9,8 @@ import { usePreventiviSoggiornoStore } from '../store/usePreventiviSoggiornoStor
 import { useFbSenzaHotel } from '../modules/operation/FoodBeverage/useFbSenzaHotel'
 import { useNotificheRistorazione } from './notificheRistorazione'
 import { useAvvisiRitardoOggi, testoAvvisoRitardo } from '../modules/hr/_presenze/avvisiRitardo'
-import { minToHHMM } from '../modules/hr/_presenze/presenze.model'
+import { isoDi, minToHHMM } from '../modules/hr/_presenze/presenze.model'
+import { testoNotificaHr, useDiscrepanzeTurni } from '../modules/hr/_presenze/coerenzaTurni'
 import './notif.sass'
 
 // ── Tipi ─────────────────────────────────────────────────────────────────────
@@ -151,6 +152,16 @@ export default function NotifMenu({ navigate }: { navigate: (p: string) => void 
     ref: `Responsabile HR · ${a.dip.reparto}`, date: `Oggi ${minToHHMM(a.avvisatoAlle)}`, read: ritardiLetti.has(6100 + i),
     reportPage: 'hr-timbrature', reportLabel: 'Apri Timbrature',
   }))
+  // Timbrature di oggi che non coincidono col turno → sempre all'ufficio del personale.
+  const discrepanze = useDiscrepanzeTurni(1)
+  const [timbrLette, setTimbrLette] = useState<Set<string>>(new Set())
+  const timbrNotifs: Notif[] = discrepanze.filter(x => x.iso === isoDi(new Date())).map((x, i) => ({
+    id: 6200 + i, sev: (x.tipi.includes('struttura') || x.tipi.includes('mancata') ? 'error' : 'warning') as Sev, origin: 'platform' as Origin,
+    title: x.titolo,
+    text: testoNotificaHr(x, false),
+    ref: `Ufficio del personale · ${x.dip.reparto}`, date: `Oggi ${minToHHMM(x.alle)}`, read: timbrLette.has(x.id),
+    reportPage: 'hr-timbrature', reportLabel: 'Apri Timbrature',
+  }))
   // Utenza stand alone (sola ristorazione): la campanella parla del ristorante, non dell'hotel.
   const standalone = useFbSenzaHotel()
   const ristorazione = useNotificheRistorazione(standalone)
@@ -159,7 +170,7 @@ export default function NotifMenu({ navigate }: { navigate: (p: string) => void 
     id: n.id, sev: n.sev, origin: 'platform', title: n.title, text: n.text, ref: n.ref, date: n.date,
     read: ristLette.has(n.id), reportPage: n.page, reportLabel: n.label,
   }))
-  const tutte = standalone ? ristNotifs : [...ritardoNotifs, ...turniNotifs, ...pagamenti, ...visibili]
+  const tutte = standalone ? ristNotifs : [...timbrNotifs, ...ritardoNotifs, ...turniNotifs, ...pagamenti, ...visibili]
 
   const unreadCount = tutte.filter(n => !n.read).length
 
@@ -173,13 +184,15 @@ export default function NotifMenu({ navigate }: { navigate: (p: string) => void 
   }, [])
 
   const markAllRead = () => {
-    setVccLetta(true); setTurniLetti(new Set([6000, 6001])); setRitardiLetti(new Set(ritardoNotifs.map(n => n.id))); setRistLette(new Set(ristNotifs.map(n => n.id))); setNotifs(prev => prev.map(n => ({ ...n, read: true })))
+    setVccLetta(true); setTurniLetti(new Set([6000, 6001])); setRitardiLetti(new Set(ritardoNotifs.map(n => n.id))); setTimbrLette(new Set(discrepanze.map(x => x.id))); setRistLette(new Set(ristNotifs.map(n => n.id))); setNotifs(prev => prev.map(n => ({ ...n, read: true })))
     pagamenti.forEach(n => n.pagamento && segnaPagamentoLetto(n.pagamento.preventivo, n.pagamento.tentativo))
   }
   const markRead    = (id: number) => {
     if (id === VCC_ID) setVccLetta(true)
     if (id === 6000 || id === 6001) setTurniLetti(prev => new Set(prev).add(id))
     if (ritardoNotifs.some(n => n.id === id)) setRitardiLetti(prev => new Set(prev).add(id))
+    const tb = timbrNotifs.findIndex(n => n.id === id)
+    if (tb >= 0) setTimbrLette(prev => new Set(prev).add(discrepanze.filter(x => x.iso === isoDi(new Date()))[tb].id))
     if (ristNotifs.some(n => n.id === id)) setRistLette(prev => new Set(prev).add(id))
     const pg = pagamenti.find(n => n.id === id)?.pagamento
     if (pg) segnaPagamentoLetto(pg.preventivo, pg.tentativo)

@@ -32,6 +32,10 @@
   &__f-cerca
     width: 220px
 
+  &__f-disc
+    align-self: center
+    margin-top: 18px
+
   &__tools
     flex: none
     display: flex
@@ -134,6 +138,57 @@
         color: $text-active
         font-variant-numeric: tabular-nums
 
+  // ── Turno del giorno e timbrature che non coincidono ────────────────────────
+  tr.tmb__r-turno
+    th,
+    td
+      height: 24px
+      border-bottom: 1px solid $border
+
+  &__turno
+    display: inline-flex
+    align-items: center
+    gap: 2px
+    cursor: default
+
+    &--ko .tmb__f
+      text-decoration: underline wavy var(--color-error)
+      text-underline-offset: 3px
+
+  &__f
+    font-family: $font-heading
+    font-size: 11px
+    font-weight: 700
+
+    &--M
+      color: color-mix(in srgb, var(--chart-5) 85%, #000)
+    &--P
+      color: color-mix(in srgb, var(--chart-2) 85%, #000)
+    &--N
+      color: var(--chart-7)
+
+  &__f-rip
+    color: $text-inactive
+
+  &__leg-fasce
+    display: inline-flex
+    gap: 3px
+
+  &__ko
+    color: var(--color-error)
+    font-size: 10px
+
+  &__tot-ko
+    color: var(--color-error)
+
+  .rpm__leg i.tmb__ko
+    color: var(--color-error)
+
+  &__tip-ko
+    margin-top: 3px
+    font-weight: 600
+    color: #fca5a5
+
   &__time
     position: relative
     padding: 0 1px
@@ -151,6 +206,12 @@
     .rpm__mod
       top: -4px
       right: -6px
+
+    // Timbratura che non coincide col turno: rossa e sottolineata.
+    &--ko
+      color: var(--color-error)
+      text-decoration: underline wavy var(--color-error)
+      text-underline-offset: 3px
 
   &__hint
     margin: 0
@@ -181,6 +242,115 @@
   &__del.sib-btn
     margin-right: auto
     color: $error
+
+    i
+      margin-right: 6px
+
+  // Postazione e struttura affiancate
+  &__pair
+    display: grid
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+    gap: 12px
+
+  // Controllo dal vivo: la timbratura non coincide col turno
+  &__check
+    display: flex
+    gap: 10px
+    padding: 10px 12px
+    border-left: 3px solid var(--color-error)
+    border-radius: 0 8px 8px 0
+    background: var(--color-bg)
+    font-size: 12.5px
+    line-height: 1.45
+    color: $text-active
+
+    > i
+      margin-top: 2px
+      color: var(--color-error)
+
+    em
+      display: block
+      margin-top: 4px
+      font-style: normal
+      color: $text-inactive
+
+// ── Modale Regole di timbratura ──────────────────────────────────────────────
+.tmb-reg
+  display: flex
+  flex-direction: column
+  gap: 14px
+
+  &__lead
+    margin: 0
+    font-size: 13px
+    line-height: 1.5
+    color: $text-inactive
+
+  &__list
+    display: flex
+    flex-direction: column
+    margin: 0
+    padding: 0
+    list-style: none
+    border: 1px solid $border
+    border-radius: 10px
+
+  &__item
+    display: flex
+    gap: 12px
+    padding: 12px 14px
+    transition: opacity $motion-fast
+
+    & + &
+      border-top: 1px solid $border
+
+    &--off .tmb-reg__ico
+      color: $text-inactive
+
+  &__ico
+    width: 18px
+    margin-top: 3px
+    color: $primary
+    font-size: 15px
+    text-align: center
+
+  &__body
+    display: flex
+    flex: 1
+    flex-direction: column
+    gap: 10px
+    min-width: 0
+
+  &__nums
+    display: grid
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+    gap: 12px
+    padding-left: 48px
+
+  &__dest
+    display: flex
+    flex-direction: column
+    gap: 10px
+
+  &__dest-t
+    font-family: $font-heading
+    font-size: 12px
+    font-weight: 600
+    color: $primary
+
+  &__dest-hr
+    display: inline-flex
+    align-items: center
+    gap: 8px
+    font-size: 13px
+    color: $text-active
+
+    i
+      color: $text-inactive
+      font-size: 11px
+
+  &__reset.sib-btn
+    margin-right: auto
 
     i
       margin-right: 6px

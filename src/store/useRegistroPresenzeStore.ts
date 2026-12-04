@@ -9,8 +9,9 @@ import { useCallback } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { autoreHr, DIPENDENTI_HR, useHrGestioneStore, type RichiestaAssenza } from './useHrGestioneStore'
+import { settimanaPianificata, useTurniPersonaleStore } from './useTurniPersonaleStore'
 import {
-  chiaveGiorno, dataDa, GIORNO_MIN, inserisciPermesso, isoDi, segmentiDaTimbrature, segmentiGiorno,
+  anomaliaDemo, chiaveGiorno, dataDa, GIORNO_MIN, turnoDellaFascia, type AnomaliaDemo, inserisciPermesso, isoDi, segmentiDaTimbrature, segmentiGiorno,
   timbratureDaSegmenti, turnoPrevisto, uscitaDimenticata, ORE_ORDINARIE,
   type GiornataRegistro, type SegmentoPresenza, type Timbratura,
 } from '../modules/hr/_presenze/presenze.model'
@@ -95,12 +96,29 @@ function approvataDi(richieste: RichiestaAssenza[], id: number, iso: string) {
   return richieste.find((r) => r.dipendenteId === id && r.stato === 'Approvata' && r.dal <= iso && r.al >= iso)
 }
 
-/** Giornata generata: turno demo, con sopra le assenze approvate in Richieste. */
+/** Anomalia demo della giornata generata: solo nelle settimane con i turni pianificati e fino a oggi. */
+export function anomaliaGenerata(id: number, iso: string, oggiIso = isoDi(new Date())): AnomaliaDemo | null {
+  if (iso > oggiIso || !settimanaPianificata(useTurniPersonaleStore.getState(), iso)) return null
+  return anomaliaDemo(id, iso)
+}
+
+/** Giornata generata: il turno del giorno, con sopra le assenze approvate in Richieste. */
 function generaGiornata(richieste: RichiestaAssenza[], id: number, iso: string): SegmentoPresenza[] {
   const d = dataDa(iso)
-  const base = segmentiGiorno(id, d)
   const turno = turnoPrevisto(id, d)
   const r = approvataDi(richieste, id, iso)
+  const anomalia = r ? null : anomaliaGenerata(id, iso)
+  // Demo: entra nella fascia sbagliata, timbra in un giorno di riposo, oppure non timbra.
+  if (anomalia === 'mancata' && turno) return [{ tipo: 'assenza', start_min: 0, end_min: GIORNO_MIN }]
+  if (anomalia === 'senza-turno' && !turno) {
+    const fuori = turnoDellaFascia(id, 'M')
+    if (fuori) return segmentiGiorno(id, d, fuori)
+  }
+  if (anomalia === 'orario' && turno) {
+    const altra = (['M', 'P'] as const).filter((f) => f !== turno.fascia).map((f) => turnoDellaFascia(id, f)).find(Boolean)
+    if (altra) return segmentiGiorno(id, d, altra)
+  }
+  const base = segmentiGiorno(id, d, turno)
   if (!r || !turno) return base
   if (r.tipo === 'Ferie') return [{ tipo: 'ferie', start_min: 0, end_min: GIORNO_MIN, note: r.note || 'Ferie' }]
   if (r.tipo === 'Malattia') return [{ tipo: 'assenza', start_min: 0, end_min: GIORNO_MIN, note: 'Malattia' }]
@@ -124,7 +142,9 @@ export function giornataPresenze(st: StatoRegistro, richieste: RichiestaAssenza[
   const manuali = st.timbrature[k]
   const base = st.segmenti[k] ?? generaGiornata(richieste, id, iso)
   // Chi ha attivato l'App Op! timbra col telefono, gli altri dal kiosk all'ingresso.
-  let timbrature = manuali ?? timbratureDaSegmenti(base, k).map((t) => ({ ...t, postazione: postazioneDi(id) }))
+  // Demo: chi «sbaglia struttura» timbra al kiosk di un altro hotel.
+  const fuoriSede = !manuali && !st.segmenti[k] && anomaliaGenerata(id, iso, isoDi(ora)) === 'struttura'
+  let timbrature = manuali ?? timbratureDaSegmenti(base, k).map((t) => ({ ...t, postazione: postazioneDi(id), ...(fuoriSede ? { fuoriSede } : {}) }))
   let segmenti = manuali ? segmentiDaTimbrature(manuali, base) : base
   const oggi = iso === isoDi(ora)
   if (!manuali && !st.segmenti[k] && !oggi && iso < isoDi(ora) && uscitaDimenticata(id, dataDa(iso)) && timbrature.length) {
@@ -152,7 +172,12 @@ export function useGiornataPresenze() {
   const segmenti = useRegistroPresenzeStore((s) => s.segmenti)
   const timbrature = useRegistroPresenzeStore((s) => s.timbrature)
   const richieste = useHrGestioneStore((s) => s.richieste)
-  return useCallback((id: number, iso: string) => giornataPresenze({ segmenti, timbrature }, richieste, id, iso), [segmenti, timbrature, richieste])
+  // Le giornate nascono dai turni: quando cambiano, cambiano anche le presenze generate.
+  const assegnazioni = useTurniPersonaleStore((s) => s.assegnazioni)
+  const fasce = useTurniPersonaleStore((s) => s.fasce)
+  const orari = useTurniPersonaleStore((s) => s.orari)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useCallback((id: number, iso: string) => giornataPresenze({ segmenti, timbrature }, richieste, id, iso), [segmenti, timbrature, richieste, assegnazioni, fasce, orari])
 }
 
 // ── Personale del registro (demo: l'anagrafica HR) ────────────────────────────

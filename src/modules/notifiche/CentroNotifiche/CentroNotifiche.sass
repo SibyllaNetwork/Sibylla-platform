@@ -502,6 +502,28 @@ $notifiche-split-breakpoint: 1024px
     gap: 8px
     flex-wrap: wrap
 
+  // Messaggio inviato al dipendente (timbratura che non coincide col turno)
+  &__detail-msg
+    display: flex
+    flex-direction: column
+    gap: 6px
+    margin: 0
+    padding: 10px 12px
+    border-left: 3px solid var(--color-primary)
+    border-radius: 0 8px 8px 0
+    background: var(--color-bg)
+    font-size: 13px
+    line-height: 1.5
+    color: $text-active
+
+  &__detail-msg-head
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    font-size: 12px
+    font-weight: 600
+    color: $primary
+
   // Note dell'algoritmo nel suggerimento "Turni del personale"
   &__detail-notes
     margin: 0
