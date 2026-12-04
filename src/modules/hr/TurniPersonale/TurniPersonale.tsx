@@ -255,13 +255,6 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
       <PageHead
         title="Turni del personale"
         subtitle="Mattina, pomeriggio e notte per reparto: pianifica sul calendario, l'invio al personale è settimanale"
-        actions={
-          <>
-            <button type="button" className="sib-btn sib-btn--secondary" onClick={() => navigate('hr-piano-ferie')}>
-              <i className="fa-solid fa-umbrella-beach" aria-hidden="true" /> Piano ferie
-            </button>
-          </>
-        }
       />
 
       {/* ── Filtri, periodo, azioni ── */}
@@ -400,6 +393,10 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
             {!nelPeriodo && <button type="button" className="sib-btn sib-btn--ghost tpe__today" onClick={() => setRif(oggi)}>Oggi</button>}
           </div>
         </div>
+        <span className="tpe__spacer" aria-hidden="true" />
+        <button type="button" className="sib-btn sib-btn--secondary tpe__calbar-btn" onClick={() => navigate('hr-piano-ferie')}>
+          <i className="fa-solid fa-umbrella-beach" aria-hidden="true" /> Piano ferie
+        </button>
       </div>
 
       {/* ── Calendario ── */}
