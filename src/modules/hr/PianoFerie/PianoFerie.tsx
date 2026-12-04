@@ -17,6 +17,8 @@ import { exportXls } from '../hrExport'
 import ModalePiano from './ModalePiano'
 import { assentiConsentiti, descriviRegole, verificaRegole, type EsitoRegola } from './regolePiano'
 import GestioneRichieste from '../RichiesteFerie/GestioneRichieste'
+import VistaSwitch from '../../../core/components/VistaSwitch'
+import PianoAnnuale from './PianoAnnuale'
 import './PianoFerie.sass'
 
 /**
@@ -39,7 +41,8 @@ const giorniTra = (a: string, b: string) => Math.round((new Date(`${b}T12:00:00`
 export default function PianoFerie({ navigate }: { navigate: (p: string) => void }) {
   const richieste = useHrGestioneStore(s => s.richieste)
   const piani = usePianiFerieStore(s => s.piani)
-  const { crea, modifica, archivia, riapri, elimina } = usePianiFerieStore()
+  const { crea, modifica, archivia, riapri, elimina, sollecita } = usePianiFerieStore()
+  const solleciti = usePianiFerieStore(s => s.solleciti)
   const confirm = useConfirmStore(s => s.confirm)
   const oggi = todayIsoHr()
 
@@ -57,6 +60,17 @@ export default function PianoFerie({ navigate }: { navigate: (p: string) => void
   const [conAttesa, setConAttesa] = useState(true)
   const [modale, setModale] = useState<{ piano?: Piano } | null>(null)
   const [storicoOpen, setStoricoOpen] = useState(false)
+  // Vista: il mese (con le azioni sulle richieste) o l'anno intero (fino a 12 mesi, tutto il personale).
+  const mesiPiano = piano ? giorniTra(piano.dal, piano.al) / 30 : 0
+  const [vista, setVista] = useState<'mese' | 'anno'>(() => 'mese')
+  useEffect(() => { setVista(piano && mesiPiano > 2.5 ? 'anno' : 'mese') }, [pianoId]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sollecitaDip = (ids: number[]) => {
+    sollecita(piano?.id ?? GENERALE, ids)
+    const nomi = ids.map(id => DIPENDENTI_HR.find(d => d.id === id)).filter(Boolean).map(d => `${d!.nome} ${d!.cognome}`)
+    toast.success(ids.length === 1
+      ? `Promemoria inviato a ${nomi[0]} nell'App Op!: indicare le ferie${piano ? ` di «${piano.nome}»` : ''}${piano?.scadenzaRichieste ? ` entro il ${fmtDataHr(piano.scadenzaRichieste)}` : ''}.`
+      : `Promemoria inviato a ${ids.length} dipendenti nell'App Op!.`, 'Piano ferie')
+  }
 
   // Richieste da disegnare: le ferie del piano (dal vivo, o la fotografia se archiviato)
   // oppure tutte le assenze per il calendario generale. Approvate e, a scelta, in attesa; le rifiutate mai.
@@ -196,9 +210,15 @@ export default function PianoFerie({ navigate }: { navigate: (p: string) => void
         subtitle={piano ? `${piano.nome}: le ferie chieste per il periodo, reparto per reparto` : 'Le assenze del personale nel mese, reparto per reparto'}
         onBack={() => navigate('home')}
         actions={
-          <button type="button" className="sib-btn sib-btn--primary" onClick={() => setModale({})}>
-            <Ico n="plus" s={14} c="currentColor" /> Nuovo piano ferie
-          </button>
+          <>
+            <VistaSwitch value={vista} onChange={setVista} ariaLabel="Vista del piano" options={[
+              { value: 'mese', label: 'Mese', icon: 'fa-calendar-days', hint: 'Richieste e azioni' },
+              { value: 'anno', label: 'Anno', icon: 'fa-calendar-range', hint: '12 mesi, tutto il personale' },
+            ]} />
+            <button type="button" className="sib-btn sib-btn--primary" onClick={() => setModale({})}>
+              <Ico n="plus" s={14} c="currentColor" /> Nuovo piano ferie
+            </button>
+          </>
         }
       />
 
@@ -287,6 +307,10 @@ export default function PianoFerie({ navigate }: { navigate: (p: string) => void
         </div>
       )}
 
+      {vista === 'anno' ? (
+        <PianoAnnuale richieste={sulCalendario} piano={piano} reparto={reparto}
+          solleciti={solleciti[piano?.id ?? GENERALE] ?? {}} onSollecita={sollecitaDip} />
+      ) : (
       <GestioneRichieste
         richieste={sulCalendario}
         reparto={reparto}
@@ -301,6 +325,7 @@ export default function PianoFerie({ navigate }: { navigate: (p: string) => void
           return <span className={res <= 3 ? 'pfe__res--low' : undefined}>{res} gg</span>
         } }}
       />
+      )}
 
       <ModalePiano open={!!modale} piano={modale?.piano} onClose={() => setModale(null)} onSalva={salvaPiano}
         altriAperti={aperti.filter(p => p.id !== modale?.piano?.id)} />

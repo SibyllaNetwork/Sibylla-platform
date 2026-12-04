@@ -99,6 +99,12 @@ function seed(): PianoFerie[] {
   })
   return [
     {
+      id: 'pf-anno', nome: `Piano annuale ${an + 1}`, dal: `${an + 1}-01-01`, al: `${an + 1}-12-31`,
+      scadenzaRichieste: `${an}-12-20`, regole: { maxGiorniConsecutivi: 15, presenzaMinimaReparto: 50, entroResidui: true, negativoMax: 0 },
+      note: `Indicate entro il 20 dicembre le ferie di tutto il ${an + 1}: almeno due settimane fra giugno e settembre, il resto a scelta.`,
+      stato: 'Aperto', createdAt: `${an}-11-25T09:00:00`, creatoDa: 'Ufficio del personale',
+    },
+    {
       id: 'pf-natale', nome: `Natale ${an}`, dal: `${an}-12-01`, al: `${an + 1}-01-07`,
       scadenzaRichieste: `${an}-11-20`, regole: { maxGiorniConsecutivi: 7, presenzaMinimaReparto: 50, entroResidui: true, negativoMax: 2 },
       note: 'Chiedete le ferie di Natale e Capodanno entro il 20 novembre: oltre quella data valutiamo solo i casi urgenti.',
@@ -116,6 +122,9 @@ function seed(): PianoFerie[] {
 
 interface PianiFerieState {
   piani: PianoFerie[]
+  /** Solleciti a compilare il piano: piano → dipendente → quando (ISO). */
+  solleciti: Record<string, Record<number, string>>
+  sollecita: (pianoId: string, ids: number[]) => void
   crea: (d: DatiPiano) => string
   modifica: (id: string, d: DatiPiano) => void
   /** Chiude il piano e ne salva la fotografia delle ferie nello storico. */
@@ -126,6 +135,11 @@ interface PianiFerieState {
 
 export const usePianiFerieStore = create<PianiFerieState>()(persist((set) => ({
   piani: seed(),
+  solleciti: {},
+  sollecita: (pianoId, ids) => set(st => {
+    const at = new Date().toISOString()
+    return { solleciti: { ...st.solleciti, [pianoId]: { ...(st.solleciti[pianoId] ?? {}), ...Object.fromEntries(ids.map(id => [id, at])) } } }
+  }),
   crea: (d) => {
     const id = uid()
     set(st => ({ piani: [{ ...d, id, stato: 'Aperto', createdAt: new Date().toISOString(), creatoDa: autoreHr() }, ...st.piani] }))
@@ -139,4 +153,4 @@ export const usePianiFerieStore = create<PianiFerieState>()(persist((set) => ({
     ? { ...p, stato: 'Aperto', archiviatoAt: undefined, archiviatoDa: undefined, archivio: undefined }
     : p) })),
   elimina: (id) => set(st => ({ piani: st.piani.filter(p => p.id !== id) })),
-}), { name: 'sibylla.hr-piani-ferie', version: 3, migrate: () => ({ piani: seed() }) as unknown as PianiFerieState }))
+}), { name: 'sibylla.hr-piani-ferie', version: 4, migrate: () => ({ piani: seed() }) as unknown as PianiFerieState }))

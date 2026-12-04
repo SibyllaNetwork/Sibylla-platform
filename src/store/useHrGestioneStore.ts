@@ -294,6 +294,22 @@ function seedRichieste(): RichiestaAssenza[] {
     [4, dic(8), dic(10), 'Da approvare', -1, 'Ponte dell\'Immacolata'],
   ] as [number, string, string, StatoRichiesta, number, string | undefined, string?][]).map(([dipendenteId, dal, al, stato, creata, note, motivo]) =>
     ({ dipendenteId, tipo: 'Ferie' as const, dal, al, stato, note, motivo, createdAt: `${dayOffset(creata)}T10:${pad((dipendenteId * 11) % 60)}:00` }))
+  const ap = (m: number, g: number) => `${an + 1}-${pad(m)}-${pad(g)}`
+  const annoProssimo = (): Omit<RichiestaAssenza, 'id'>[] => ([
+    [1, ap(7, 6), ap(7, 19), 'Da approvare', -2, 'Due settimane al mare'],
+    [1, ap(10, 12), ap(10, 16), 'Da approvare', -2, undefined],
+    [3, ap(8, 17), ap(8, 30), 'Approvata', -6, undefined],
+    [3, ap(4, 6), ap(4, 10), 'Approvata', -6, 'Pasquetta in famiglia'],
+    [5, ap(6, 15), ap(6, 28), 'Al responsabile', -1, undefined],
+    [6, ap(9, 7), ap(9, 18), 'Approvata', -5, undefined],
+    [6, ap(2, 16), ap(2, 20), 'Approvata', -5, 'Settimana bianca'],
+    [6, ap(11, 2), ap(11, 6), 'Da approvare', -5, undefined],
+    [9, ap(8, 3), ap(8, 21), 'Da approvare', -3, 'Viaggio di nozze'],
+    [10, ap(5, 11), ap(5, 15), 'Approvata', -7, undefined],
+    [10, ap(7, 27), ap(8, 7), 'Approvata', -7, undefined],
+    [12, ap(6, 1), ap(6, 12), 'Da approvare', -1, undefined],
+  ] as [number, string, string, StatoRichiesta, number, string | undefined][]).map(([dipendenteId, dal, al, stato, creata, note]) =>
+    ({ dipendenteId, tipo: 'Ferie' as const, dal, al, stato, note, createdAt: `${dayOffset(creata)}T11:${pad((dipendenteId * 13) % 60)}:00` }))
   const r = (dipendenteId: number, tipo: TipoAssenza, dal: number, al: number, stato: StatoRichiesta, creata: number, note?: string, motivo?: string, ore?: number): Omit<RichiestaAssenza, 'id'> =>
     ({ dipendenteId, tipo, dal: dayOffset(dal), al: dayOffset(al), stato, note, motivo, ore, createdAt: `${dayOffset(creata)}T09:${pad((dipendenteId * 7) % 60)}:00` })
   const rows = [
@@ -325,6 +341,8 @@ function seedRichieste(): RichiestaAssenza[] {
     r(7,  'Ferie',    -120, -100, 'Approvata', -130, 'Ferie estive in un\'unica soluzione'),
     // Ferie di Natale (alimentano il piano ferie "Natale"): date dell'anno delle feste in corso.
     ...natale(),
+    // Piano annuale dell'anno prossimo: metà del personale ha già indicato le sue ferie.
+    ...annoProssimo(),
   ]
   // Iter del responsabile sulle richieste d'esempio: quelle ancora aperte ma "fresche"
   // sono ferme al responsabile, le altre lui le ha già approvate (o, una, rifiutata).
@@ -464,7 +482,7 @@ export const useHrGestioneStore = create<HrGestioneState>()(persist((set, get) =
     return conEvento({ ...r, ...patch, motivo: stato === 'Rifiutata' ? (patch.motivo ?? r.motivo) : undefined }, evento('Modificata', { modifiche, messaggio: messaggio || undefined }))
   }) })),
   eliminaRichiesta: (id) => set(st => ({ richieste: st.richieste.filter(r => r.id !== id) })),
-}), { name: 'sibylla.hr-gestione', version: 9, migrate: () => ({ noteSpese: seedNoteSpese(), buoniPasto: seedBuoni(), cedolini: seedCedolini(), richieste: seedRichieste() }) as unknown as HrGestioneState }))
+}), { name: 'sibylla.hr-gestione', version: 10, migrate: () => ({ noteSpese: seedNoteSpese(), buoniPasto: seedBuoni(), cedolini: seedCedolini(), richieste: seedRichieste() }) as unknown as HrGestioneState }))
 
 /**
  * Anno a cui si attribuisce una richiesta: quello di `dal`, per intero anche se finisce l'anno dopo.
