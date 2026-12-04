@@ -343,7 +343,7 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
           </div>
           <div className="tpe-day__rows">
             {reparti.map((r, i) => (
-              <div key={r} className="tpe-day__row" style={{ '--i': i } as React.CSSProperties}>
+              <div key={r} className={`tpe-day__row tpe-rep--${REPARTI_HR.indexOf(r)}`} style={{ '--i': i } as React.CSSProperties}>
                 <span className="tpe-day__rep"><i className={`fa-solid ${repartoIcon(r)}`} aria-hidden="true" /><TruncatedText text={r} /></span>
                 <Ribbon orari={orari[r]} />
               </div>
@@ -397,6 +397,17 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
         <button type="button" className="sib-btn sib-btn--secondary tpe__calbar-btn" onClick={() => navigate('hr-piano-ferie')}>
           <i className="fa-solid fa-umbrella-beach" aria-hidden="true" /> Piano ferie
         </button>
+      </div>
+
+      {/* ── Legenda dei colori dei reparti ── */}
+      <div className="tpe__replegend" aria-label="Colori dei reparti">
+        <span className="tpe__replegend-t">Reparti</span>
+        {reparti.map(r => (
+          <span key={r} className={`tpe__replegend-i tpe-rep--${REPARTI_HR.indexOf(r)}`}>
+            <span className="tpe__replegend-dot" aria-hidden="true" />
+            <i className={`fa-solid ${repartoIcon(r)}`} aria-hidden="true" />{r}
+          </span>
+        ))}
       </div>
 
       {/* ── Calendario ── */}

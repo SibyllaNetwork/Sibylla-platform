@@ -59,6 +59,33 @@ $fasce: (M: var(--chart-5), P: var(--chart-2), N: var(--chart-7))
 .tpe__calbar-btn i
   margin-right: 6px
 
+// Legenda dei colori dei reparti (pallino + icona + nome, niente sfondi a pillola).
+.tpe__replegend
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 6px 18px
+  margin-top: -4px
+  font-size: 12px
+
+.tpe__replegend-t
+  font-family: $font-heading
+  font-weight: 600
+  color: $text-inactive
+
+.tpe__replegend-i
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  color: var(--rep)
+  font-weight: 600
+
+.tpe__replegend-dot
+  width: 10px
+  height: 10px
+  border-radius: 50%
+  background: var(--rep)
+
   &--struttura
     width: 220px
 
@@ -1751,3 +1778,7 @@ body.tpe-painting
   --rep: var(--chart-6)
 .tpe-rep--5
   --rep: var(--color-primary)
+
+// Icona del reparto nel pannello «La giornata per reparto» col colore del reparto.
+.tpe-day__row[class*="tpe-rep--"] .tpe-day__rep i
+  color: var(--rep)
