@@ -106,6 +106,8 @@ export function verificaGiornata(
   const nome = `${dip.nome} ${dip.cognome}`
   const quando = giornoDi(iso, ctx.oggiIso)
   const era = oggi ? 'è' : 'era'
+  // «il turno di oggi», «di ieri», «del 2 dicembre»
+  const delGiorno = quando.startsWith('il ') ? `del ${quando.slice(3)}` : `di ${quando}`
   const sedeTurno = turno ? strutturaTurno(turno, dip.id, elenco) : sedeAbituale(dip.id, elenco)
   const strutturaDi = (t: Timbratura) => t.struttura ?? (t.fuoriSede ? altraStruttura(sedeTurno, elenco) : sedeTurno)
   const entrate = timbrature.filter((t) => t.verso === 'entrata').sort((a, b) => a.min - b.min)
@@ -171,10 +173,10 @@ export function verificaGiornata(
     ...base, tipi, alle: colpevole.min, timbratura: colpevole, turno, strutturaTimbratura: sedeC, fasciaTimbratura: fasciaC,
     titolo: tipi.length === 2 ? 'Timbratura fuori orario e in un\'altra struttura'
       : tipi[0] === 'orario' ? 'Timbratura fuori dall\'orario del turno' : 'Timbratura in un\'altra struttura',
-    testoHr: `${nome} (${dip.reparto}) ha timbrato ${timbrato}: il turno di ${quando} ${tipi[0] === 'struttura' && tipi.length === 1
+    testoHr: `${nome} (${dip.reparto}) ha timbrato ${timbrato}: il turno ${delGiorno} ${tipi[0] === 'struttura' && tipi.length === 1
       ? `(${nomeFascia(turno.fascia)} ${orarioTurno(turno)}) ${era} previsto ${presso(sedeTurno)}`
       : `${era} di ${nomeFascia(turno.fascia)}, ${orarioTurno(turno)}${tipi.length === 2 ? `, ${presso(sedeTurno)}` : ''}`}.`,
-    testoDipendente: `Ciao ${dip.nome}, hai timbrato ${timbrato}, ma il tuo turno di ${quando} ${previsto}. Se hai cambiato turno con un collega avvisa l'ufficio del personale.`,
+    testoDipendente: `Ciao ${dip.nome}, hai timbrato ${timbrato}, ma il tuo turno ${delGiorno} ${previsto}. Se hai cambiato turno con un collega avvisa l'ufficio del personale.`,
   }
 }
 

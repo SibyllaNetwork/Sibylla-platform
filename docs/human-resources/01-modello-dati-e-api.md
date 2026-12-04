@@ -1701,3 +1701,257 @@ Livelli App Op! (`LivelloOp`): `amministratore`, `responsabile`, `impiegato`.
 - `src/modules/operation/RegistroPresenze/RegistroPresenze.tsx`, `src/modules/operation/RegistroPresenze/TrasmettiConsuntivo.tsx`
 - `src/modules/notifiche/CentroNotifiche/CentroNotifiche.tsx`, `src/layout/NotifMenu.tsx`
 - `src/services/pagheConnettore.ts`, `src/services/api.ts`
+
+
+---
+
+# Aggiornamento del 4 dicembre 2026
+
+Queste sezioni **sostituiscono o integrano** quelle con lo stesso numero più sopra: dove c'è conflitto vale questo aggiornamento. Riguardano Turni del personale (scheda 11), Timbrature (scheda 07) e Piano ferie (scheda 10), riscritte lo stesso giorno.
+
+## A. Turni del personale
+
+### §2.10 Turni del personale — sostituire il blocco tipi/entità con:
+
+```ts
+type Fascia = 'M' | 'P' | 'N'                       // Mattina, Pomeriggio, Notte
+type Assegnazioni = Record<string /* aaaa-mm-gg */, number[] /* id dipendenti in servizio */>
+type OrigineTurno = 'manuale' | 'sibylla'
+type LivelloCarico = 'basso' | 'medio' | 'alto'
+type CadenzaTurni = 'giornaliera' | 'settimanale' | 'bisettimanale' | 'mensile'
+type VistaTurni = 'settimana' | 'mese' | 'trimestre'   // stato UI
+type ChiaveTurno = `${string}|${number}`             // "aaaa-mm-gg|idDipendente"
+```
+
+**FASCIA_INFO**: `M` «Mattina» `fa-sun` · `P` «Pomeriggio» `fa-cloud-sun` · `N` «Notte» `fa-moon`. Colori: M `--chart-5` `#1E9E95`, P `--chart-2` `#C4661F`, N `--chart-7` `#5B43A0`.
+
+**OrarioFascia**: `{ attiva: boolean, inizio: 'hh:mm', fine: 'hh:mm' }` (se `fine ≤ inizio` scavalca la mezzanotte; `'24:00'` ammesso). **OrariReparto** = `Record<Fascia, OrarioFascia>`; **OrariFasce** = `Record<Reparto, OrariReparto>`. Default (`ORARI_DEFAULT`):
+
+| Reparto | M | P | N |
+|---|---|---|---|
+| Front office | 07:00–15:00 | 15:00–23:00 | 23:00–07:00 |
+| F&B | 06:30–14:30 | 16:00–24:00 | 00:00–06:00 spenta |
+| Housekeeping | 08:00–16:00 | 14:00–22:00 | 22:00–06:00 spenta |
+| Manutenzione | 07:00–15:00 | 13:00–21:00 | 21:00–07:00 spenta |
+| Cucina | 06:00–14:00 | 15:00–23:00 | 23:00–06:00 spenta |
+| Amministrazione | 08:30–14:30 | 13:00–18:00 spenta | 22:00–06:00 spenta |
+
+**Fasce e strutture dei turni** (mappe per chiave `"aaaa-mm-gg|id"`):
+- `fasce: Record<ChiaveTurno, Fascia>`; una persona in servizio senza voce vale `'M'`.
+- `sedi: Record<ChiaveTurno, string>`: struttura scelta quando si assegna il turno (pennello); cancellata quando il turno si toglie o la settimana si svuota. Senza voce vale la **struttura abituale** `sedeAbituale(id, struttureCliente)` (demo: indice `{4: 1, 7: 1, 10: 2}`, altri 0, modulo il numero di strutture; backend: struttura di assegnazione da anagrafica/contratto).
+
+**TurnoDelGiorno** (calcolato, `turnoDi`): `{ fascia, inizio: minuti da mezzanotte, fine: minuti (la notte supera 1440), orario: OrarioFascia, sede?: string }`; struttura del turno = `sede ?? sedeAbituale`. Usato dalle timbrature (`coerenzaTurni.ts`).
+
+**RegolaTurno**:
+
+| Campo | Tipo | Note |
+|---|---|---|
+| `id` | string | `rg-<base36>` |
+| `dipendenteId` | number | |
+| `tipo` | `TipoRegola` | vedi sotto |
+| `fasce?` | `Fascia[]` | `solo-fasce`, `mai-fasce`, `personalizzata` |
+| `strutture?` | `string[]` | `mai-strutture`, `solo-strutture`, `personalizzata` |
+| `giorni?` | `number[]` | 0 = lunedì … 6 = domenica; `giorni-liberi`, `personalizzata` |
+| `numero?` | number | 1–7; `max-turni-settimana`, `max-notti-consecutive` |
+| `collegaId?` | number | ≠ `dipendenteId`; `non-con`, `sempre-con` |
+| `titolo?` | string | solo `personalizzata` (facoltativo) |
+| `effetto?` | `'non-lavora' \| 'lavora-solo'` | solo `personalizzata` |
+| `forza` | `'obbligo' \| 'preferenza'` | obbligo blocca pennello e algoritmo; preferenza solo segnalata |
+| `attiva` | boolean | |
+| `nota?` | string | motivo |
+
+`TipoRegola` (etichetta · icona): `solo-fasce` «Lavora solo in certe fasce» `fa-clock` · `mai-fasce` «Non lavora in certe fasce» `fa-clock-rotate-left` · `mai-strutture` «Non lavora in certe strutture» `fa-hotel` · `solo-strutture` «Lavora solo in certe strutture» `fa-building-circle-check` · `giorni-liberi` «Giorni in cui non lavora» `fa-calendar-xmark` · `max-turni-settimana` «Massimo di turni a settimana» `fa-gauge` · `max-notti-consecutive` «Massimo di notti di fila» `fa-moon` · `non-con` «Non nello stesso turno di…» `fa-people-arrows` · `sempre-con` «Sempre nello stesso turno di…» `fa-people-pulling` · `personalizzata` «Regola su misura» `fa-sliders` (almeno una condizione tra fasce/giorni/strutture; condizioni vuote = «qualsiasi», scelte = valgono insieme).
+
+Seed `REGOLE_SEED`: rg-1 Chiara Ferri solo mattina (obbligo); rg-2 Davide Marini mai a Hotel Siracusa (obbligo); rg-3 Andrea Grimaudo max 2 notti di fila (obbligo); rg-4 Sara Romano libera la domenica (preferenza); rg-5 Marco Esposito non con Paolo Greco (preferenza); rg-6 Giulia Conti mai di notte (obbligo).
+
+**InvioTurni**: `{ giorno: 0..6 (0 = lunedì), ora: 'hh:mm' (06:00–21:30 a passi di 30'), anticipo: 1 | 2 (settimane), automatico: boolean, promemoria: boolean }`, default `{ giorno: 3, ora: '17:00', anticipo: 1, automatico: true, promemoria: true }`. Prossimo invio = primo `giorno`/`ora` dopo adesso; settimana inviata = `lunediDi(prossimo) + 7 × anticipo`; promemoria il giorno prima se la settimana è ancora in bozza.
+
+**SettimanaTurni** (chiave = lunedì): `{ origine: OrigineTurno, modificata?: boolean, salvataAt?: ISO, pubblicataAt?: ISO, daRipubblicare?: boolean }`. Stato derivato: `pubblicataAt` → `daRipubblicare ? 'da-ripubblicare' : 'pubblicata'`; altrimenti `'vuota'` (nessun turno nei 7 giorni) o `'bozza'`. Ogni modifica manuale: `modificata = true` se origine `sibylla`, `daRipubblicare = true` se già pubblicata. Svuota → `{ origine: 'manuale', pubblicataAt, daRipubblicare: !!pubblicataAt }`. Applica suggerimento → `{ origine: 'sibylla', modificata: false, daRipubblicare: !!pubblicataAt }`. Pubblica → `salvataAt = pubblicataAt = now`, `daRipubblicare = false`.
+
+**PubblicazioneTurno**: `{ id: 'pt-<base36>-<rand4>', lunedi, at: ISO, assegnazioni: Assegnazioni (fotografia dei 7 giorni), fasce?: Record<ChiaveTurno, Fascia> (dei 7 giorni), destinatari: n. dipendenti distinti }`. **Proposto**: aggiungere `sedi: Record<ChiaveTurno, string>` (oggi assente nella fotografia).
+
+**SuggerimentoTurni**: forma invariata; ora riceve anche `regole` e `struttura`, e più settimane si suggeriscono/applicano insieme (`applicaSuggerimenti(xs, struttura)`).
+
+Stato persistito: `assegnazioni`, `fasce`, `sedi`, `orari`, `invio`, `vista`, `regole`, `settimane`, `pubblicazioni`, `focusLunedi`. Persist `sibylla.turni-personale` **versione 3** (migrazione = seed rigenerato).
+
+### §3.13 Turni e fabbisogno — aggiungere/sostituire
+
+- **Fabbisogno per fascia**: 0 se fascia spenta o `fabbisognoReparto = 0`; N → 1; M → `max(1, ceil(base/2))`; P → `max(1, floor(base/2))`.
+- **Riposo**: `RIPOSO_MINIMO = 11` h; `riposoTra(ieri, oggi) = (1440 + min(oggi.inizio) − fineAss(ieri)) / 60`.
+- **Algoritmo**: staff escluso se una regola obbligo lo esclude dalla struttura; residui = `min(contratto.giorni, regole max-turni-settimana, 7)`; «libero» esclude assenze e giorni bloccati da obblighi; tra i candidati vince prima chi non infrange preferenze, poi chi ha più residui; nel 2° giro si salta anche chi infrange preferenze.
+- **Distribuzione fasce** (`distribuisciFasce`): per giorno, fasce in ordine N → P → M fino al fabbisogno; candidato valido se ha 11 h di riposo dal turno di ieri e nessun obbligo infranto; prima chi rispetta anche le preferenze, poi chi ieri faceva la stessa fascia; chi resta va sulla prima fascia attiva compatibile.
+- **Regole**: semantica di `violazioniRegole`, `bloccataNelGiorno`, `esclusaDallaStruttura` come in scheda 11 §6.6.
+- **Sostituire** il paragrafo «Assegnazione manuale (drag & drop o clic)» con il pennello (scheda 11 §5.3): blocchi per assenza, fascia non prevista, obbligo; avvisi per preferenze e riposo; il limite giorni di contratto non blocca più (solo segnalato).
+- **Sostituire** i toast obsoleti con: «Turni della settimana <etichetta> proposti da Sibylla: rifiniscili col pennello.» / «<n> settimane proposte da Sibylla: rifiniscile col pennello.»; «La settimana non ha turni da inviare.»; «Turno <etichetta> inviato a <n> dipendenti.»; dalla notifica resta «Turno della settimana <etichetta> generato da Sibylla.». `salva` non ha più un pulsante in pagina.
+- **Timbrature**: confronto col turno pianificato (fascia, orario del reparto, struttura) in `coerenzaTurni.ts`, vedi scheda 07.
+
+### §5.9 Turni del personale — sostituire la tabella con (tutti proposti)
+
+| Metodo | Percorso | Descrizione |
+| --- | --- | --- |
+| GET | `/Sibylla/hr/turni?dal=&al=&reparto=` | `{ turni: [{ data, dipendenteId, fascia, struttura, strutturaEsplicita }], settimane: Record<lunedi, SettimanaTurni>, occupazione, fabbisogno: { [data]: { [reparto]: { M, P, N } } }, assenze, struttureAbituali }` |
+| PATCH | `/Sibylla/hr/turni` | `{ operazioni: [{ data, dipendenteId, fascia: Fascia \| null, struttura? }] }` (un tratto di pennello); 409 `DIPENDENTE_ASSENTE`, `FASCIA_NON_PREVISTA`, `REGOLA_OBBLIGO` per operazione; risposta `{ applicate, respinte, avvisi, settimane }` |
+| POST | `/Sibylla/hr/turni/settimane/{lunedi}/svuota` | Azzera turni, fasce, strutture; `origine 'manuale'` |
+| POST | `/Sibylla/hr/turni/suggerimento` | `{ settimane: string[], struttura }` → `SuggerimentoTurni[]` (non salva) |
+| POST | `/Sibylla/hr/turni/suggerimento/applica` | Idem, applica + ricalcola fasce, azzera le strutture esplicite |
+| POST | `/Sibylla/hr/turni/settimane/{lunedi}/pubblica` | 409 `SETTIMANA_VUOTA`; crea `PubblicazioneTurno` (con fasce e sedi); notifica i destinatari (Centro notifiche + App Op!) |
+| POST | `/Sibylla/hr/turni/pubblica` | `{ settimane: string[] }` una pubblicazione per settimana |
+| GET | `/Sibylla/hr/turni/pubblicazioni`, `/{id}`, `/{id}/pdf` | Elenco (più recente prima), dettaglio, PDF (con fascia e struttura) |
+| GET/PUT | `/Sibylla/hr/turni/orari` | `OrariFasce` |
+| GET/PUT | `/Sibylla/hr/turni/invio` | `InvioTurni` (422 se fuori dominio) |
+| GET/POST | `/Sibylla/hr/turni/regole` | `RegolaTurno[]` / crea (422 `REGOLA_INCOMPLETA`) |
+| PUT/DELETE | `/Sibylla/hr/turni/regole/{id}` | Modifica (anche solo `attiva`) / elimina |
+| GET | `/Sibylla/hr/turni/dipendenti/{id}/{data}` | `TurnoDelGiorno` + struttura (per le timbrature) |
+
+Job proposti: **invio automatico** al `giorno`/`ora` di `InvioTurni` se `automatico` (pubblica la settimana di anticipo); **promemoria** il giorno prima all'ufficio del personale se la settimana è in bozza o da reinviare; **suggerimento** alle 08:00 secondo `turniCadenza` (con regole e struttura); **cambio orari** → le settimane pubblicate interessate diventano `daRipubblicare`.
+
+
+## B. Timbrature coordinate con i turni
+
+#### §2.8 Registro presenze — Timbratura (campi nuovi)
+
+| Campo | Tipo | Obbl. | Significato |
+| --- | --- | --- | --- |
+| `struttura` | string (nome) / `strutturaId` lato API | no | Struttura in cui è stata timbrata: dal QR del kiosk della struttura, dalla scelta nell'App Op! (timbratura con nome) o dall'HR nella modale Timbrature. Assente → si risolve così: struttura del turno del giorno (`sedi["iso|dipId"]`), altrimenti struttura abituale del dipendente. |
+| `fuoriSede` | boolean | no | **Solo demo**: timbratura generata in una struttura diversa da quella del turno. Il backend non lo usa. |
+
+Le timbrature salvate dal Registro presenze (modale «Timbrature del giorno») non hanno `struttura`: valgono con la regola di risoluzione sopra.
+
+#### §2.8 bis RegoleTimbratura (nuova, un documento per cliente)
+
+| Campo | Tipo | Default | Significato |
+| --- | --- | --- | --- |
+| `orario` | boolean | true | Controlla l'entrata fuori dall'orario del turno. |
+| `anticipoMax` | int 0…600 (min) | 60 | Anticipo sull'inizio del turno ancora accettato. |
+| `ritardoMax` | int 0…600 (min) | 120 | Oltre, la prima entrata è «fuori orario» (prima è un ritardo). |
+| `struttura` | boolean | true | Controlla la struttura della timbratura (solo con più strutture). |
+| `senzaTurno` | boolean | true | Controlla le timbrature nei giorni senza turno (riposo, ferie, malattia). |
+| `mancata` | boolean | true | Controlla il turno iniziato senza entrata. |
+| `mancataDopo` | int 0…600 (min) | 60 | Minuti dall'inizio del turno dopo cui l'entrata mancante si segnala. |
+| `avvisaDipendente` | boolean | true | Messaggio anche al dipendente nell'App Op! (l'ufficio del personale riceve sempre). |
+
+#### §2.8 ter Discrepanza (nuova, calcolata; una per dipendente e giorno)
+
+| Campo | Tipo | Significato |
+| --- | --- | --- |
+| `id` | string | `"{dipId}|{aaaa-mm-gg}"` (chiave di idempotenza). |
+| `dipendenteId` | int | |
+| `data` | aaaa-mm-gg | |
+| `tipi` | `('orario'\|'struttura'\|'senza-turno'\|'mancata')[]` | Uno solo, oppure `['orario','struttura']`. Etichette: «Fuori orario», «Altra struttura», «Senza turno», «Entrata mancante». |
+| `alle` | int (min) | Minuto della timbratura colpevole, o `inizio turno + mancataDopo` per la mancata. |
+| `timbraturaId` | string? | Timbratura colpevole (sempre un'entrata); assente per la mancata. |
+| `turno` | `{ fascia, inizio, fine, orario: { inizio, fine }, strutturaId }`? | Assente per senza-turno. |
+| `strutturaTurno` / `strutturaTimbratura` | string? | |
+| `fasciaTimbratura` | `'M'\|'P'\|'N'\|null` | Fascia in cui cade l'orario (finestra = inizio − 60 min … fine; prima corrispondenza in ordine M, P, N). |
+| `motivo` | string? | Solo senza-turno: «giorno di riposo», «ferie», «malattia» o il tipo d'assenza. |
+| `titolo`, `testoHr`, `testoDipendente` | string | Testi generati dal server con i modelli della scheda 07 §6.8. |
+| `stato` | `'aperta'\|'risolta'` | Proposta backend: `risolta` quando una correzione la fa sparire. |
+
+#### §3.8 bis Giornata di presenza — turno previsto dai turni pianificati
+
+Sostituisce il paragrafo «Turno previsto (mock)»:
+- **settimana pianificata** (almeno un'assegnazione lun–dom) → turno previsto = turno assegnato `{ inizio, fine: min(fine, 1440), fascia }`; nessuna assegnazione = riposo (giornata `assenza «Riposo»`);
+- **settimana non pianificata** → mock precedente (domenica riposo; seed pari 07:00–16:00, dispari 13:00–22:00).
+- `segmentiGiorno`: pausa di un'ora a `inizio + 5h` solo se il turno dura ≥ 7 ore e non arriva a mezzanotte; i turni fino a mezzanotte escono a 1440; altrimenti un unico tratto di presenza.
+- **Anomalie demo** (solo settimane pianificate, giorni ≤ oggi, senza richiesta approvata): `anomaliaDemo` → `mancata` (giornata assenza senza timbrature), `senza-turno` (presenza in fascia M in un giorno di riposo), `orario` (presenza nell'altra fascia tra M e P), `struttura` (timbrature `fuoriSede`). Formula nella scheda 07 §6.11.
+
+#### §3.x (nuova) Confronto timbrature ↔ turni
+
+Vedi scheda 07 §6.5–§6.8: prima entrata = entrata col minuto più basso; struttura della timbratura risolta come in §2.8; tolleranze `anticipoMax`/`ritardoMax` sulla prima entrata, entrate successive fuori se `< inizio − anticipoMax` o `≥ fine`; mancata se nessuna timbratura e `adesso ≥ inizio + mancataDopo` (oggi solo fino al minuto corrente); senza-turno se nessun turno o assenza approvata che blocca il turno; una sola discrepanza per dipendente e giorno; solo settimane pianificate; preposizione «presso» (alla / all' / allo / al).
+
+#### §5.7 Presenze e timbrature — endpoint nuovi/modificati
+
+| Metodo | Percorso | Descrizione |
+| --- | --- | --- |
+| POST | `/Sibylla/hr/timbrature` | **Modificato**: `{ dipendenteId, strutturaId, postazione, at, qr?: { postazione, token }, conNome? }`; verso deciso dal server; ricalcola giornata e discrepanza; risposta `{ timbratura, discrepanza \| null }`. QR del kiosk esteso con `s=<strutturaId>`. |
+| GET | `/Sibylla/hr/timbrature/mese?anno=&mese=&reparto=&q=&soloDiscrepanze=` | Per dipendente e giorno: turno, pianificato, timbrature con struttura risolta, lavorati, manuale, discrepanza; `nDiscrepanze` (giorni). |
+| POST | `/Sibylla/hr/presenze/{dipendenteId}/{data}/timbrature` | Aggiunta HR `{ min, verso, postazione, strutturaId?, note? }` → `{ timbratura, giornata, discrepanza }`. |
+| PUT | `/Sibylla/hr/presenze/{dipendenteId}/{data}/timbrature/{id}` | Modifica, anche spostamento su altro dipendente/giorno (transazionale). |
+| DELETE | `/Sibylla/hr/presenze/{dipendenteId}/{data}/timbrature/{id}` | Elimina e ricalcola. |
+| POST | `/Sibylla/hr/timbrature/verifica` | Controllo dal vivo, senza effetti: `{ dipendenteId, data, min, verso, strutturaId, sostituisceId? }` → `{ discrepanza \| null }`. |
+| GET / PUT | `/Sibylla/hr/timbrature/regole` | `RegoleTimbratura` (400 se valori fuori 0…600). |
+| GET | `/Sibylla/hr/timbrature/discrepanze?dal=&al=` | `Discrepanza[]` per Centro notifiche. |
+| POST | `/Sibylla/hr/timbrature/avvisi-ritardo` | Dall'App Op!: `{ dipendenteId, previsto: 'HH:MM', motivo }`. |
+
+Job lato server ogni minuto per la «mancata»; ricalcolo anche quando cambia il turno di un giorno ≤ oggi.
+
+#### §5.12 Notifiche — righe nuove
+
+| Evento | Destinatario | Canale |
+| --- | --- | --- |
+| Timbratura che non coincide col turno (orario, struttura, senza turno, mancata) | ufficio del personale | **sempre**: campanella (giorno corrente) + Centro notifiche (pannello di dettaglio); tipo `timbratura-turno`, sev `error` per struttura/mancata, `warning` per orario/senza turno; testo «{testoHr}» + « Avvisato anche {nome} nell'App Op!.» se attivo |
+| Stessa discrepanza | dipendente | push App Op! col `testoDipendente`, solo se `avvisaDipendente` |
+| Avviso di ritardo | ufficio del personale (Responsabile HR) | campanella + Centro notifiche (canale «App Op!»), se la preferenza `avvisiRitardo` è attiva |
+
+#### §6 Persistenza — righe nuove/da correggere
+
+| Chiave | Store | Versione | Contenuto |
+| --- | --- | --- | --- |
+| `sibylla.regole-timbratura` | `useRegoleTimbraturaStore` | 1 (nessuna migrate) | `regole: RegoleTimbratura`. |
+| `sibylla.registro-presenze` | `useRegistroPresenzeStore` | 1 | `timbrature` ora con il campo opzionale `struttura`. |
+
+
+## C. Piano ferie su 12 mesi e vista Anno
+
+**PianoFerie** — modifiche
+
+| Campo | Tipo | Obbl. | Significato |
+| --- | --- | --- | --- |
+| `id` | string | sì | Seed `pf-anno`, `pf-natale`, `pf-estate`; nuovi `pf-<base36><rand>`. |
+| `dal`, `al` | `aaaa-mm-gg` | sì | Periodo, **al massimo 12 mesi**: `al ≤ maxFine(dal)` con `maxFine(dal) = dal + 1 anno − 1 giorno` (01/01/2027 → 31/12/2027; 15/03/2027 → 14/03/2028). Errori in ordine: «Indica il periodo del piano»; «La data di fine precede quella di inizio»; «Un piano copre al massimo 12 mesi: con questo inizio finisce entro il <gg/mm/aaaa di maxFine(dal)>». |
+
+Seed piani (ordine nello store: `pf-anno`, `pf-natale`, `pf-estate`), `an` = anno delle feste:
+- `pf-anno` «Piano annuale <an+1>»: Aperto, `<an+1>-01-01` → `<an+1>-12-31`, `scadenzaRichieste` `<an>-12-20`, regole `{ maxGiorniConsecutivi: 15, presenzaMinimaReparto: 50, entroResidui: true, negativoMax: 0 }`, note «Indicate entro il 20 dicembre le ferie di tutto il <an+1>: almeno due settimane fra giugno e settembre, il resto a scelta.», `createdAt` `<an>-11-25T09:00:00`, `creatoDa` «Ufficio del personale».
+
+**SollecitoPiano** (nuovo; oggi mappa nello store `usePianiFerieStore.solleciti`)
+
+`solleciti: Record<pianoId | 'generale', Record<dipendenteId, string /* ISO */>>`: per ogni piano (o `generale` = Calendario generale, anno solare in corso), l'ultimo promemoria inviato a ogni dipendente nell'App Op! per indicare le ferie. Un nuovo sollecito sovrascrive la data. Si sollecita solo un dipendente **non completo** (§3.11 bis) di un piano **non archiviato**. Il sollecito in blocco riguarda i non completi **mai sollecitati** per quel piano (dipendenti visibili col filtro reparto). Backend: tabella `(pianoId, dipendenteId, at, autore)`, unica per coppia, eliminata in cascata con il piano.
+
+### 3.11 bis Piano ferie — vista Anno (compilazione)
+
+- **Mesi**: dal mese di `piano.dal` al mese di `piano.al`, al massimo 12; senza piano gennaio–dicembre dell'anno in corso. Limiti `[dal, al]` = quelli del piano o dell'anno.
+- **Piano annuale** ⇔ `mesi ≥ 10` (il Calendario generale lo è sempre).
+- Ferie considerate: tipo `Ferie`, mai `Rifiutata`, le attese (`Al responsabile`, `Da approvare`) solo se «Anche da approvare» è attivo; piano archiviato → righe della fotografia. Sovrapposte a `[dal, al]` e tagliate ai limiti.
+- Per dipendente (TUTTI i dipendenti del reparto filtrato, anche senza ferie): `giorni = Σ giorniLavorativi(tratti)` (lun-sab); `approvati` = stessa somma sulle `Approvata`; `spettanti = ferieAnnue` se piano annuale, altrimenti nessuno.
+- **Stato**: `giorni = 0` → `da-compilare` («Da compilare»); piano annuale ∧ `giorni < spettanti` → `parziale` («Incompleto»); altrimenti `completo` («Completo» se annuale, «Compilato» se no).
+- Riepilogo: `dipendenti`, `compilati = dipendenti − daCompilare`, `incompleti = nonCompleti − daCompilare`, `daSollecitare = nonCompleti senza sollecito`.
+- **Allerta mensile per reparto** (solo piano con `presenzaMinimaReparto`): n. giorni di calendario del mese dentro il periodo in cui i dipendenti del reparto (tutto il reparto) con ferie `Approvata` quel giorno sono `> assentiConsentiti(n. dipendenti reparto, pct)`; testo «<n> giorno|giorni con il reparto sotto il <pct>% di presenza».
+- **Vista automatica** in pagina: Anno se `giorniTra(dal, al) / 30 > 2,5`, altrimenti Mese.
+
+### 5.4 Piani ferie — endpoint aggiunti
+
+| Metodo | Percorso | Descrizione |
+| --- | --- | --- |
+| POST / PUT | `/Sibylla/hr/piani-ferie[/{id}]` | Come prima, più validazione `al ≤ maxFine(dal)` → 400 `{ "errore": "validazione", "campi": { "periodo": "Un piano copre al massimo 12 mesi: con questo inizio finisce entro il 31/12/2027" } }`. |
+| GET | `/Sibylla/hr/piani-ferie/{id}/compilazione?reparto=&conAttesa=true` | Vista Anno (§3.11 bis). `{id}` = `generale` per l'anno solare. Response: `{ mesi: ["2027-01",…], annuale, dal, al, riepilogo: { dipendenti, compilati, daCompilare, incompleti, daSollecitare }, allerte: { "<reparto>": { "<aaaa-mm>": n } }, righe: [{ dipendenteId, reparto, giorni, approvati, spettanti|null, stato, sollecitatoAt|null, ferie: [{ richiestaId, dal, al, stato }] }] }`. |
+| GET | `/Sibylla/hr/piani-ferie/{id}/solleciti` | `{ "<dipendenteId>": "<ISO>" }`. |
+| POST | `/Sibylla/hr/piani-ferie/{id}/solleciti` | Body `{ dipendenteIds: number[] }` → per ognuno notifica **App Op!** («Indica le ferie di «<piano>» entro il <termine>», senza piano per `generale`) e upsert `(pianoId, dipendenteId, at, autore)`. 200 `{ inviati: { "<id>": "<ISO>" } }`; 409 `piano_archiviato`. |
+| DELETE | `/Sibylla/hr/piani-ferie/{id}` | Elimina anche i solleciti del piano. |
+
+### Seed richieste — righe aggiunte (ra-34…ra-45)
+
+Accodate dopo le righe di Natale; `tipo: 'Ferie'`, date `<an+1>-mm-gg`, `createdAt = <oggi + creata>T11:<(id × 13) % 60>:00`; poi iter del responsabile come le altre (indici 33–44, non nel set {1, 4, 16}).
+
+| id | Dip. | Dal | Al | Stato | Creata | Note |
+| --- | --- | --- | --- | --- | --- | --- |
+| ra-34 | 1 Grimaudo | 07-06 | 07-19 | Da approvare | −2 | «Due settimane al mare» |
+| ra-35 | 1 Grimaudo | 10-12 | 10-16 | Da approvare | −2 | |
+| ra-36 | 3 Esposito | 08-17 | 08-30 | Approvata | −6 | |
+| ra-37 | 3 Esposito | 04-06 | 04-10 | Approvata | −6 | «Pasquetta in famiglia» |
+| ra-38 | 5 Marini | 06-15 | 06-28 | Al responsabile | −1 | |
+| ra-39 | 6 Benvenuti | 09-07 | 09-18 | Approvata | −5 | |
+| ra-40 | 6 Benvenuti | 02-16 | 02-20 | Approvata | −5 | «Settimana bianca» |
+| ra-41 | 6 Benvenuti | 11-02 | 11-06 | Da approvare | −5 | |
+| ra-42 | 9 Hambelli | 08-03 | 08-21 | Da approvare | −3 | «Viaggio di nozze» |
+| ra-43 | 10 Bianchi | 05-11 | 05-15 | Approvata | −7 | |
+| ra-44 | 10 Bianchi | 07-27 | 08-07 | Approvata | −7 | |
+| ra-45 | 12 Greco | 06-01 | 06-12 | Da approvare | −1 | |
+
+Totali per stato da ricalcolare (+5 Approvata, +6 Da approvare, +1 Al responsabile rispetto alla tabella attuale).
+
+### Persistenza — righe aggiornate
+
+| Chiave | Store | Versione | Migrazione | Stato persistito |
+| --- | --- | --- | --- | --- |
+| `sibylla.hr-gestione` | `useHrGestioneStore` | 10 | Qualsiasi versione precedente → rigenera tutto il seed. La v10 aggiunge ra-34…ra-45 (Piano annuale dell'anno prossimo). | `noteSpese`, `buoniPasto`, `cedolini`, `richieste`. |
+| `sibylla.hr-piani-ferie` | `usePianiFerieStore` | 4 | Rigenera il seed dei piani (con `pf-anno`); `solleciti` ripartono vuoti. | `piani`, `solleciti`. |

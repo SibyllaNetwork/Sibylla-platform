@@ -4,7 +4,7 @@ Documentazione per riprodurre **identica**, frontend e backend, la sezione **Hum
 
 Identica vuol dire con gli stessi testi, la stessa disposizione, le stesse misure e gli stessi colori, gli stessi stati e regole, gli stessi effetti e la stessa resa a ogni larghezza.
 
-Riferimento: repository `sibylla-platform`, ramo `main`, versione del 5 novembre 2026 con le correzioni dei difetti (vedi «Punti aperti per il backend»). La demo è pubblicata su https://sibylla-platform.vercel.app (Human Resources nella sidenav).
+Riferimento: repository `sibylla-platform`, ramo `main`, versione del 5 novembre 2026 con le correzioni dei difetti (vedi «Punti aperti per il backend»), aggiornata il 4 dicembre 2026 per Timbrature (07), Piano ferie (10), Turni del personale (11) e il modello dati (01, sezione «Aggiornamento del 4 dicembre 2026» in fondo). La demo è pubblicata su https://sibylla-platform.vercel.app (Human Resources nella sidenav).
 
 ## Come usarla (per l'agente AI che implementa)
 
