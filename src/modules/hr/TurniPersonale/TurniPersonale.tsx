@@ -257,7 +257,6 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
         subtitle="Mattina, pomeriggio e notte per reparto: pianifica sul calendario, l'invio al personale è settimanale"
         actions={
           <>
-            <VistaSwitch value={vista} options={VISTE} onChange={setVista} ariaLabel="Ampiezza del calendario" />
             <button type="button" className="sib-btn sib-btn--secondary" onClick={() => navigate('hr-piano-ferie')}>
               <i className="fa-solid fa-umbrella-beach" aria-hidden="true" /> Piano ferie
             </button>
@@ -272,23 +271,6 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
         <SelectField name="reparto" label="Reparto" className="tpe__field" value={reparto}
           onChange={e => setReparto(e.target.value as Reparto | '')}
           options={[{ value: '', label: 'Tutti i reparti' }, ...REPARTI_HR.map(r => ({ value: r, label: r }))]} />
-        <div className="tpe__period">
-          <span className="tpe__period-label">{VISTE.find(v => v.value === vista)!.label}</span>
-          <div className="tpe__period-nav">
-            <Tooltip text="Periodo precedente">
-              <button type="button" className="tpe__nav-btn" onClick={() => setRif(spostaPeriodo(vista, rif, -1))} aria-label="Periodo precedente">
-                <i className="fa-solid fa-chevron-left" aria-hidden="true" />
-              </button>
-            </Tooltip>
-            <span key={`${vista}${giorni[0]}`} className="tpe__period-txt">{etichettaPeriodo(vista, rif)}</span>
-            <Tooltip text="Periodo successivo">
-              <button type="button" className="tpe__nav-btn" onClick={() => setRif(spostaPeriodo(vista, rif, 1))} aria-label="Periodo successivo">
-                <i className="fa-solid fa-chevron-right" aria-hidden="true" />
-              </button>
-            </Tooltip>
-            {!nelPeriodo && <button type="button" className="sib-btn sib-btn--ghost tpe__today" onClick={() => setRif(oggi)}>Oggi</button>}
-          </div>
-        </div>
         <span className="tpe__spacer" aria-hidden="true" />
         <button type="button" className="sib-btn sib-btn--secondary" onClick={() => setModRegole({})}>
           <i className="fa-solid fa-scale-balanced" aria-hidden="true" /> Regole del personale ({regole.filter(r => r.attiva).length})
@@ -396,6 +378,28 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
         <button type="button" className="tpe-invio__btn" onClick={() => setModInvio(true)}>
           <i className="fa-solid fa-calendar-clock" aria-hidden="true" /> Imposta invio
         </button>
+      </div>
+
+      {/* ── Calendario: ampiezza e periodo ── */}
+      <div className="tpe__calbar">
+        <VistaSwitch value={vista} options={VISTE} onChange={setVista} ariaLabel="Ampiezza del calendario" />
+        <div className="tpe__period">
+          <span className="tpe__period-label">{VISTE.find(v => v.value === vista)!.label}</span>
+          <div className="tpe__period-nav">
+            <Tooltip text="Periodo precedente">
+              <button type="button" className="tpe__nav-btn" onClick={() => setRif(spostaPeriodo(vista, rif, -1))} aria-label="Periodo precedente">
+                <i className="fa-solid fa-chevron-left" aria-hidden="true" />
+              </button>
+            </Tooltip>
+            <span key={`${vista}${giorni[0]}`} className="tpe__period-txt">{etichettaPeriodo(vista, rif)}</span>
+            <Tooltip text="Periodo successivo">
+              <button type="button" className="tpe__nav-btn" onClick={() => setRif(spostaPeriodo(vista, rif, 1))} aria-label="Periodo successivo">
+                <i className="fa-solid fa-chevron-right" aria-hidden="true" />
+              </button>
+            </Tooltip>
+            {!nelPeriodo && <button type="button" className="sib-btn sib-btn--ghost tpe__today" onClick={() => setRif(oggi)}>Oggi</button>}
+          </div>
+        </div>
       </div>
 
       {/* ── Calendario ── */}
