@@ -90,6 +90,9 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
 
   const [reparto, setReparto] = useState<Reparto | ''>('')
   const [pennello, setPennello] = useState<Pennello>('M')
+  // Struttura in cui il pennello assegna il turno: parte da quella della pagina, chi crea i turni la cambia.
+  const [sedePennello, setSedePennello] = useState(struttura)
+  useEffect(() => { setSedePennello(struttura) }, [struttura])
   const [suggeriti, setSuggeriti] = useState<SuggerimentoTurni[] | null>(null)
   const [modOrari, setModOrari] = useState(false)
   const [modInvio, setModInvio] = useState(false)
@@ -110,6 +113,8 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
 
   const fasciaDi = (iso: string, id: number): Fascia | null =>
     (assegnazioni[iso] ?? []).includes(id) ? (fasce[chiaveTurno(iso, id)] ?? 'M') : null
+  /** Struttura del turno: quella scelta all'assegnazione, altrimenti l'abituale. */
+  const sedeDi = (iso: string, id: number) => st.sedi?.[chiaveTurno(iso, id)] ?? sedeAbituale(id, elencoStrutture)
 
   /** Ore di riposo sotto il minimo rispetto al turno del giorno prima. */
   const riposoCorto = (iso: string, id: number, f: Fascia) => {
@@ -157,12 +162,12 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
     const a = assenzaDi(richieste, id, iso)
     if (bloccaTurno(a)) { avvisa(`a${id}${iso}`, `${d.nome} ${d.cognome} è in ${a!.tipo.toLowerCase()} il ${giornoMese(iso)}.`); return }
     if (!orari[rep][pennello].attiva) { avvisa(`f${rep}`, `${rep} non ha il turno di ${FASCIA_INFO[pennello].nome.toLowerCase()}: attivalo in «Orari per reparto».`); return }
-    if (fasciaDi(iso, id) === pennello) return
+    if (fasciaDi(iso, id) === pennello && (!sedePennello || sedeDi(iso, id) === sedePennello)) return
     const giaInTurno = !!fasciaDi(iso, id)
-    const vs = violazioniRegole(regole, id, iso, pennello, { ...ctxRegole, turniSettimana: (i, x) => ctxRegole.turniSettimana(i, x) + (giaInTurno ? 0 : 1) })
+    const vs = violazioniRegole(regole, id, iso, pennello, { ...ctxRegole, struttura: sedePennello || struttura, turniSettimana: (i, x) => ctxRegole.turniSettimana(i, x) + (giaInTurno ? 0 : 1) })
     const obbligo = vs.find(v => v.forza === 'obbligo')
     if (obbligo) { avvisa(`o${obbligo.regola.id}${iso}`, `Regola: ${obbligo.testo}.`); return }
-    imposta(iso, id, pennello, struttura)
+    imposta(iso, id, pennello, sedePennello || struttura)
     vs.forEach(v => avvisa(`p${v.regola.id}${iso}`, `Preferenza non rispettata: ${v.testo}.`))
     const r = riposoCorto(iso, id, pennello)
     if (r) avvisa(`r${id}${iso}`, `${d.nome} ${d.cognome}: solo ${r.ore} h di riposo dopo il turno di ${FASCIA_INFO[r.ieri].nome.toLowerCase()} del giorno prima.`)
@@ -170,7 +175,8 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
   const inizia = (e: React.MouseEvent, iso: string, id: number) => {
     if (e.button !== 0) return
     e.preventDefault()
-    const giaUguale = pennello !== 'gomma' && fasciaDi(iso, id) === pennello
+    // Stessa fascia nella stessa struttura: il tratto toglie; in un'altra struttura la sposta.
+    const giaUguale = pennello !== 'gomma' && fasciaDi(iso, id) === pennello && (!sedePennello || sedeDi(iso, id) === sedePennello)
     tratto.current = { modo: pennello === 'gomma' || giaUguale ? 'togli' : 'dipingi', avvisi: new Set() }
     document.body.classList.add('tpe-painting')
     applica(iso, id)
@@ -322,6 +328,14 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
             <span className="tpe-brush__ico"><i className="fa-solid fa-eraser" aria-hidden="true" /></span>
             <span className="tpe-brush__txt"><span className="tpe-brush__nome">Riposo</span><span className="tpe-brush__ore">Toglie il turno</span></span>
           </button>
+          <div className="tpe-fasce__sede">
+            <SelectField name="sede-pennello" label="Struttura del turno" className="tpe-fasce__sede-sel" value={sedePennello}
+              onChange={e => setSedePennello(e.target.value)} options={opzioniStrutture} />
+            <span className="tpe-fasce__sede-txt">
+              <i className="fa-solid fa-hotel" aria-hidden="true" />
+              I turni che disegni vanno in questa struttura; ripassa un turno con la stessa fascia per spostarlo qui.
+            </span>
+          </div>
           <p className="tpe-fasce__hint">
             <i className="fa-solid fa-paintbrush" aria-hidden="true" />
             Scegli la fascia e clicca o trascina sulle caselle; ripassando sulla stessa fascia la togli.
@@ -454,7 +468,7 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
                   if (!staff.length) return null
                   return (
                     <React.Fragment key={rep}>
-                      <tr className="tpe-grid__group">
+                      <tr className={`tpe-grid__group tpe-rep--${REPARTI_HR.indexOf(rep)}`}>
                         <th scope="rowgroup">
                           <span className="tpe-grid__group-name"><i className={`fa-solid ${repartoIcon(rep)}`} aria-hidden="true" />{rep}</span>
                           <span className="tpe-grid__group-ore">
@@ -477,7 +491,7 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
                         const sue = regole.filter(r => r.attiva && r.dipendenteId === d.id)
                         const esclusa = esclusaDallaStruttura(regole, d.id, struttura)
                         return (
-                          <tr key={d.id} className={clsx('tpe-grid__row', esclusa && 'tpe-grid__row--esclusa')}>
+                          <tr key={d.id} className={clsx('tpe-grid__row', `tpe-rep--${REPARTI_HR.indexOf(rep)}`, esclusa && 'tpe-grid__row--esclusa')}>
                             <th scope="row" className="tpe-grid__dip">
                               <span className="tpe-grid__avatar">{d.nome.charAt(0)}{d.cognome.charAt(0)}</span>
                               <span className="tpe-grid__dip-txt">
@@ -514,8 +528,8 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
                                     <Tooltip text={titolo}><span key={f} className={clsx('tpe-chip', `tpe-chip--${f}`, altrove && 'tpe-chip--altrove', (corto || ko) && 'tpe-chip--warn', !ko && vs.length > 0 && 'tpe-chip--pref', a?.inAttesa && 'tpe-chip--attesa')}>
                                       {settimana && <i className={`fa-solid ${FASCIA_INFO[f].icona}`} aria-hidden="true" />}
                                       <span className="tpe-chip__l">{settimana ? FASCIA_INFO[f].nome : f}</span>
-                                      {settimana && <span className="tpe-chip__h">{hh(orari[rep][f])}</span>}
-                                      {altrove && <i className="fa-solid fa-hotel tpe-chip__sede" aria-label={`Turno a ${sede}`} />}
+                                      {settimana && <span className="tpe-chip__h">{hh(orari[rep][f])}{sede && <> · {sede}</>}</span>}
+                                      {altrove && !settimana && <i className="fa-solid fa-hotel tpe-chip__sede" aria-label={`Turno a ${sede}`} />}
                                       {(corto || vs.length > 0) && <i className={`fa-solid ${vs.length ? 'fa-scale-unbalanced' : 'fa-triangle-exclamation'} tpe-chip__warn`} aria-hidden="true" />}
                                     </span></Tooltip>
                                   ) : a ? (
