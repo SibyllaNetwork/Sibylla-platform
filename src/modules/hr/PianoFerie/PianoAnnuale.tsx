@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import clsx from 'clsx'
+import Pagination from '../../../core/components/Pagination'
 import Tooltip from '../../../core/components/Tooltip'
 import TruncatedText from '../../../core/components/TruncatedText'
 import {
@@ -44,6 +45,8 @@ function mesiDi(piano?: PianoFerie) {
   return out
 }
 
+const PER_PAGINA = 10
+
 export default function PianoAnnuale({ richieste, piano, reparto, solleciti, onSollecita }: Props) {
   const mesi = useMemo(() => mesiDi(piano), [piano])
   const oggi = todayIsoHr()
@@ -57,6 +60,18 @@ export default function PianoAnnuale({ richieste, piano, reparto, solleciti, onS
     .filter(r => !reparto || r === reparto)
     .map(r => ({ reparto: r, dipendenti: DIPENDENTI_HR.filter(d => d.reparto === r) }))
     .filter(g => g.dipendenti.length)
+
+  // Paginazione: 10 dipendenti per pagina; l'intestazione di reparto compare se ne ha nella pagina
+  // (l'allerta sulla presenza minima resta calcolata su tutto il reparto).
+  const [pagina, setPagina] = useState(1)
+  useEffect(() => { setPagina(1) }, [reparto, piano?.id])
+  const tutti = gruppi.flatMap(g => g.dipendenti)
+  const pagine = Math.max(1, Math.ceil(tutti.length / PER_PAGINA))
+  const paginaCorr = Math.min(pagina, pagine)
+  const inPagina = new Set(tutti.slice((paginaCorr - 1) * PER_PAGINA, paginaCorr * PER_PAGINA).map(d => d.id))
+  const gruppiPagina = gruppi
+    .map(g => ({ ...g, visibili: g.dipendenti.filter(d => inPagina.has(d.id)) }))
+    .filter(g => g.visibili.length)
 
   const righe = useMemo(() => new Map(DIPENDENTI_HR.map(d => {
     const sue = ferie.filter(r => r.dipendenteId === d.id && r.dal <= al && r.al >= dal)
@@ -129,7 +144,7 @@ export default function PianoAnnuale({ richieste, piano, reparto, solleciti, onS
             </tr>
           </thead>
           <tbody>
-            {gruppi.map(g => (
+            {gruppiPagina.map(g => (
               <React.Fragment key={g.reparto}>
                 <tr className="pfa__group">
                   <th><span className="pfa__group-name"><i className={`fa-solid ${repartoIcon(g.reparto)}`} aria-hidden="true" />{g.reparto}</span></th>
@@ -147,7 +162,7 @@ export default function PianoAnnuale({ richieste, piano, reparto, solleciti, onS
                   })}
                   <td /><td />
                 </tr>
-                {g.dipendenti.map((d, i) => {
+                {g.visibili.map((d, i) => {
                   const x = righe.get(d.id)!
                   const sollecitato = solleciti[d.id]
                   return (
@@ -221,6 +236,7 @@ export default function PianoAnnuale({ richieste, piano, reparto, solleciti, onS
           </tbody>
         </table>
       </div>
+      {pagine > 1 && <Pagination className="pfa__pagination" page={paginaCorr} totalPages={pagine} onPageChange={setPagina} />}
     </div>
   )
 }

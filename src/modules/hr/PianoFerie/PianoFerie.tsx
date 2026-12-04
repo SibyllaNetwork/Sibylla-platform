@@ -318,6 +318,7 @@ export default function PianoFerie({ navigate }: { navigate: (p: string) => void
         limiti={piano ? { dal: piano.dal, al: piano.al } : undefined}
         allertaGiorno={allertaGiorno}
         segnalaDipendente={segnalaDipendente}
+        perPagina={10}
         colonnaFinale={{ titolo: 'Residue', tooltip: "Giorni di ferie ancora disponibili nell'anno", valore: (id, anno) => {
           if (!DIPENDENTI_HR.some(x => x.id === id)) return null
           // Stesso residuo di Saldo ferie e del dettaglio: anno del mese visualizzato, ferie attribuite all'anno di `dal`.

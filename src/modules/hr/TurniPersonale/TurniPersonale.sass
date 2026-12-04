@@ -170,6 +170,12 @@ $fasce: (M: var(--chart-5), P: var(--chart-2), N: var(--chart-7))
     &--preferenza i
       color: var(--color-warning)
 
+  &__regole-acts
+    grid-column: 1 / -1
+    justify-self: start
+    display: inline-flex
+    gap: 16px
+
   &__regole-all
     grid-column: 1 / -1
     justify-self: start
@@ -465,8 +471,13 @@ $fasce: (M: var(--chart-5), P: var(--chart-2), N: var(--chart-7))
   border: 1px solid $border
   border-radius: 12px
   background: $white
-  overflow: hidden
+  // clip e non hidden: hidden crea un contenitore di scroll e rompe l'intestazione sticky dei giorni.
+  overflow: clip
   animation: tpe-in 0.35s $motion-ease both
+
+  &__pagination
+    justify-content: center
+    padding: 12px 0 0
 
   &__foot
     display: flex
@@ -506,6 +517,13 @@ $fasce: (M: var(--chart-5), P: var(--chart-2), N: var(--chart-7))
     margin-left: auto
     color: $text-inactive
     font-size: 12px
+
+  &__leg-sede
+    margin-left: 8px
+
+    i
+      margin-right: 2px
+      color: $primary
 
 body.tpe-painting
   cursor: crosshair
@@ -571,10 +589,15 @@ body.tpe-painting
     &:hover
       background: var(--color-primary-50)
 
-  &__days th
+  // L'intestazione (settimane + giorni) resta in alto scorrendo la pagina.
+  &__table thead
     position: sticky
     top: 0
-    z-index: 2
+    z-index: 3
+    background: $white
+    box-shadow: 0 1px 0 $border
+
+  &__days th
     padding: 6px 2px
     background: $white
     font-weight: 400
@@ -1261,6 +1284,20 @@ body.tpe-painting
   .tpe-cell::after
     display: none
 
+// Turno in un'altra struttura rispetto a quella selezionata: tratteggiato, con l'hotel in basso a destra.
+.tpe-chip--altrove
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--f) 15%, $white) 0 5px, $white 5px 9px)
+
+  &.tpe-chip--N
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--f) 80%, #000) 0 5px, color-mix(in srgb, var(--f) 60%, #000) 5px 9px)
+
+  .tpe-chip__sede
+    top: auto
+    bottom: 3px
+    left: auto
+    right: 4px
+    font-size: 9px
+
 .tpe-chip--pref
   box-shadow: inset 0 0 0 1.5px var(--color-warning)
 
@@ -1299,6 +1336,93 @@ body.tpe-painting
       border-color: var(--color-primary)
       box-shadow: 0 0 0 3px var(--color-focus-ring)
 
+  &__mode
+    display: flex
+    align-items: center
+    gap: 6px
+    flex-wrap: wrap
+
+  &__mode-btn
+    display: inline-flex
+    align-items: center
+    gap: 7px
+    height: 30px
+    padding: 0 12px
+    border: 1px solid $border
+    border-radius: 8px
+    background: $white
+    color: $text-active
+    font-family: $font-body
+    font-size: 13px
+    font-weight: 600
+    cursor: pointer
+    transition: border-color $motion-fast, background $motion-fast, color $motion-fast
+
+    i
+      color: $primary
+
+    &:hover:not(:disabled)
+      border-color: $primary
+
+    &:disabled
+      opacity: 0.45
+      cursor: not-allowed
+
+    &--on
+      border-color: $primary
+      background: $primary
+      color: #fff
+
+      i
+        color: #fff
+
+  &__mode-hint
+    margin-left: 6px
+    color: $text-inactive
+    font-size: 12px
+
+  &__custom
+    display: flex
+    flex-direction: column
+    gap: 10px
+    animation: tpe-slide 0.25s $motion-ease both
+
+  &__cond
+    display: grid
+    grid-template-columns: 80px minmax(0, 1fr)
+    align-items: center
+    gap: 12px
+
+    .tpe-reg__value
+      align-items: center
+
+    .tpe-reg__opt--day
+      min-width: 0
+      padding: 0 12px
+
+  &__cond-l
+    font-family: $font-heading
+    font-size: 12px
+    font-weight: 600
+    color: $primary
+
+  &__cond-hint
+    display: flex
+    align-items: center
+    gap: 6px
+    margin: 0
+    color: $text-inactive
+    font-size: 12px
+
+    i
+      color: $primary
+
+  &__titolo
+    margin-right: 8px
+    padding-right: 8px
+    border-right: 1px solid $border
+    color: $text-active
+
   &__row
     display: grid
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr)
@@ -1311,6 +1435,9 @@ body.tpe-painting
     gap: 8px
     min-height: 34px
     align-items: flex-end
+
+    &--none
+      display: none
 
   &__opt
     --f: #{$primary}
@@ -1524,7 +1651,7 @@ body.tpe-painting
     gap: 12px
 
 @container turni (max-width: 900px)
-  .tpe-reg__row, .tpe-reg__list
+  .tpe-reg__row, .tpe-reg__list, .tpe-reg__cond
     grid-template-columns: minmax(0, 1fr)
   .tpe-fasce__brushes
     grid-template-columns: repeat(2, minmax(0, 1fr))

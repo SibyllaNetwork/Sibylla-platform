@@ -140,7 +140,7 @@ export default function RichiesteFerie({ navigate }: { navigate: (p: string) => 
         </div>
       </div>
 
-      <GestioneRichieste richieste={rows} reparto={reparto} />
+      <GestioneRichieste richieste={rows} reparto={reparto} perPagina={10} />
 
       {/* ── Saldo annuo per dipendente: ferie (giorni) o ROL (ore) ── */}
       <Modal open={!!saldo} onClose={() => setSaldo(null)} title={`${saldo === 'rol' ? 'Saldo ROL' : 'Saldo ferie'} ${new Date().getFullYear()}`} size="lg">

@@ -15,10 +15,13 @@ import {
   addGiorni, assenzaDi, bloccaTurno, chiaveTurno, contrattoDi, etichettaSettimana, fabbisognoFascia,
   giornoMese, livelloCarico, lunediDi, occupazione, oreFascia, prossimoInvio, riposoTra, suggerisciTurni,
   useTurniPersonaleStore, type Fascia, type InvioTurni, type OrariFasce, type SuggerimentoTurni, type VistaTurni,
-  TIPI_REGOLA, descriviRegola, esclusaDallaStruttura, violazioniRegole, type RegolaTurno, type TipoRegola, type Violazione,
+  TIPI_REGOLA, descriviRegola, suMisuraCompleta, esclusaDallaStruttura, violazioniRegole, strutturaTurno, sedeAbituale, turnoDi, type RegolaTurno, type TipoRegola, type Violazione,
 } from '../../../store/useTurniPersonaleStore'
 import { festivitaNazionale, MESI_LUNGHI, repartoIcon } from '../_presenze/presenze.model'
+import Pagination from '../../../core/components/Pagination'
 import './TurniPersonale.sass'
+
+const PER_PAGINA = 10
 
 /**
  * Turni del personale — HR › Gestione delle presenze.
@@ -90,11 +93,20 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
   const [suggeriti, setSuggeriti] = useState<SuggerimentoTurni[] | null>(null)
   const [modOrari, setModOrari] = useState(false)
   const [modInvio, setModInvio] = useState(false)
-  const [modRegole, setModRegole] = useState<{ dipendenteId?: number } | null>(null)
+  const [modRegole, setModRegole] = useState<{ dipendenteId?: number; crea?: boolean } | null>(null)
 
   const giorni = useMemo(() => periodo(vista, rif), [vista, rif])
   const settimanePeriodo = useMemo(() => Array.from(new Set(giorni.map(lunediDi))), [giorni])
   const reparti = (reparto ? [reparto] : REPARTI_HR) as Reparto[]
+
+  // Paginazione della griglia: 10 persone per pagina; il reparto compare se ha persone nella pagina
+  // (la copertura del reparto resta calcolata su tutto il personale).
+  const [pagina, setPagina] = useState(1)
+  useEffect(() => { setPagina(1) }, [reparto])
+  const personale = reparti.flatMap(rep => DIPENDENTI_HR.filter(d => d.reparto === rep))
+  const pagine = Math.max(1, Math.ceil(personale.length / PER_PAGINA))
+  const paginaCorr = Math.min(pagina, pagine)
+  const inPagina = new Set(personale.slice((paginaCorr - 1) * PER_PAGINA, paginaCorr * PER_PAGINA).map(d => d.id))
 
   const fasciaDi = (iso: string, id: number): Fascia | null =>
     (assegnazioni[iso] ?? []).includes(id) ? (fasce[chiaveTurno(iso, id)] ?? 'M') : null
@@ -150,7 +162,7 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
     const vs = violazioniRegole(regole, id, iso, pennello, { ...ctxRegole, turniSettimana: (i, x) => ctxRegole.turniSettimana(i, x) + (giaInTurno ? 0 : 1) })
     const obbligo = vs.find(v => v.forza === 'obbligo')
     if (obbligo) { avvisa(`o${obbligo.regola.id}${iso}`, `Regola: ${obbligo.testo}.`); return }
-    imposta(iso, id, pennello)
+    imposta(iso, id, pennello, struttura)
     vs.forEach(v => avvisa(`p${v.regola.id}${iso}`, `Preferenza non rispettata: ${v.testo}.`))
     const r = riposoCorto(iso, id, pennello)
     if (r) avvisa(`r${id}${iso}`, `${d.nome} ${d.cognome}: solo ${r.ore} h di riposo dopo il turno di ${FASCIA_INFO[r.ieri].nome.toLowerCase()} del giorno prima.`)
@@ -322,9 +334,14 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
                 <TruncatedText text={descriviRegola(r)} />
               </span>
             ))}
-            <button type="button" className="tpe-fasce__regole-all" onClick={() => setModRegole({})}>
-              <i className="fa-solid fa-plus" aria-hidden="true" /> Gestisci regole
-            </button>
+            <span className="tpe-fasce__regole-acts">
+              <button type="button" className="tpe-fasce__regole-all" onClick={() => setModRegole({ crea: true })}>
+                <i className="fa-solid fa-plus" aria-hidden="true" /> Crea regola
+              </button>
+              <button type="button" className="tpe-fasce__regole-all" onClick={() => setModRegole({})}>
+                <i className="fa-solid fa-list-check" aria-hidden="true" /> Gestisci regole
+              </button>
+            </span>
           </div>
         </div>
 
@@ -433,7 +450,8 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
               </thead>
               <tbody>
                 {reparti.map(rep => {
-                  const staff = DIPENDENTI_HR.filter(d => d.reparto === rep)
+                  const staff = DIPENDENTI_HR.filter(d => d.reparto === rep && inPagina.has(d.id))
+                  if (!staff.length) return null
                   return (
                     <React.Fragment key={rep}>
                       <tr className="tpe-grid__group">
@@ -464,7 +482,7 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
                               <span className="tpe-grid__avatar">{d.nome.charAt(0)}{d.cognome.charAt(0)}</span>
                               <span className="tpe-grid__dip-txt">
                                 <TruncatedText text={`${d.nome} ${d.cognome}`} className="tpe-grid__dip-nome" />
-                                <TruncatedText text={esclusa ? 'Non lavora in questa struttura' : c.tipo} className="tpe-grid__dip-sub" />
+                                <TruncatedText text={esclusa ? 'Non lavora in questa struttura' : `${c.tipo} · ${sedeAbituale(d.id, elencoStrutture) || 'Struttura non indicata'}`} className="tpe-grid__dip-sub" />
                               </span>
                               {sue.length > 0 && (
                                 <Tooltip content={<span className="tpe-reg-tip">{sue.map(r => <span key={r.id}>{r.forza === 'obbligo' ? '● ' : '○ '}{descriviRegola(r, false)}</span>)}</span>}>
@@ -481,8 +499,11 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
                               const corto = f ? riposoCorto(g, d.id, f) : null
                               const vs = f ? violazioni(g, d.id, f) : []
                               const ko = vs.some(v => v.forza === 'obbligo')
+                              const t = f ? turnoDi(st, d.id, g) : null
+                              const sede = t ? strutturaTurno(t, d.id, elencoStrutture) : ''
+                              const altrove = !!sede && sede !== struttura
                               const titolo = f
-                                ? `${FASCIA_INFO[f].nome} ${orari[rep][f].inizio}–${orari[rep][f].fine}${corto ? ` · solo ${corto.ore} h di riposo dal turno precedente` : ''}${a?.inAttesa ? ` · ${a.tipo.toLowerCase()} da approvare` : ''}${vs.map(v => ` · ${v.forza === 'obbligo' ? 'Regola' : 'Preferenza'}: ${v.testo}`).join('')}`
+                                ? `${FASCIA_INFO[f].nome} ${orari[rep][f].inizio}–${orari[rep][f].fine} · ${sede}${corto ? ` · solo ${corto.ore} h di riposo dal turno precedente` : ''}${a?.inAttesa ? ` · ${a.tipo.toLowerCase()} da approvare` : ''}${vs.map(v => ` · ${v.forza === 'obbligo' ? 'Regola' : 'Preferenza'}: ${v.testo}`).join('')}`
                                 : a ? `${a.tipo}${a.inAttesa ? ' (da approvare)' : ''}` : 'Riposo'
                               return (
                                 <td key={g}
@@ -490,10 +511,11 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
                                   onMouseDown={e => inizia(e, g, d.id)}
                                   onMouseEnter={() => applica(g, d.id)}>
                                   {f ? (
-                                    <Tooltip text={titolo}><span key={f} className={clsx('tpe-chip', `tpe-chip--${f}`, (corto || ko) && 'tpe-chip--warn', !ko && vs.length > 0 && 'tpe-chip--pref', a?.inAttesa && 'tpe-chip--attesa')}>
+                                    <Tooltip text={titolo}><span key={f} className={clsx('tpe-chip', `tpe-chip--${f}`, altrove && 'tpe-chip--altrove', (corto || ko) && 'tpe-chip--warn', !ko && vs.length > 0 && 'tpe-chip--pref', a?.inAttesa && 'tpe-chip--attesa')}>
                                       {settimana && <i className={`fa-solid ${FASCIA_INFO[f].icona}`} aria-hidden="true" />}
                                       <span className="tpe-chip__l">{settimana ? FASCIA_INFO[f].nome : f}</span>
                                       {settimana && <span className="tpe-chip__h">{hh(orari[rep][f])}</span>}
+                                      {altrove && <i className="fa-solid fa-hotel tpe-chip__sede" aria-label={`Turno a ${sede}`} />}
                                       {(corto || vs.length > 0) && <i className={`fa-solid ${vs.length ? 'fa-scale-unbalanced' : 'fa-triangle-exclamation'} tpe-chip__warn`} aria-hidden="true" />}
                                     </span></Tooltip>
                                   ) : a ? (
@@ -517,6 +539,9 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
             </table>
           </div>
         )}
+        {vista !== 'trimestre' && pagine > 1 && (
+          <Pagination className="tpe-cal__pagination" page={paginaCorr} totalPages={pagine} onPageChange={setPagina} />
+        )}
 
         <div className="tpe-cal__foot">
           <span className="tpe-cal__sum">
@@ -538,6 +563,7 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
           <span className="tpe-cal__legend">
             <span className="tpe-abs tpe-abs--leg">FER</span> Assenza
             <span className="tpe-abs tpe-abs--attesa tpe-abs--leg">ROL</span> Da approvare
+            <span className="tpe-cal__leg-sede"><i className="fa-solid fa-hotel" aria-hidden="true" /> In un'altra struttura</span>
           </span>
         </div>
       </div>
@@ -548,7 +574,7 @@ export default function TurniPersonale({ navigate }: { navigate: (p: string) => 
       )}
       {modOrari && <ModaleOrari orari={orari} onClose={() => setModOrari(false)} onSalva={o => { setOrari(o); setModOrari(false); toast.success('Orari dei turni aggiornati.', 'Turni del personale') }} />}
       {modRegole && (
-        <ModaleRegole regole={regole} strutture={elencoStrutture} focus={modRegole.dipendenteId}
+        <ModaleRegole regole={regole} strutture={elencoStrutture} focus={modRegole.dipendenteId} crea={modRegole.crea}
           onClose={() => setModRegole(null)} onSalva={salvaRegola}
           onElimina={async r => {
             const ok = await confirm({ title: 'Elimina regola', message: <>Eliminare la regola «{descriviRegola(r)}»? Non entrerà più nella costruzione dei turni.</>, confirmLabel: 'Elimina' })
@@ -821,8 +847,9 @@ function ModaleInvio({ invio, onClose, onSalva }: { invio: InvioTurni; onClose: 
 }
 
 // ─── Regole del personale ─────────────────────────────────────────────────────
-const nuovaRegola = (dipendenteId = DIPENDENTI_HR[0].id): RegolaTurno =>
-  ({ id: `rg-${Date.now().toString(36)}`, dipendenteId, tipo: 'solo-fasce', fasce: ['M'], forza: 'obbligo', attiva: true })
+const nuovaRegola = (dipendenteId = DIPENDENTI_HR[0].id, suMisura = false): RegolaTurno => suMisura
+  ? { id: `rg-${Date.now().toString(36)}`, dipendenteId, tipo: 'personalizzata', effetto: 'non-lavora', fasce: [], giorni: [], strutture: [], forza: 'obbligo', attiva: true }
+  : { id: `rg-${Date.now().toString(36)}`, dipendenteId, tipo: 'solo-fasce', fasce: ['M'], forza: 'obbligo', attiva: true }
 const regolaCompleta = (r: RegolaTurno) => {
   switch (r.tipo) {
     case 'solo-fasce': case 'mai-fasce': return !!r.fasce?.length
@@ -830,15 +857,18 @@ const regolaCompleta = (r: RegolaTurno) => {
     case 'giorni-liberi': return !!r.giorni?.length
     case 'max-turni-settimana': case 'max-notti-consecutive': return !!r.numero
     case 'non-con': case 'sempre-con': return r.collegaId != null && r.collegaId !== r.dipendenteId
+    case 'personalizzata': return suMisuraCompleta(r)
   }
 }
 const toggle = <T,>(xs: T[] | undefined, x: T) => (xs ?? []).includes(x) ? (xs ?? []).filter(y => y !== x) : [...(xs ?? []), x]
 
-function ModaleRegole({ regole, strutture, focus, onClose, onSalva, onElimina }: {
-  regole: RegolaTurno[]; strutture: string[]; focus?: number
+function ModaleRegole({ regole, strutture, focus, crea, onClose, onSalva, onElimina }: {
+  regole: RegolaTurno[]; strutture: string[]; focus?: number; crea?: boolean
   onClose: () => void; onSalva: (r: RegolaTurno) => void; onElimina: (r: RegolaTurno) => void
 }) {
-  const [bozza, setBozza] = useState<RegolaTurno>(() => nuovaRegola(focus))
+  const [bozza, setBozza] = useState<RegolaTurno>(() => nuovaRegola(focus, crea))
+  const suMisura = bozza.tipo === 'personalizzata'
+  const passaA = (misura: boolean) => { if (misura !== suMisura) setBozza(b => ({ ...nuovaRegola(b.dipendenteId, misura), id: b.id, forza: b.forza, attiva: b.attiva, nota: b.nota })) }
   const [inModifica, setInModifica] = useState(false)
   const [filtro, setFiltro] = useState(focus ? String(focus) : '')
   const tipo = TIPI_REGOLA.find(t => t.value === bozza.tipo)!
@@ -854,7 +884,7 @@ function ModaleRegole({ regole, strutture, focus, onClose, onSalva, onElimina }:
     if (!regolaCompleta(bozza)) { toast.warning('Completa la regola prima di salvarla.', 'Regole del personale'); return }
     onSalva(bozza)
     toast.success(inModifica ? 'Regola aggiornata.' : `Regola aggiunta: ${descriviRegola(bozza)}.`, 'Regole del personale')
-    setBozza(nuovaRegola(bozza.dipendenteId)); setInModifica(false)
+    setBozza(nuovaRegola(bozza.dipendenteId, suMisura)); setInModifica(false)
   }
   const persone = DIPENDENTI_HR.filter(d => !filtro || String(d.id) === filtro)
     .map(d => ({ d, rs: regole.filter(r => r.dipendenteId === d.id) }))
@@ -867,17 +897,84 @@ function ModaleRegole({ regole, strutture, focus, onClose, onSalva, onElimina }:
 
         {/* ── Costruttore ── */}
         <div className={clsx('tpe-reg__builder', inModifica && 'tpe-reg__builder--edit')}>
+          <div className="tpe-reg__mode" role="tablist" aria-label="Nuova regola">
+            <button type="button" role="tab" aria-selected={!suMisura} disabled={inModifica && suMisura}
+              className={clsx('tpe-reg__mode-btn', !suMisura && 'tpe-reg__mode-btn--on')} onClick={() => passaA(false)}>
+              <i className="fa-solid fa-list" aria-hidden="true" /> Dal catalogo
+            </button>
+            <button type="button" role="tab" aria-selected={suMisura} disabled={inModifica && !suMisura}
+              className={clsx('tpe-reg__mode-btn', suMisura && 'tpe-reg__mode-btn--on')} onClick={() => passaA(true)}>
+              <i className="fa-solid fa-sliders" aria-hidden="true" /> Crea regola
+            </button>
+            <span className="tpe-reg__mode-hint">
+              {suMisura
+                ? 'Componi tu la regola: scegli l\'effetto e almeno una condizione tra fasce, giorni e strutture.'
+                : 'Scegli una delle regole pronte e completala.'}
+            </span>
+          </div>
           <div className="tpe-reg__row">
             <SelectField name="rg-dip" label="Chi" value={String(bozza.dipendenteId)}
               onChange={e => setBozza(b => ({ ...b, dipendenteId: Number(e.target.value) }))}
               options={DIPENDENTI_HR.map(d => ({ value: String(d.id), label: `${d.nome} ${d.cognome} · ${d.reparto}` }))} />
-            <SelectField name="rg-tipo" label="Regola" value={bozza.tipo} onChange={e => cambiaTipo(e.target.value as TipoRegola)}
-              options={TIPI_REGOLA.map(t => ({ value: t.value, label: t.label }))} />
+            {suMisura
+              ? <InputField name="rg-titolo" label="Nome della regola (facoltativo)" placeholder="Es. Weekend di Pasqua, Turno corto…" value={bozza.titolo ?? ''}
+                  onChange={e => setBozza(b => ({ ...b, titolo: e.target.value || undefined }))} />
+              : <SelectField name="rg-tipo" label="Regola" value={bozza.tipo} onChange={e => cambiaTipo(e.target.value as TipoRegola)}
+                  options={TIPI_REGOLA.filter(t => t.value !== 'personalizzata').map(t => ({ value: t.value, label: t.label }))} />}
             <RadioGroup name="rg-forza" label="Tipo" value={bozza.forza} onChange={v => setBozza(b => ({ ...b, forza: v as RegolaTurno['forza'] }))}
               options={[{ value: 'obbligo', label: 'Obbligo' }, { value: 'preferenza', label: 'Preferenza' }]} />
           </div>
 
-          <div className="tpe-reg__value">
+          {suMisura && (
+            <div className="tpe-reg__custom">
+              <div className="tpe-reg__cond">
+                <span className="tpe-reg__cond-l">Effetto</span>
+                <RadioGroup name="rg-effetto" value={bozza.effetto ?? 'non-lavora'}
+                  onChange={v => setBozza(b => ({ ...b, effetto: v as RegolaTurno['effetto'] }))}
+                  options={[{ value: 'non-lavora', label: 'Non lavora quando…' }, { value: 'lavora-solo', label: 'Lavora solo quando…' }]} />
+              </div>
+              <div className="tpe-reg__cond">
+                <span className="tpe-reg__cond-l">Fasce</span>
+                <div className="tpe-reg__value">
+                  {FASCE.map(f => (
+                    <button key={f} type="button" aria-pressed={bozza.fasce?.includes(f)}
+                      className={clsx('tpe-reg__opt', `tpe-reg__opt--${f}`, bozza.fasce?.includes(f) && 'tpe-reg__opt--on')}
+                      onClick={() => setBozza(b => ({ ...b, fasce: toggle(b.fasce, f) }))}>
+                      <i className={`fa-solid ${FASCIA_INFO[f].icona}`} aria-hidden="true" />{FASCIA_INFO[f].nome}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="tpe-reg__cond">
+                <span className="tpe-reg__cond-l">Giorni</span>
+                <div className="tpe-reg__value">
+                  {GIORNI_LUNGHI.map((g, i) => (
+                    <button key={g} type="button" aria-pressed={bozza.giorni?.includes(i)}
+                      className={clsx('tpe-reg__opt tpe-reg__opt--day', bozza.giorni?.includes(i) && 'tpe-reg__opt--on')}
+                      onClick={() => setBozza(b => ({ ...b, giorni: toggle(b.giorni, i).sort() }))}>{g}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="tpe-reg__cond">
+                <span className="tpe-reg__cond-l">Strutture</span>
+                <div className="tpe-reg__value">
+                  {strutture.map(x => (
+                    <button key={x} type="button" aria-pressed={bozza.strutture?.includes(x)}
+                      className={clsx('tpe-reg__opt', bozza.strutture?.includes(x) && 'tpe-reg__opt--on')}
+                      onClick={() => setBozza(b => ({ ...b, strutture: toggle(b.strutture, x) }))}>
+                      <i className="fa-solid fa-hotel" aria-hidden="true" />{x}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="tpe-reg__cond-hint">
+                <i className="fa-solid fa-circle-info" aria-hidden="true" />
+                Le condizioni lasciate vuote valgono per tutte le fasce, i giorni o le strutture; quelle scelte devono valere insieme.
+              </p>
+            </div>
+          )}
+
+          <div className={clsx('tpe-reg__value', suMisura && 'tpe-reg__value--none')}>
             {(bozza.tipo === 'solo-fasce' || bozza.tipo === 'mai-fasce') && FASCE.map(f => (
               <button key={f} type="button" aria-pressed={bozza.fasce?.includes(f)}
                 className={clsx('tpe-reg__opt', `tpe-reg__opt--${f}`, bozza.fasce?.includes(f) && 'tpe-reg__opt--on')}
@@ -915,10 +1012,11 @@ function ModaleRegole({ regole, strutture, focus, onClose, onSalva, onElimina }:
           <div className="tpe-reg__preview">
             <span className={clsx('tpe-reg__ico', `tpe-reg__ico--${bozza.forza}`)}><i className={`fa-solid ${tipo.icona}`} aria-hidden="true" /></span>
             <span key={JSON.stringify(bozza)} className="tpe-reg__sentence">
-              {regolaCompleta(bozza) ? descriviRegola(bozza) : <em>Completa la regola…</em>}
+              {bozza.titolo && suMisura && <span className="tpe-reg__titolo">{bozza.titolo}</span>}
+              {regolaCompleta(bozza) ? descriviRegola(bozza) : <em>{suMisura ? 'Scegli almeno una condizione…' : 'Completa la regola…'}</em>}
               <span className={`tpe-reg__forza tpe-reg__forza--${bozza.forza}`}>{bozza.forza === 'obbligo' ? 'obbligo' : 'preferenza'}</span>
             </span>
-            {inModifica && <button type="button" className="sib-btn sib-btn--secondary" onClick={() => { setBozza(nuovaRegola(bozza.dipendenteId)); setInModifica(false) }}>Annulla modifica</button>}
+            {inModifica && <button type="button" className="sib-btn sib-btn--secondary" onClick={() => { setBozza(nuovaRegola(bozza.dipendenteId, suMisura)); setInModifica(false) }}>Annulla modifica</button>}
             <button type="button" className="sib-btn sib-btn--primary" onClick={salva}>
               <i className={`fa-solid ${inModifica ? 'fa-check' : 'fa-plus'}`} aria-hidden="true" /> {inModifica ? 'Salva regola' : 'Aggiungi regola'}
             </button>
@@ -944,7 +1042,7 @@ function ModaleRegole({ regole, strutture, focus, onClose, onSalva, onElimina }:
                 <div key={r.id} className={clsx('tpe-reg__item', !r.attiva && 'tpe-reg__item--off', bozza.id === r.id && inModifica && 'tpe-reg__item--edit')}>
                   <span className={clsx('tpe-reg__ico', `tpe-reg__ico--${r.forza}`)}><i className={`fa-solid ${TIPI_REGOLA.find(t => t.value === r.tipo)!.icona}`} aria-hidden="true" /></span>
                   <span className="tpe-reg__txt">
-                    <TruncatedText text={descriviRegola(r, false)} className="tpe-reg__frase" />
+                    <TruncatedText text={r.titolo ? `${r.titolo} · ${descriviRegola(r, false)}` : descriviRegola(r, false)} className="tpe-reg__frase" />
                     {r.nota && <TruncatedText text={r.nota} className="tpe-reg__nota" />}
                   </span>
                   <span className={`tpe-reg__forza tpe-reg__forza--${r.forza}`}>

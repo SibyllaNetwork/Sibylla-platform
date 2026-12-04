@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import Pagination from '../../../core/components/Pagination'
 import Tooltip from '../../../core/components/Tooltip'
 import {
   DIPENDENTI_HR, fmtDataHr, type RichiestaAssenza, type StatoRichiesta, type TipoAssenza,
@@ -29,6 +30,8 @@ export interface CalendarioOpzioni {
   allertaGiorno?: (iso: string) => string | null
   /** Colonna finale per dipendente (es. ferie residue). */
   colonnaFinale?: { titolo: string; tooltip?: string; valore: (dipId: number, anno: number) => React.ReactNode }
+  /** Dipendenti per pagina: oltre questo numero compare la paginazione. */
+  perPagina?: number
 }
 
 interface Props extends CalendarioOpzioni {
@@ -63,7 +66,7 @@ const diffG = (a: string, b: string) => Math.round((dataDa(b).getTime() - dataDa
 const meseDi = (iso: string) => ({ anno: Number(iso.slice(0, 4)), mese: Number(iso.slice(5, 7)) - 1 })
 
 export default function RichiesteCalendario({
-  richieste, reparto, onApri, onNuova, onAzione, onSposta, azioni, limiti, segnalaDipendente, allertaGiorno, colonnaFinale,
+  richieste, reparto, onApri, onNuova, onAzione, onSposta, azioni, limiti, segnalaDipendente, allertaGiorno, colonnaFinale, perPagina,
 }: Props) {
   const [menu, setMenu] = useState<Menu | null>(null)
   const gridRef = useRef<HTMLTableElement>(null)
@@ -172,6 +175,13 @@ export default function RichiesteCalendario({
         return { d, corsie: corsie.length ? corsie : [[]], conteggio: sue.length }
       })
   }, [richieste, reparto, primo, ultimo, n])
+
+  // Paginazione dei dipendenti (solo se richiesta e oltre la soglia).
+  const [pagina, setPagina] = useState(1)
+  useEffect(() => { setPagina(1) }, [reparto])
+  const pagine = perPagina ? Math.max(1, Math.ceil(righe.length / perPagina)) : 1
+  const paginaCorr = Math.min(pagina, pagine)
+  const righePagina = perPagina ? righe.slice((paginaCorr - 1) * perPagina, paginaCorr * perPagina) : righe
 
   const totale = righe.reduce((s, x) => s + x.conteggio, 0)
 
@@ -309,7 +319,7 @@ export default function RichiesteCalendario({
             </tr>
           </thead>
           <tbody>
-            {righe.map(({ d, corsie }) => corsie.map((corsia, i) => (
+            {righePagina.map(({ d, corsie }) => corsie.map((corsia, i) => (
               <tr key={`${d.id}-${i}`} data-dip={d.id} className={[i === corsie.length - 1 ? 'rfc__row-end' : '', drop?.dipId === d.id ? 'rfc__row--drop' : ''].filter(Boolean).join(' ') || undefined}>
                 {i === 0 && (
                   <th scope="row" rowSpan={corsie.length} className="rfc__dip">
@@ -334,6 +344,9 @@ export default function RichiesteCalendario({
           </tbody>
         </table>
       </div>
+      {pagine > 1 && (
+        <Pagination className="rfc__pagination" page={paginaCorr} totalPages={pagine} onPageChange={setPagina} />
+      )}
 
       {menu && (() => {
         const dip = DIPENDENTI_HR.find((d) => d.id === menu.dipId)
