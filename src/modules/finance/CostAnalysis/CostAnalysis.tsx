@@ -213,22 +213,42 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
   }, [conCentri, serieCentri, spente])
   const selParziale = conCentri || spente.length > 0
 
-  // ── Efficienza rispetto al budget: filtro classi ───────────────────────────
-  // Il filtro Classi di Costi per mese comanda anche questo grafico (classi con
-  // almeno una voce nella selezione); il filtro della card agisce solo qui.
-  const classiGlobali = useMemo(
-    () => FAMIGLIE_COSTO.filter((f) => f.voci.some((v) => (pesiSel[v] ?? 0) > 0)).map((f) => f.breve),
-    [pesiSel],
-  )
-  const [effSel, setEffSel] = useState<string[]>([])
-  const [effOpen, setEffOpen] = useState<string | null>(null)
-  useEffect(() => {
-    setEffSel(classiGlobali.length === FAMIGLIE_COSTO.length ? [] : classiGlobali)
-  }, [classiGlobali])
-  const famiglieEff = useMemo(
-    () => (effSel.length ? kpi.perFamiglia.filter((f) => effSel.includes(f.breve)) : kpi.perFamiglia),
-    [kpi, effSel],
-  )
+  // ── Efficienza rispetto al budget: imbuto sui centri di costo ───────────────
+  // Stessi filtri dell'imbuto di Costi per mese. Quello di Costi per mese
+  // comanda entrambe le card (la scelta si copia qui); questo agisce solo qui.
+  const [effCentri, setEffCentri] = useState<string[]>([])
+  useEffect(() => { setEffCentri(centri) }, [centri])
+  const effAllineato = effCentri.length === centri.length && effCentri.every((c) => centri.includes(c))
+  const pesiEff = useMemo<Record<string, number> | null>(() => {
+    // Allineato a Costi per mese: vale la sua selezione (anche le classi spente)
+    if (effAllineato) return selParziale ? pesiSel : null
+    if (!effCentri.length) return null
+    const nodi = new Map<string, NodoCentro>()
+    const visita = (n: NodoCentro) => { nodi.set(n.id, n); n.figli?.forEach(visita) }
+    GERARCHIA_CENTRI.forEach(visita)
+    return pesiVociDaFoglie(effCentri.flatMap((id) => (nodi.get(id) ? foglieCentro(nodi.get(id)!) : [])))
+  }, [effAllineato, selParziale, pesiSel, effCentri])
+  // Classi ricalcolate sulle sole voci scelte (peso della voce nella scelta)
+  const famiglieEff = useMemo(() => {
+    if (!pesiEff) return kpi.perFamiglia
+    return kpi.perFamiglia.map((f) => {
+      const voci = kpi.voci.filter((v) => v.famiglia === f.key && (pesiEff[v.key] ?? 0) > 0)
+      const somma = (campo: 'valore' | 'budget' | 'budgetFlex') => voci.reduce((acc, v) => acc + v[campo] * (pesiEff[v.key] ?? 0), 0)
+      const valore = somma('valore')
+      const bud = somma('budget')
+      const flex = somma('budgetFlex')
+      return {
+        ...f,
+        valore,
+        budget: bud,
+        budgetFlex: flex,
+        scostamento: valore - bud,
+        effettoVolume: flex - bud,
+        effettoEfficienza: valore - flex,
+        n: voci.length,
+      }
+    }).filter((f) => f.n > 0)
+  }, [kpi, pesiEff])
   const effParziale = famiglieEff.length < kpi.perFamiglia.length
   const effTot = useMemo(() => famiglieEff.reduce(
     (acc, f) => ({
@@ -846,17 +866,16 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
         badge={fmtEurK(effTot.efficienza)}
         actions={(
           <span className="bi-print__skip">
-            <ColFilters
-              colKey="effcls" label="classi"
-              cfg={{ options: FAMIGLIE_COSTO.map((f) => f.breve) }}
-              text={{}} multi={{ effcls: effSel }}
-              sort={null} open={effOpen} onOpen={setEffOpen}
-              onText={() => {}} onToggleSort={() => {}}
-              onToggleMulti={(_, nome) => setEffSel((v) => (v.includes(nome) ? v.filter((x) => x !== nome) : [...v, nome]))}
+            <BiTreeFilter
+              nodes={alberoFiltro}
+              selected={effCentri}
+              onChange={setEffCentri}
+              title="Centri di costo"
+              levels={4}
             />
           </span>
         )}
-        footer={`Scostamento ${effParziale ? 'delle classi scelte' : 'totale'} ${fmtEurK(effTot.scost)}: ${fmtEurK(effTot.volume)} da volumi, ${fmtEurK(effTot.efficienza)} da efficienza.`}
+        footer={`Scostamento ${pesiEff ? 'delle voci scelte' : 'totale'} ${fmtEurK(effTot.scost)}: ${fmtEurK(effTot.volume)} da volumi, ${fmtEurK(effTot.efficienza)} da efficienza.`}
       >
         <div className="ca__chart">
           <ResponsiveContainer width="100%" height="100%">
