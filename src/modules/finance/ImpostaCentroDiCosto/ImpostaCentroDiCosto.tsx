@@ -197,7 +197,7 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
 
   return (
     <div>
-      <PageHead title="Imposta centro di costo" subtitle="Crea e gestisci i centri di costo della struttura ricettiva, da 1 a 4 livelli, dal macro all'analitico" />
+      <PageHead title="Imposta centro di costo" subtitle="Crea e gestisci i centri di costo della struttura ricettiva sui quattro livelli dello standard Sibylla" />
 
       {/* Box esplicativo */}
       <div className="icc-info">
@@ -208,12 +208,15 @@ export default function ImpostaCentroDiCosto({ navigate, scheda = 'centri' }: { 
         </button>
         {infoOpen && (
           <div className="icc-info__body">
-            <p>Un <strong>centro di costo</strong> è un'area o unità della struttura a cui attribuire le spese, per capire dove vengono generati i costi e tenerli sotto controllo. I centri sono <strong>dinamici</strong>: da <strong>1 fino a 4 livelli</strong>, strutturati a radice (ogni livello è collegato al precedente e al successivo).</p>
+            <p>Il centro di costo è un'unità della struttura a cui attribuire le spese, per comprendere dove vengono generati i costi e tenerli sotto controllo.</p>
+            <p>In Sibylla lo standard si articola in quattro livelli, dal più alto al più basso:</p>
             <ul>
-              <li><StatusBadge variant="neutral">L1</StatusBadge> Natura del costo: <strong>variabili</strong> o <strong>fissi</strong>, con lo switch <strong>diretti / indiretti</strong> (i quattro quadranti della Matrice costi).</li>
-              <li><StatusBadge variant="info">L2 · L3 · L4</StatusBadge> Macro-categoria › centro di costo › voce, es. Manutenzioni › Camere › Materassi. Un ramo può fermarsi prima.</li>
-              <li><StatusBadge variant="warning">Ultimo livello</StatusBadge> È la voce di costo: le sue percentuali fra i quattro quadranti si impostano in <strong>Matrice costi</strong>.</li>
+              <li><StatusBadge variant="neutral">L1</StatusBadge> Cost behavior (fissi e variabili) e Cost allocation (diretti e indiretti): determina l'articolazione dei livelli successivi.</li>
+              <li><StatusBadge variant="info">L2</StatusBadge> Macro area</li>
+              <li><StatusBadge variant="info">L3</StatusBadge> Centro di costo</li>
+              <li><StatusBadge variant="info">L4</StatusBadge> Voce di costo</li>
             </ul>
+            <p>Attraverso la Matrice costi si definisce la percentuale di attribuzione di ogni voce ai quattro quadranti.</p>
           </div>
         )}
       </div>

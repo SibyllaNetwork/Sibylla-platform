@@ -6,7 +6,7 @@ import { SearchField } from '../../../core/components/form'
 import { toast } from '../../../core/components/Toast/useToast'
 import { useConfirmStore } from '../../../store/useConfirmStore'
 import { ripartizioneFoglia, useMatriceCostiStore } from '../../../store/useMatriceCostiStore'
-import { QUADRANTI, Quadrante, Quadranti } from '../BudgetCosti/costiModello'
+import { QUADRANTI, Quadranti } from '../BudgetCosti/costiModello'
 import {
   type Livello, type Nodo, LIBERE, MAX_LIVELLO, NOME_LIBERE, aggiungiFiglio, spostaVoci, eliminaNodo, foglie, isFoglia,
   percorsiFoglie, rinominaNodo, useListeCentriStore,
@@ -28,6 +28,18 @@ import './ListePrecompilate.sass'
 const fmtK = (v: number) => (!v ? '—' : v >= 1_000_000
   ? `${(v / 1_000_000).toLocaleString('it-IT', { maximumFractionDigits: 1 })} M€`
   : `${Math.round(v / 1000).toLocaleString('it-IT')}k €`)
+
+// ── Livello 1: Cost behavior / Cost allocation ────────────────────────────
+type Lente = 'b' | 'a'
+type Gruppo = 'v' | 'f' | 'd' | 'i'
+const NOME_LENTE: Record<Lente, string> = { b: 'Cost behavior', a: 'Cost allocation' }
+const GRUPPI: Record<Lente, [Gruppo, Gruppo]> = { b: ['v', 'f'], a: ['d', 'i'] }
+const NOME_GRUPPO: Record<Gruppo, string> = { v: 'Variabili', f: 'Fissi', d: 'Diretti', i: 'Indiretti' }
+/** Quota (%) di una voce nel gruppo: somma dei due quadranti della Matrice che lo compongono. */
+const quotaGruppo = (r: Quadranti | undefined | null, g: Gruppo) => {
+  if (!r) return 0
+  return g === 'v' ? r.vd + r.vi : g === 'f' ? r.fd + r.fi : g === 'd' ? r.vd + r.fd : r.vi + r.fi
+}
 
 function filtra(nodi: Nodo[], q: string): Nodo[] {
   if (!q) return nodi
@@ -56,10 +68,12 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
   const confirm = useConfirmStore(s => s.confirm)
 
   const [cerca, setCerca] = useState('')
-  // L1: Variabili / Fissi + switch Diretti / Indiretti = quadrante della Matrice
-  const [fv, setFv] = useState<'v' | 'f'>('v')
-  const [di, setDi] = useState<'d' | 'i'>('d')
-  const q = `${fv}${di}` as Quadrante
+  // L1 dello standard Sibylla: Cost behavior (variabili / fissi) oppure Cost
+  // allocation (diretti / indiretti); il gruppo scelto filtra i livelli sotto
+  const [lente, setLente] = useState<Lente>('b')
+  const [gr, setGr] = useState<Gruppo>('v')
+  const q = gr
+  const cambiaLente = (l: Lente) => { setLente(l); setGr(GRUPPI[l][0]) }
   // percorso aperto nei livelli reali: [L2, L3, L4]
   const [percorso, setPercorso] = useState<string[]>(['n-op', 'n-rist'])
   // elementi appena creati: restano visibili anche prima di avere una quota qui
@@ -78,7 +92,7 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
   // Albero ristretto alle voci che hanno una quota nel quadrante scelto
   const nelQuadrante = useMemo(() => {
     const walk = (n: Nodo): Nodo | null => {
-      if (isFoglia(n)) return (rip.get(n.id)?.[q] ?? 0) > 0 || recenti.has(n.id) ? n : null
+      if (isFoglia(n)) return quotaGruppo(rip.get(n.id), q) > 0 || recenti.has(n.id) ? n : null
       const figli = (n.figli ?? []).map(walk).filter(Boolean) as Nodo[]
       // un gruppo ancora vuoto resta visibile, per poterlo riempire
       const vuoto = !(n.figli ?? []).length
@@ -88,12 +102,12 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
   }, [albero, rip, q, recenti])
   const visibili = useMemo(() => filtra(nelQuadrante, cerca.trim()), [nelQuadrante, cerca])
 
-  /** Voci e importo (quota del quadrante) di un gruppo di L1. */
-  const datiGruppo = (qq: Quadrante) => {
+  /** Voci e importo (quota del gruppo) di un gruppo di L1. */
+  const datiGruppo = (qq: Gruppo) => {
     let n = 0; let imp = 0
     for (const f of percorsiFoglie(albero)) {
       const leaf = f[f.length - 1]
-      const quota = rip.get(leaf.id)?.[qq] ?? 0
+      const quota = quotaGruppo(rip.get(leaf.id), qq)
       if (quota > 0) { n++; imp += (leaf.annuo ?? 0) * quota / 100 }
     }
     return { n, imp }
@@ -129,8 +143,7 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
   const apri = (livello: Livello, id: string) => setPercorso(p => [...p.slice(0, livello - 2), id])
   const aperto = (livello: Livello, n: Nodo) => colonne.find(c => c.livello === livello + 1)?.padre?.id === n.id
   const briciole = colonne.slice(1).map(c => c.padre!).filter(Boolean)
-  const nomeGruppo = (g: 'v' | 'f') => (g === 'v' ? 'Variabili' : 'Fissi')
-  const nomeQ = `${nomeGruppo(fv)} ${di === 'd' ? 'dirette' : 'indirette'}`
+  const nomeQ = `${NOME_LENTE[lente]} · ${NOME_GRUPPO[gr]}`
   const nFoglie = useMemo(() => percorsiFoglie(albero).length, [albero])
 
   const toggleSel = (n: Nodo) => setSelected(prev => {
@@ -308,35 +321,30 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
               <span>Natura del costo</span>
             </span>
           </header>
-          {/* Switch Diretti | Indiretti: cursore che scorre, con importo e quota di ciascun lato */}
-          <div className={`icc-lp__di icc-lp__di--${di}`} role="radiogroup" aria-label="Dirette o indirette">
+          {/* Switch Cost behavior | Cost allocation: cursore che scorre */}
+          <div className={`icc-lp__di icc-lp__di--${lente === 'b' ? 'd' : 'i'}`} role="radiogroup" aria-label="Cost behavior o Cost allocation">
             <span className="icc-lp__di-thumb" aria-hidden="true" />
-            {(['d', 'i'] as const).map(x => {
-              const imp = datiGruppo(`v${x}` as Quadrante).imp + datiGruppo(`f${x}` as Quadrante).imp
-              const tot = imp + datiGruppo(`v${x === 'd' ? 'i' : 'd'}` as Quadrante).imp + datiGruppo(`f${x === 'd' ? 'i' : 'd'}` as Quadrante).imp
-              return (
-                <button key={x} type="button" role="radio" aria-checked={di === x}
-                  className={`icc-lp__di-btn ${di === x ? 'is-on' : ''}`} onClick={() => setDi(x)}>
-                  <i className={`fa-solid ${x === 'd' ? 'fa-bullseye-arrow' : 'fa-diagram-project'} icc-lp__di-ico`} aria-hidden="true" />
-                  <span className="icc-lp__di-txt">
-                    <strong>{x === 'd' ? 'Dirette' : 'Indirette'}</strong>
-                    <em>{fmtK(imp)} · {tot ? Math.round((imp / tot) * 100) : 0}%</em>
-                  </span>
-                </button>
-              )
-            })}
+            {(['b', 'a'] as const).map(x => (
+              <button key={x} type="button" role="radio" aria-checked={lente === x}
+                className={`icc-lp__di-btn ${lente === x ? 'is-on' : ''}`} onClick={() => cambiaLente(x)}>
+                <i className={`fa-solid ${x === 'b' ? 'fa-lock' : 'fa-sitemap'} icc-lp__di-ico`} aria-hidden="true" />
+                <span className="icc-lp__di-txt">
+                  <strong>{NOME_LENTE[x]}</strong>
+                  <em>{x === 'b' ? 'Fissi e variabili' : 'Diretti e indiretti'}</em>
+                </span>
+              </button>
+            ))}
           </div>
-          <ul className="icc-lp__list icc-lp__list--l1" key={di}>
-            {(['v', 'f'] as const).map(g => {
-              const qq = `${g}${di}` as Quadrante
-              const d = datiGruppo(qq)
+          <ul className="icc-lp__list icc-lp__list--l1" key={lente}>
+            {GRUPPI[lente].map(g => {
+              const d = datiGruppo(g)
               return (
-                <li key={g} className={`icc-lp__row icc-lp__row--gruppo ${fv === g ? 'icc-lp__row--open' : ''}`}>
-                  <button type="button" className={`icc-lp__gruppo icc-lp__q--${qq}`} onClick={() => setFv(g)} aria-pressed={fv === g}>
+                <li key={g} className={`icc-lp__row icc-lp__row--gruppo ${gr === g ? 'icc-lp__row--open' : ''}`}>
+                  <button type="button" className={`icc-lp__gruppo icc-lp__q--${g}`} onClick={() => setGr(g)} aria-pressed={gr === g}>
                     <span className="icc-lp__gruppo-dot" aria-hidden="true" />
                     <span className="icc-lp__gruppo-txt">
-                      <strong>{nomeGruppo(g)}</strong>
-                      <span>{QUADRANTI.find(x => x.id === qq)!.nome}</span>
+                      <strong>{NOME_GRUPPO[g]}</strong>
+                      <span>{NOME_LENTE[lente]}</span>
                     </span>
                     <span className="icc-lp__gruppo-num">
                       <strong>{fmtK(d.imp)}</strong>
@@ -350,10 +358,10 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
           </ul>
           <footer className="icc-lp__foot">
             {(() => {
-              const dd = datiGruppo(`v${di}` as Quadrante).imp + datiGruppo(`f${di}` as Quadrante).imp
-              const altro = datiGruppo(`v${di === 'd' ? 'i' : 'd'}` as Quadrante).imp + datiGruppo(`f${di === 'd' ? 'i' : 'd'}` as Quadrante).imp
-              const tot = dd + altro
-              return <>Costi {di === 'd' ? 'diretti' : 'indiretti'}: {fmtK(dd)} · {tot ? Math.round((dd / tot) * 100) : 0}% del totale</>
+              const [a, b] = GRUPPI[lente]
+              const da = datiGruppo(a).imp
+              const tot = da + datiGruppo(b).imp
+              return <>{NOME_GRUPPO[a]}: {fmtK(da)} · {tot ? Math.round((da / tot) * 100) : 0}% del totale</>
             })()}
           </footer>
         </section>
@@ -393,7 +401,7 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
                   voce={col.padre!}
                   rip={rip.get(col.padre!.id) ?? null}
                   daMatrice={!matAuto && !!matManuale[col.padre!.id]}
-                  quota={rip.get(col.padre!.id)?.[q] ?? 0}
+                  quota={quotaGruppo(rip.get(col.padre!.id), q)}
                   nomeQ={nomeQ}
                   onApriMatrice={onApriMatrice}
                 />
@@ -433,8 +441,8 @@ export default function ListePrecompilate({ selected, setSelected, onImporta, on
       />
 
       <p className="icc-lp__piede">
-        {albero.length} macro-categorie · {nFoglie} voci di costo. Il livello 1 divide i costi in variabili e fissi, diretti o indiretti;
-        una voce divisa fra più quadranti compare in ognuno con la sua quota. Le percentuali si impostano in <button type="button" className="icc-lp__link" onClick={onApriMatrice}>Matrice costi</button> e qui si leggono.
+        {albero.length} macro-categorie · {nFoglie} voci di costo. Il livello 1 è Cost behavior (variabili e fissi) o Cost allocation (diretti e indiretti);
+        una voce divisa fra più gruppi compare in ognuno con la sua quota. Le percentuali si impostano in <button type="button" className="icc-lp__link" onClick={onApriMatrice}>Matrice costi</button> e qui si leggono.
       </p>
     </div>
   )
@@ -513,7 +521,7 @@ function VociPicker({ aperto, albero, rip, q, nomeQ, onClose, onSalva, onApriMat
   aperto: { nodo: Nodo; livello: Livello } | null
   albero: Nodo[]
   rip: Map<string, Quadranti>
-  q: Quadrante
+  q: Gruppo
   nomeQ: string
   onClose: () => void
   onSalva: (nodo: Nodo, ids: string[]) => void
@@ -528,8 +536,8 @@ function VociPicker({ aperto, albero, rip, q, nomeQ, onClose, onSalva, onApriMat
   }, [aperto])
 
   const voci = useMemo(() => percorsiFoglie(albero)
-    .filter(p => (rip.get(p[p.length - 1].id)?.[q] ?? 0) > 0)
-    .map(p => ({ nodo: p[p.length - 1], dove: p.slice(0, -1).map(n => n.nome).join(' › ') || '—', quota: rip.get(p[p.length - 1].id)![q] })),
+    .filter(p => quotaGruppo(rip.get(p[p.length - 1].id), q) > 0)
+    .map(p => ({ nodo: p[p.length - 1], dove: p.slice(0, -1).map(n => n.nome).join(' › ') || '—', quota: quotaGruppo(rip.get(p[p.length - 1].id), q) })),
   [albero, rip, q])
 
   if (!aperto) return null

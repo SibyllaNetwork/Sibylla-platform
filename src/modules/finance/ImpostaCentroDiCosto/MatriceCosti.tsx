@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Modal from '../../../core/components/Modal'
 import Tooltip from '../../../core/components/Tooltip'
 import TruncatedText from '../../../core/components/TruncatedText'
@@ -12,6 +12,7 @@ import {
   type Nodo, MAX_REALE, VUOTA, aggiungiFiglio, eliminaNodo, impostaTipo, nodiPadre, percorsiFoglie, propostaFoglia,
   quotaFissa, useListeCentriStore,
 } from './listeCentri'
+import { applicaImport, leggiImport, scaricaTemplate } from './matriceExcel'
 import './MatriceCosti.sass'
 
 /**
@@ -141,6 +142,26 @@ export default function MatriceCosti() {
 
   const nManuali = Object.keys(manuale).length
 
+  // ── Template Excel e import (fase di avviamento) ──────────────────────────
+  const fileRef = useRef<HTMLInputElement>(null)
+  async function importa(file: File) {
+    try {
+      const { righe, errori } = await leggiImport(file)
+      if (!righe.length) {
+        toast.error(errori[0] ?? 'Il file non contiene voci di costo.', 'Import non riuscito')
+        return
+      }
+      const r = applicaImport(albero, righe)
+      setAlbero(r.albero)
+      if (automatica) setAutomatica(false)
+      r.ripartizioni.forEach(x => imposta(x.id, x.q))
+      const scarti = errori.length ? ` ${errori.length} righe scartate: ${errori.slice(0, 2).join('; ')}${errori.length > 2 ? '…' : ''}` : ''
+      toast.success(`${r.nuove} voci nuove, ${r.aggiornate} aggiornate, con la ripartizione del file.${scarti}`, 'Matrice importata')
+    } catch {
+      toast.error('Il file non è un Excel leggibile. Parti dal template scaricato.', 'Import non riuscito')
+    }
+  }
+
   return (
     <div className={`icc-mat ${drag ? 'icc-mat--drag' : ''}`}>
       <div className="icc-mat__bar">
@@ -149,6 +170,18 @@ export default function MatriceCosti() {
           anche nelle Liste precompilate e alimentano il Budget dei costi.
         </p>
         <div className="icc-mat__modo">
+          <button type="button" className="sib-btn sib-btn--ghost sib-btn--sm"
+            onClick={() => scaricaTemplate(voci.map(v => ({ percorso: v.percorso, annuo: v.annuo, rip: v.rip })))}>
+            <i className="fa-regular fa-file-xls" aria-hidden="true" /> Scarica template
+          </button>
+          <button type="button" className="sib-btn sib-btn--secondary sib-btn--sm" onClick={() => fileRef.current?.click()}>
+            <i className="fa-solid fa-file-import" aria-hidden="true" /> Importa Excel
+          </button>
+          <input
+            ref={fileRef} type="file" hidden
+            accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+            onChange={e => { const f = e.target.files?.[0]; if (f) importa(f); e.target.value = '' }}
+          />
           {!automatica && nManuali > 0 && (
             <button type="button" className="sib-btn sib-btn--ghost sib-btn--sm" onClick={async () => {
               if (await confirm({ title: 'Ripristinare la proposta del sistema?', message: `Le ${nManuali} ripartizioni impostate a mano andranno perse.`, confirmLabel: 'Ripristina' })) {
@@ -228,7 +261,10 @@ export default function MatriceCosti() {
 
         {/* ── Matrice 2 × 2 ──────────────────────────────────────────── */}
         <section className="icc-mat__griglia" aria-label="Matrice costi">
-          <span />
+          <span className="icc-mat__angolo">
+            <span>Cost allocation <i className="fa-solid fa-arrow-right" aria-hidden="true" /></span>
+            <span>Cost behavior <i className="fa-solid fa-arrow-down" aria-hidden="true" /></span>
+          </span>
           {COLONNE.map(c => (
             <span key={c.id} className="icc-mat__asse">
               {c.nome} <em>{pct(totCol(c.id), totale)}%</em>
