@@ -34,7 +34,7 @@ export { default as BiDataStamp } from './BiDataStamp'
 export type { BiDataStampProps } from './BiDataStamp'
 
 export { default as BiGlossaryRail } from './BiGlossaryRail'
-export type { BiGlossaryRailProps } from './BiGlossaryRail'
+export type { BiFaq, BiGlossaryRailProps } from './BiGlossaryRail'
 
 export { barEndLabel, barRightLabel, barTopLabel } from './BiBarLabel'
 

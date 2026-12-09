@@ -2,7 +2,7 @@ import React from 'react'
 import clsx from 'clsx'
 import PageHead from '../components/PageHead'
 import BiDataStamp from './BiDataStamp'
-import BiGlossaryRail from './BiGlossaryRail'
+import BiGlossaryRail, { type BiFaq } from './BiGlossaryRail'
 import './BiPage.sass'
 
 // ─── BI PAGE (guscio delle pagine BI) ───────────────────────────────────────────
@@ -27,6 +27,8 @@ export interface BiPageProps {
   subtitle?: string
   /** Chiavi del glossario presenti nella pagina (rail "Legenda" a destra). */
   glossary: string[]
+  /** Domande sui concetti della pagina («Cos'è…?»), in testa alla Legenda. */
+  faq?: BiFaq[]
   /** Momento dell'ultimo carico dati BI. */
   dataAt: Date
   onRefresh?: () => void
@@ -43,7 +45,7 @@ export interface BiPageProps {
 }
 
 export default function BiPage({
-  title, subtitle, glossary, dataAt, onRefresh, loading,
+  title, subtitle, glossary, faq, dataAt, onRefresh, loading,
   toolbar, actions, back = true, onBack, className, gridClassName, children,
 }: BiPageProps) {
   return (
@@ -66,7 +68,7 @@ export default function BiPage({
 
       <div className="bi-page__body">
         <div className={clsx('bi-page__grid', gridClassName)}>{children}</div>
-        <BiGlossaryRail keys={glossary} />
+        <BiGlossaryRail keys={glossary} faq={faq} />
       </div>
     </div>
   )

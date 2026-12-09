@@ -9,6 +9,7 @@ import { SelectField, DateRangeField } from '../../../core/components/form'
 import SuggerimentiModal from './SuggerimentiModal';
 import AnalisiDistribuzioneTO from './AnalisiDistribuzioneTO';
 import { useAccessStore } from '../../../store/useAccessStore'
+import { BiGlossaryRail, type BiFaq } from '../../../core/bi'
 import './AnalisiDistribuzione.sass'
 import { useStrutturaCorrente } from '../../../hooks/useStrutturaCorrente';
 
@@ -52,6 +53,14 @@ function HoverCard({ trigger, children, width }: { trigger: React.ReactNode; chi
     </span>
   )
 }
+
+// Legenda: i concetti economici della pagina in breve
+const FAQ_DISTRIBUZIONE: BiFaq[] = [
+  { q: "Cos'è l'elasticità della domanda (ε)?", a: 'Misura quanto cambiano le prenotazioni quando cambia il prezzo: ε = variazione % della domanda ÷ variazione % del prezzo, in valore assoluto.' },
+  { q: 'Domanda rigida (ε < 1): cosa vuol dire?', a: "Se il prezzo sale, le prenotazioni calano meno che in proporzione: alzare la tariffa fa crescere il ricavo. È il caso dell'aumento consigliato." },
+  { q: 'Domanda elastica (ε ≥ 1): cosa vuol dire?', a: 'Le prenotazioni reagiscono più del prezzo: un aumento rischia di far perdere più camere di quanto guadagni. Prima di toccare la tariffa vanno verificati i fattori esterni (eventi, meteo, mercato).' },
+  { q: 'Elasticità incerta: cosa fare?', a: 'I segnali non sono netti: conviene ragionare sulla quantità (disponibilità, restrizioni, canali) prima che sul prezzo.' },
+];
 
 type AnalisiTipo = 'aumento' | 'valutazione' | 'verifica';
 
@@ -357,7 +366,11 @@ function AnalisiDistribuzioneHotel({ navigate }: { navigate: (p: string) => void
 
   return (
     <div className="analisi">
-      <PageHead title={D.title} subtitle={D.subtitle} />
+      <PageHead
+        title={D.title}
+        subtitle={D.subtitle}
+        actions={<BiGlossaryRail orientation="horizontal" keys={['ADR', 'occupazione', 'pickup', 'OTB']} faq={FAQ_DISTRIBUZIONE} />}
+      />
 
       {/* ── Filter bar ──────────────────────────────────────────────────── */}
       <div className="analisi__filter-bar">

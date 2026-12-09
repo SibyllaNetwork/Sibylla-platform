@@ -18,6 +18,16 @@ import { buildFinance, computeBep, type FinanceData } from '../_data/financeMock
 import SimulaBepModal from './SimulaBepModal'
 import { Obiettivi, mesiScenario, simula } from './bepScenario'
 import './BreakEvenPoint.sass'
+import { BiGlossaryRail, type BiFaq } from '../../../core/bi'
+
+// Legenda: i concetti della pagina in breve
+const FAQ_BEP: BiFaq[] = [
+  { q: "Cos'è il break-even point?", a: 'È il punto di pareggio: il numero di camere da vendere perché i ricavi coprano tutti i costi, fissi e variabili. Sotto si perde, sopra si guadagna.' },
+  { q: "Cos'è Q*?", a: 'È la quantità di pareggio: Q* = costi fissi ÷ margine di contribuzione per camera. Nel grafico è la stella dove la retta dei ricavi incrocia quella dei costi totali.' },
+  { q: "Cos'è il margine di contribuzione?", a: 'È quanto resta di ogni camera venduta dopo i suoi costi variabili (ricavo per camera − costo variabile per camera): è la parte che paga i costi fissi e poi diventa utile.' },
+  { q: "Cos'è il margine di sicurezza?", a: 'È di quanto le vendite possono calare prima di arrivare al pareggio, in percentuale sulle camere vendute.' },
+  { q: "Cos'è la leva operativa?", a: 'Dice quanto si muove il margine quando si muovono i ricavi: con leva 3×, un +1% di ricavi porta circa +3% di margine. Più costi fissi = leva più alta = più rischio e più opportunità.' },
+]
 
 /** Stella a 5 punte centrata in (0,0), raggio esterno 13: il punto di pareggio Q*. */
 const STELLA = Array.from({ length: 10 }, (_, i) => {
@@ -149,7 +159,11 @@ export default function BreakEvenPoint({ navigate }: { navigate: (p: string) => 
 
   return (
     <div className="bep">
-      <PageHead title="Break-even point analysis" subtitle="Quante camere servono per coprire i costi, oggi e negli scenari simulati" />
+      <PageHead
+        title="Break-even point analysis"
+        subtitle="Quante camere servono per coprire i costi, oggi e negli scenari simulati"
+        actions={<BiGlossaryRail orientation="horizontal" keys={['costiFissi', 'costiVariabili', 'ADR', 'occupazione']} faq={FAQ_BEP} />}
+      />
 
       <div className="bep__toolbar">
         <button type="button" className="sib-btn sib-btn--primary bep__simula" onClick={() => setSimOpen(true)}>

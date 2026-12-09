@@ -44,55 +44,53 @@
     border-color: var(--color-primary)
     color: var(--color-text-negative)
 
-  // ── Pannello ────────────────────────────────────────────────────────────────
-  &__panel
-    position: absolute
-    top: 0
-    right: 36px
-    z-index: 40
-    width: min(720px, 62vw)
-    max-height: 100%
+  // ── Linguetta orizzontale (nella testata, accanto alle azioni) ─────────────
+  &--horizontal &__tab
+    flex-direction: row
+    width: auto
+    height: 34px
+    padding: 0 12px
+    gap: 6px
+    font-size: 12px
+
+  &--horizontal &__tab-lbl
+    writing-mode: horizontal-tb
+    letter-spacing: normal
+
+  // ── Corpo della legenda (al centro della pagina, nella modale) ────────────
+  &__body
     display: flex
     flex-direction: column
+    gap: 16px
+    padding: 4px 24px 20px
+    max-height: 76vh
+    overflow-y: auto
+
+  // Domande e risposte sui concetti della pagina
+  &__faq
+    display: grid
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr))
+    gap: 12px
+    margin: 0
+
+  &__faq-row
     padding: 12px 14px
     border: 1px solid var(--color-border)
     border-radius: var(--radius-lg)
-    background: var(--color-surface)
-    box-shadow: var(--shadow-lg)
-    animation: bi-gloss-in 180ms ease both
+    background: linear-gradient(180deg, color-mix(in srgb, var(--chart-1) 8%, transparent), transparent)
 
-    &[hidden]
-      display: none
+    dt
+      margin-bottom: 4px
+      font-family: var(--font-heading)
+      font-size: 13px
+      font-weight: 600
+      color: var(--color-primary)
 
-  &__head
-    display: flex
-    align-items: center
-    justify-content: space-between
-    gap: 10px
-    flex: none
-    margin-bottom: 8px
-
-  &__title
-    font-family: var(--font-heading)
-    font-size: 13px
-    font-weight: 600
-    color: var(--color-primary)
-
-  &__close
-    display: inline-flex
-    align-items: center
-    justify-content: center
-    width: 24px
-    height: 24px
-    border: 0
-    border-radius: var(--radius-sm)
-    background: none
-    color: var(--color-primary)
-    cursor: pointer
-    font-size: 14px
-
-    &:hover
-      background: var(--color-primary-100)
+    dd
+      margin: 0
+      font-size: 13px
+      line-height: 1.5
+      color: var(--color-text-active)
 
   // Il pannello è l'unico punto in cui si ammette uno scroll interno, e solo
   // quando le voci superano l'altezza disponibile: la pagina resta ferma.
@@ -136,14 +134,7 @@
     tbody tr:last-child td
       border-bottom: 0
 
-@keyframes bi-gloss-in
-  from
-    opacity: 0
-    transform: translateX(6px)
-  to
-    opacity: 1
-    transform: none
-
-@media (prefers-reduced-motion: reduce)
-  .bi-gloss__panel
-    animation: none
+// Legenda al centro della pagina: più larga della taglia xl (2 classi)
+.modal__box.bi-gloss-box
+  width: min(1000px, 94vw)
+  max-width: none

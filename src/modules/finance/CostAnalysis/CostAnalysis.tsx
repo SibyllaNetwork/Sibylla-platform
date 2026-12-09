@@ -358,7 +358,12 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
     <BiPage
       title="Cost analysis"
       subtitle={`Costi ${data.anno}: per natura della spesa, per camera occupata e contro il budget`}
-      glossary={['costiFissi', 'costiVariabili', 'incidenzaPersonale', 'foodCost', 'costoPerCamera', 'scostamento', 'GOP', 'TY', 'LY', 'delta']}
+      faq={[
+        { q: "Cos'è Cost behavior?", a: 'Divide i costi secondo come si comportano: fissi (restano uguali anche con meno camere vendute) e variabili (crescono e calano con le camere e i ricavi).' },
+        { q: "Cos'è Cost allocation?", a: "Divide i costi secondo a chi si attribuiscono: diretti (li genera un reparto, es. personale ai piani) e indiretti (dell'intera struttura, es. amministrazione, affitti)." },
+        { q: 'CostPOR e CostPAR: che differenza c\'è?', a: 'CostPOR è il costo per camera occupata (quanto costa servire una camera venduta); CostPAR è il costo per camera disponibile (pesa anche le camere rimaste vuote).' },
+      ]}
+      glossary={['costBehavior', 'costAllocation', 'costiFissi', 'costiVariabili', 'incidenzaPersonale', 'foodCost', 'costoPerCamera', 'scostamento', 'GOP', 'TY', 'LY', 'delta']}
       dataAt={data.aggiornatoAl}
       loading={loading}
       onRefresh={() => setRemoto(null)}

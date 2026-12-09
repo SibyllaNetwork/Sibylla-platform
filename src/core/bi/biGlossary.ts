@@ -119,6 +119,16 @@ export const BI_GLOSSARY: Record<string, BiGlossaryEntry> = {
     description: 'Gross Operating Profit Per Available Room — margine per camera disponibile',
     formula: 'GOP diviso il numero delle camere disponibili nel periodo',
   },
+  costBehavior: {
+    term: 'Cost behavior',
+    description: 'Come si comporta il costo al variare dei volumi: fisso (resta uguale) o variabile (segue camere e ricavi). È uno dei due modi del livello 1 dei centri di costo.',
+    formula: 'Quota fissa + quota variabile = 100% della voce (Matrice costi)',
+  },
+  costAllocation: {
+    term: 'Cost allocation',
+    description: "A chi si attribuisce il costo: diretto (a un reparto che lo genera) o indiretto (indistribuito, ripartito sull'intera struttura). È l'altro modo del livello 1.",
+    formula: 'Quota diretta + quota indiretta = 100% della voce (Matrice costi)',
+  },
   costiFissi: {
     term: 'Costi fissi',
     description: 'Costi che non si muovono con le camere occupate',

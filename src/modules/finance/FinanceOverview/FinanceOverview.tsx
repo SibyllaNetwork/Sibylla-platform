@@ -215,7 +215,7 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
     <BiPage
       title="Finance overview"
       subtitle={`Conto economico ${data.anno}: ricavi, costi, margine per reparto e struttura dei costi`}
-      glossary={['MOL', 'GOPPAR', 'TRevPAR', 'TY', 'LY', 'delta', 'ADR', 'RevPAR', 'occupazione']}
+      glossary={['MOL', 'costBehavior', 'costAllocation', 'GOPPAR', 'TRevPAR', 'TY', 'LY', 'delta', 'ADR', 'RevPAR', 'occupazione']}
       dataAt={data.aggiornatoAl}
       loading={loading}
       onRefresh={() => setRemoto(null)}
