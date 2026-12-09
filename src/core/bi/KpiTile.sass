@@ -184,6 +184,16 @@
     circle
       fill: var(--kpi-c, var(--chart-1))
 
+  &__split-cursor
+    stroke: var(--color-border)
+    stroke-width: 1
+    stroke-dasharray: 2 2
+
+  // Mese letto sulla curva, al posto della quota
+  &__split-mese
+    font-weight: 700
+    color: var(--color-text)
+
   &__split-share
     font-weight: 700
     color: var(--kpi-c, var(--chart-1))
@@ -255,6 +265,8 @@
   // Nessun bordo né sfondo, nemmeno al passaggio del mouse: sui riquadri
   // cliccabili si accende solo la destinazione («Sales overview →»).
   // Doppia classe: vince sulla variante con la curva di sfondo.
+  // Linea verticale sottile fra una card e l'altra (come i separatori di
+  // colonna): la fascia resta una striscia unica, ogni blocco ha il suo confine
   &.kpi-tile--bare
     border-color: transparent
     background: transparent
@@ -263,6 +275,18 @@
     &:hover
       border-color: transparent
       box-shadow: none
+
+  // Il riquadro taglia ciò che sborda: la linea sta sul suo bordo sinistro
+  &.kpi-tile--bare + &.kpi-tile--bare::before
+    content: ''
+    position: absolute
+    z-index: 2
+    top: 10px
+    bottom: 10px
+    left: 0
+    width: 1px
+    background: var(--color-border)
+    pointer-events: none
 
   &.kpi-tile--bare.kpi-tile--link
     &:hover .kpi-tile__go,

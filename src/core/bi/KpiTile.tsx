@@ -22,20 +22,40 @@ export interface KpiSplitPart {
   share?: string
   /** Andamento mese per mese di questo valore: curva piccola sotto l'importo. */
   spark?: number[]
+  /** Formato del valore del mese letto passando sulla curva. */
+  sparkFormat?: (n: number) => string
 }
 
-/** Curva piccola di un valore del riquadro diviso (una per parte), col punto sull'ultimo mese. */
-function SplitSpark({ data }: { data: number[] }) {
+/**
+ * Curva piccola di un valore del riquadro diviso (una per parte), col punto
+ * sull'ultimo mese. Passando il mouse riporta l'indice del mese sotto il
+ * cursore (come la curva di sfondo delle altre card) e lo segna col punto.
+ */
+function SplitSpark({ data, attivo, onPunto }: {
+  data: number[]
+  attivo: number | null
+  onPunto: (i: number | null) => void
+}) {
   if (data.length < 2) return null
   const min = Math.min(...data)
   const max = Math.max(...data)
   const y = (v: number) => (max === min ? 12 : 21 - ((v - min) / (max - min)) * 18)
   const x = (i: number) => (i / (data.length - 1)) * 100
   const punti = data.map((v, i) => `${x(i).toFixed(2)},${y(v).toFixed(2)}`).join(' ')
+  const i = attivo ?? data.length - 1
+  const muovi = (e: React.MouseEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const f = r.width ? (e.clientX - r.left) / r.width : 1
+    onPunto(Math.max(0, Math.min(data.length - 1, Math.round(f * (data.length - 1)))))
+  }
   return (
-    <svg className="kpi-tile__split-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
+    <svg
+      className="kpi-tile__split-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"
+      onMouseMove={muovi} onMouseLeave={() => onPunto(null)}
+    >
+      {attivo !== null && <line className="kpi-tile__split-cursor" x1={x(i)} x2={x(i)} y1="0" y2="24" vectorEffect="non-scaling-stroke" />}
       <polyline points={punti} vectorEffect="non-scaling-stroke" />
-      <circle cx={x(data.length - 1)} cy={y(data[data.length - 1])} r="2.2" />
+      <circle cx={x(i)} cy={y(data[i])} r="2.2" />
     </svg>
   )
 }
@@ -97,6 +117,8 @@ export default function KpiTile({
   // Punto della curva sotto il mouse (variante di sfondo): il riquadro ne
   // mostra il valore al posto del totale, finché il mouse resta sulla curva.
   const [attivo, setAttivo] = React.useState<number | null>(null)
+  // Riquadro diviso: parte e mese sotto il mouse sulla curva piccola
+  const [splitAttivo, setSplitAttivo] = React.useState<{ parte: number; i: number } | null>(null)
   const puntoAttivo = attivo !== null && spark && spark[attivo] !== undefined ? attivo : null
   const color = seriesColor(slot)
 
@@ -171,16 +193,28 @@ export default function KpiTile({
         <div className="kpi-tile__figures">
           {split && puntoAttivo === null ? (
             <span className="kpi-tile__split">
-              {split.map((p) => (
-                <span className="kpi-tile__split-part" key={p.label}>
-                  <span className="kpi-tile__split-lbl">
-                    {p.label}
-                    {p.share && <span className="kpi-tile__split-share">{p.share}</span>}
+              {split.map((p, n) => {
+                const mese = splitAttivo?.parte === n && p.spark ? splitAttivo.i : null
+                return (
+                  <span className="kpi-tile__split-part" key={p.label}>
+                    <span className="kpi-tile__split-lbl">
+                      {p.label}
+                      {mese !== null ? (
+                        <span className="kpi-tile__split-mese">{sparkLabels?.[mese] ?? ''}</span>
+                      ) : p.share && <span className="kpi-tile__split-share">{p.share}</span>}
+                    </span>
+                    <span className="kpi-tile__split-val">
+                      {mese !== null && p.spark ? (p.sparkFormat ?? format)(p.spark[mese]) : p.value}
+                    </span>
+                    {p.spark && (
+                      <SplitSpark
+                        data={p.spark} attivo={mese}
+                        onPunto={(i) => setSplitAttivo(i === null ? null : { parte: n, i })}
+                      />
+                    )}
                   </span>
-                  <span className="kpi-tile__split-val">{p.value}</span>
-                  {p.spark && <SplitSpark data={p.spark} />}
-                </span>
-              ))}
+                )
+              })}
             </span>
           ) : (
             <span className="kpi-tile__val">
