@@ -36,6 +36,7 @@ function SplitSpark({ data, attivo, onPunto }: {
   attivo: number | null
   onPunto: (i: number | null) => void
 }) {
+  const gid = React.useId().replace(/:/g, '')
   if (data.length < 2) return null
   const min = Math.min(...data)
   const max = Math.max(...data)
@@ -53,6 +54,14 @@ function SplitSpark({ data, attivo, onPunto }: {
       className="kpi-tile__split-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"
       onMouseMove={muovi} onMouseLeave={() => onPunto(null)}
     >
+      {/* Sfumatura sotto la curva, come la curva di sfondo delle altre card */}
+      <defs>
+        <linearGradient id={`kss-${gid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" className="kpi-tile__split-stop-a" />
+          <stop offset="100%" className="kpi-tile__split-stop-b" />
+        </linearGradient>
+      </defs>
+      <polygon className="kpi-tile__split-area" points={`0,24 ${punti} 100,24`} fill={`url(#kss-${gid})`} />
       {attivo !== null && <line className="kpi-tile__split-cursor" x1={x(i)} x2={x(i)} y1="0" y2="24" vectorEffect="non-scaling-stroke" />}
       <polyline points={punti} vectorEffect="non-scaling-stroke" />
       <circle cx={x(i)} cy={y(data[i])} r="2.2" />
