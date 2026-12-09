@@ -2,6 +2,10 @@
 @use '../../../../styles/tokens' as *
 
 .bdg-ric
+  // Container query: sotto ~1130px di larghezza utile la tabella si compatta
+  // (colonna Mese stretta, voci abbreviate col tooltip) per non scorrere in orizzontale
+  container-type: inline-size
+
   &__bar
     display: flex
     align-items: flex-end
@@ -144,6 +148,104 @@
   &__tot td.bdg-ric__imp-collapsed
     background: $white !important
     border-top-color: transparent !important
+
+  // ── Mese espandibile: baffetto + calendario; dettaglio come Budget complessivo ─
+  // La colonna Mese ospita anche i nomi delle voci del dettaglio (troncati con
+  // tooltip): larghezza fissa, così aprire un mese non sposta le colonne.
+  &__mese-th
+    width: 172px
+    min-width: 172px
+    max-width: 172px
+
+  &__mese-wrap
+    display: inline-flex
+    align-items: center
+    gap: 10px
+
+  &__baffo
+    flex: none
+    display: inline-flex
+    align-items: center
+    justify-content: center
+    width: 22px
+    height: 22px
+    padding: 0
+    border: 1px solid $primary-200
+    border-radius: 6px
+    background: $white
+    color: $primary
+    font-size: 10px
+    cursor: pointer
+    transition: background .15s ease, color .15s ease
+
+    &:hover
+      background: $primary
+      color: #fff
+      border-color: $primary
+
+    &[aria-expanded="true"]
+      background: $primary-50
+
+  &__voce
+    display: flex
+    align-items: center
+    gap: 8px
+    min-width: 0
+
+  &__voce-txt
+    display: block
+    min-width: 0
+    max-width: 136px
+    text-align: left
+
+  &__lbl
+    display: flex
+    min-width: 0
+
+    &--breve
+      display: none
+
+  &__voce--l3
+    padding-left: 30px
+
+  // Righe del dettaglio: etichetta a sinistra, sfondo appena tinto per
+  // distinguerle dai mesi
+  &__table td.bdg-ric__mese-cell
+    max-width: 172px
+
+  &__row--grp td, &__row--dett td, &__row--link td
+    background: var(--color-surface)
+
+  &__row--grp td.bdg-ric__mese-cell, &__row--dett td.bdg-ric__mese-cell
+    text-align: left !important
+    padding: 4px 6px 4px 14px !important
+
+  &__row--grp td
+    font-weight: 600
+
+  &__row--dett td
+    color: $text-inactive
+
+  &__table td.bdg-ric__link-cell
+    text-align: left !important
+    padding: 2px 6px 8px 44px !important
+
+  &__link
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    padding: 0
+    border: 0
+    background: none
+    font: inherit
+    font-size: 12px
+    font-weight: 600
+    color: $primary
+    cursor: pointer
+
+    &:hover
+      text-decoration: underline
+      text-underline-offset: 3px
 
   // ── Badge calendario del mese (anno in alto, mese sotto) ─────────────────────
   // Badge più basso (stretto in altezza); spaziatura in `&__table td.…mese-cell`.
@@ -337,6 +439,57 @@
 
     &:hover
       color: $text-active
+
+
+  // ── Tabella compatta (container query sulla pagina) ──────────────────────
+  @container (max-width: 1130px)
+    &__mese-th
+      width: 67px
+      min-width: 67px
+      max-width: 67px
+
+    &__table td.bdg-ric__mese-cell
+      max-width: 67px
+
+    &__table th, &__table td
+      padding-left: 3px !important
+      padding-right: 3px !important
+
+    &__mese-wrap
+      gap: 4px
+
+    &__baffo
+      width: 16px
+      height: 16px
+      font-size: 8px
+      border-radius: 4px
+
+    &__voce
+      gap: 4px
+
+    &__voce--l3
+      padding-left: 6px
+
+    &__voce-txt
+      max-width: 43px
+
+    &__voce--l3 .bdg-ric__voce-txt
+      max-width: 56px
+
+    // intestazioni su una riga ma un filo più piccole: la tabella ci sta senza scorrere
+    &__leader th
+      font-size: 10px
+
+    &__lbl--full
+      display: none
+    &__lbl--breve
+      display: flex
+
+    &__row--grp td.bdg-ric__mese-cell, &__row--dett td.bdg-ric__mese-cell
+      padding: 4px 3px !important
+
+    &__table td.bdg-ric__link-cell
+      padding: 2px 3px 8px 10px !important
 
 
 // ─── ANIMAZIONI ─────────────────────────────────────────────────────────────

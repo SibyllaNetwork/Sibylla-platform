@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react'
 import PageHead from '../../../../core/components/PageHead'
 import Tooltip from '../../../../core/components/Tooltip'
+import TruncatedText from '../../../../core/components/TruncatedText'
 import { SelectField } from '../../../../core/components/form'
 import { exportTableToXls, exportElementToPdf } from '../../booking/GrigliaDisponibilita/exportGriglia'
 import './BudgetRicavi.sass'
@@ -38,6 +39,51 @@ const SEGMENTI  = ['Tutti i segmenti', 'B2C', 'B2B', 'Corporate', 'Gruppi', 'Com
 const ANNI      = ['2026', '2025', '2024']
 const INIT_DRN  = [2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1]
 
+// Dettaglio del mese (come nel Budget complessivo): ricavi delle vendite per
+// segmento e ricavi e proventi diversi per servizio extra. Complimentary =
+// camere omaggio: notti sì, ricavo no.
+const SEG_DETT = [
+  { id: 'b2c', nome: 'B2C', breve: 'B2C', rn: 0.32, rev: 0.34 },
+  { id: 'b2b', nome: 'B2B', breve: 'B2B', rn: 0.24, rev: 0.24 },
+  { id: 'corp', nome: 'Corporate', breve: 'Corp.', rn: 0.17, rev: 0.18 },
+  { id: 'grp', nome: 'Gruppi', breve: 'Gruppi', rn: 0.23, rev: 0.24 },
+  { id: 'comp', nome: 'Complimentary', breve: 'Compl.', rn: 0.04, rev: 0 },
+]
+const SERVIZI = [
+  { id: 'spa', nome: 'SPA e benessere', breve: 'SPA', quota: 0.3 },
+  { id: 'tra', nome: 'Transfer e navette', breve: 'Transfer', quota: 0.18 },
+  { id: 'esc', nome: 'Escursioni ed esperienze', breve: 'Escursioni', quota: 0.2 },
+  { id: 'par', nome: 'Parcheggio e garage', breve: 'Garage', quota: 0.14 },
+  { id: 'lco', nome: 'Early check-in e late check-out', breve: 'Early/late', quota: 0.1 },
+  { id: 'nol', nome: 'Noleggi (bici, auto)', breve: 'Noleggi', quota: 0.08 },
+]
+/** Peso dei proventi diversi sui ricavi camere. */
+const QUOTA_PROVENTI = 0.07
+
+/** Oscillazione deterministica (±ampiezza) per dare un po' di varietà ai mesi. */
+const oscilla = (seme: number, ampiezza: number) => 1 + Math.sin(seme * 12.9898) * ampiezza
+
+/** Quote del mese normalizzate a 1. */
+function quote(base: number[], seme: number): number[] {
+  const q = base.map((b, k) => b * oscilla(seme * 7 + k, 0.12))
+  const t = q.reduce((a, b) => a + b, 0)
+  return q.map((x) => (t ? x / t : 0))
+}
+
+/** Ripartisce un intero sulle quote col metodo dei resti maggiori (la somma torna). */
+function ripartisciInt(n: number, q: number[]): number[] {
+  const grezzi = q.map((x) => x * n)
+  const out = grezzi.map(Math.floor)
+  let resto = n - out.reduce((a, b) => a + b, 0)
+  const ordine = grezzi.map((g, k) => [g - Math.floor(g), k] as const).sort((a, b) => b[0] - a[0])
+  for (let j = 0; resto > 0 && j < ordine.length; j++, resto--) out[ordine[j][1]]++
+  return out
+}
+
+interface Val { rn?: number; adr?: number; rev: number }
+const val = (rn: number, rev: number): Val => ({ rn, rev, adr: rn ? rev / rn : 0 })
+const soloRev = (rev: number): Val => ({ rev })
+
 const eur = (n: number) => `${n.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
 const round = (n: number) => Math.round(n)
 
@@ -48,6 +94,16 @@ function pct(curr: number, base: number): { text: string; cls: string } {
   const v = ((curr - base) / base) * 100
   const text = `${v >= 0 ? '+' : ''}${v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
   return { text, cls: v >= 0 ? 'bdg-ric__delta--up' : 'bdg-ric__delta--down' }
+}
+
+/** Nome della voce: intero, oppure abbreviato (col tooltip) quando la tabella è stretta. */
+function Etichetta({ nome, breve }: { nome: string; breve: string }) {
+  return (
+    <>
+      <span className="bdg-ric__lbl bdg-ric__lbl--full"><TruncatedText text={nome} className="bdg-ric__voce-txt" /></span>
+      <span className="bdg-ric__lbl bdg-ric__lbl--breve"><TruncatedText text={breve} full={nome} className="bdg-ric__voce-txt" /></span>
+    </>
+  )
 }
 
 export default function BudgetRicavi({ navigate }: { navigate: (p: string) => void }) {
@@ -66,6 +122,12 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
   const [impOpen, setImpOpen] = useState(true)
   // Toast "Suggerimento budget" (toggle dall'icona dorata in toolbar)
   const [showSugg, setShowSugg] = useState(true)
+  // Mesi aperti sul dettaglio (chiusi di default); dentro, i gruppi sono aperti
+  // e si chiudono dal loro baffetto.
+  const [mesiAperti, setMesiAperti] = useState<number[]>([])
+  const [gruppiChiusi, setGruppiChiusi] = useState<string[]>([])
+  const alterna = <T,>(set: React.Dispatch<React.SetStateAction<T[]>>, x: T) =>
+    set((p) => (p.includes(x) ? p.filter((y) => y !== x) : [...p, x]))
 
   // Mesi già trascorsi: valori fissi (non editabili) e sbiaditi
   const now = new Date()
@@ -218,19 +280,34 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
-              <tr key={r.mese} className={isPast(i) ? 'bdg-ric__row--past' : ''}>
-                <td className="bdg-ric__mese-cell">
-                  <span className={'bdg-ric__cal' + (isPast(i) ? ' bdg-ric__cal--past' : '')} aria-label={`${r.mese} ${anno}`}>
-                    <span className="bdg-ric__cal-head">{anno}</span>
-                    <span className="bdg-ric__cal-day">{r.mese}</span>
-                  </span>
-                </td>
-                <td className="bdg-ric__c-prec bdg-ric__gsep">{r.precRN} Notti</td>
-                <td className="bdg-ric__c-prec">{eur(r.precADR)}</td>
-                <td className="bdg-ric__c-prec">{eur(r.precRev)}</td>
-                {impOpen ? (
-                  isPast(i) ? (
+            {(() => {
+              // Righe del corpo in una lista piatta: con "Imposta budget" chiusa
+              // la striscia bianca è una sola cella con rowSpan su tutte.
+              type Riga = {
+                key: string; cls: string; past: boolean; label: React.ReactNode
+                prec: Val; bdg: Val; corr: Val; imp?: React.ReactNode; link?: React.ReactNode
+              }
+              const righe: Riga[] = []
+              rows.forEach((r, i) => {
+                const past = isPast(i)
+                const aperto = mesiAperti.includes(i)
+                righe.push({
+                  key: r.mese, cls: 'bdg-ric__row--mese', past,
+                  label: (
+                    <span className="bdg-ric__mese-wrap">
+                      <Tooltip text={aperto ? 'Chiudi il dettaglio' : 'Apri il dettaglio'}>
+                        <button type="button" className="bdg-ric__baffo" aria-expanded={aperto} aria-label={`${r.mese} ${anno}: dettaglio`} onClick={() => alterna(setMesiAperti, i)}>
+                          <i className={`fa-solid fa-chevron-${aperto ? 'up' : 'down'}`} aria-hidden="true" />
+                        </button>
+                      </Tooltip>
+                      <span className={'bdg-ric__cal' + (past ? ' bdg-ric__cal--past' : '')} aria-label={`${r.mese} ${anno}`}>
+                        <span className="bdg-ric__cal-head">{anno}</span>
+                        <span className="bdg-ric__cal-day">{r.mese}</span>
+                      </span>
+                    </span>
+                  ),
+                  prec: val(r.precRN, r.precRev), bdg: val(r.prevRN, r.prevRev), corr: val(r.corrRN, r.corrRev),
+                  imp: past ? (
                     <>
                       <td className="bdg-ric__imp-cell bdg-ric__imp-past bdg-ric__gsep">{dRN[i]}</td>
                       <td className="bdg-ric__imp-cell bdg-ric__imp-past">{dADR[i].toLocaleString('it-IT', { minimumFractionDigits: 2 })}</td>
@@ -244,23 +321,96 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
                         <input type="number" min={0} step={0.01} className="sib-input bdg-ric__imp-input" value={dADR[i]} onChange={(e) => setD(setDADR, i, e.target.value)} />
                       </td>
                     </>
+                  ),
+                })
+                if (!aperto) return
+
+                // Quote del mese: precedente e budget con le stesse, corrente con le proprie
+                const qRnP = quote(SEG_DETT.map((g) => g.rn), i + 1)
+                const qRevP = quote(SEG_DETT.map((g) => g.rev), i + 1)
+                const qRnC = quote(SEG_DETT.map((g) => g.rn), i + 31)
+                const qRevC = quote(SEG_DETT.map((g) => g.rev), i + 31)
+                const rnP = ripartisciInt(r.precRN, qRnP)
+                const rnB = ripartisciInt(r.prevRN, qRnP)
+                const rnC = ripartisciInt(r.corrRN, qRnC)
+                const qSrv = quote(SERVIZI.map((x) => x.quota), i + 61)
+                const provP = r.precRev * QUOTA_PROVENTI * oscilla(i + 5, 0.15)
+                const provB = r.prevRev * QUOTA_PROVENTI * oscilla(i + 5, 0.15)
+                const provC = r.corrRev * QUOTA_PROVENTI * oscilla(i + 9, 0.15)
+
+                const gruppo = (id: string, nome: string, breve: string, prec: Val, bdg: Val, corr: Val, figli: Riga[], link?: React.ReactNode) => {
+                  const k = `${i}-${id}`
+                  const chiuso = gruppiChiusi.includes(k)
+                  righe.push({
+                    key: k, cls: 'bdg-ric__row--grp', past, prec, bdg, corr,
+                    label: (
+                      <span className="bdg-ric__voce">
+                        <Tooltip text={chiuso ? 'Mostra le voci' : 'Chiudi le voci'}>
+                          <button type="button" className="bdg-ric__baffo bdg-ric__baffo--grp" aria-expanded={!chiuso} aria-label={`${nome}: ${chiuso ? 'mostra' : 'chiudi'} le voci`} onClick={() => alterna(setGruppiChiusi, k)}>
+                            <i className={`fa-solid fa-chevron-${chiuso ? 'down' : 'up'}`} aria-hidden="true" />
+                          </button>
+                        </Tooltip>
+                        <Etichetta nome={nome} breve={breve} />
+                      </span>
+                    ),
+                  })
+                  if (chiuso) return
+                  righe.push(...figli)
+                  if (link) righe.push({ key: `${k}-link`, cls: 'bdg-ric__row--link', past, label: null, prec: soloRev(0), bdg: soloRev(0), corr: soloRev(0), link })
+                }
+                const voce = (id: string, nome: string, breve: string, prec: Val, bdg: Val, corr: Val): Riga => ({
+                  key: `${i}-${id}`, cls: 'bdg-ric__row--dett', past, prec, bdg, corr,
+                  label: <span className="bdg-ric__voce bdg-ric__voce--l3"><Etichetta nome={nome} breve={breve} /></span>,
+                })
+
+                gruppo('vendite', 'Ricavi delle vendite e delle prestazioni', 'Vendite',
+                  val(r.precRN, r.precRev), val(r.prevRN, r.prevRev), val(r.corrRN, r.corrRev),
+                  SEG_DETT.map((g, k) => voce(g.id, g.nome, g.breve, val(rnP[k], r.precRev * qRevP[k]), val(rnB[k], r.prevRev * qRevP[k]), val(rnC[k], r.corrRev * qRevC[k]))))
+                gruppo('proventi', 'Ricavi e proventi diversi', 'Diversi', soloRev(provP), soloRev(provB), soloRev(provC),
+                  SERVIZI.map((x, k) => voce(x.id, x.nome, x.breve, soloRev(provP * qSrv[k]), soloRev(provB * qSrv[k]), soloRev(provC * qSrv[k]))),
+                  <button type="button" className="bdg-ric__link" onClick={() => navigate('i-miei-servizi')}>
+                    Gestione dei servizi <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+                  </button>)
+              })
+
+              const notti = (v: Val) => (v.rn === undefined ? '—' : `${v.rn} Notti`)
+              const adr = (v: Val) => (v.adr === undefined ? '—' : eur(v.adr))
+              const dVal = (a?: number, b?: number) => (a === undefined || b === undefined ? <span className="bdg-ric__delta bdg-ric__delta--zero">—</span> : <Delta d={pct(a, b)} />)
+
+              return righe.map((g, n) => {
+                const cls = `${g.cls}${g.past ? ' bdg-ric__row--past' : ''}`
+                const imp = impOpen
+                  ? (g.imp ?? <><td className="bdg-ric__imp-cell bdg-ric__gsep" /><td className="bdg-ric__imp-cell" /></>)
+                  : n === 0 && <td rowSpan={righe.length} className="bdg-ric__imp-collapsed bdg-ric__gsep" />
+                if (g.link) {
+                  return (
+                    <tr key={g.key} className={cls}>
+                      <td colSpan={4} className="bdg-ric__link-cell">{g.link}</td>
+                      {imp}
+                      <td colSpan={9} className="bdg-ric__gsep" />
+                    </tr>
                   )
-                ) : (
-                  /* Una sola cella per tutto il corpo: la colonna chiusa è uno
-                     spazio bianco continuo, non una fila di celle vuote. */
-                  i === 0 && <td rowSpan={rows.length} className="bdg-ric__imp-collapsed bdg-ric__gsep" />
-                )}
-                <td className="bdg-ric__c-bdg bdg-ric__gsep">{r.prevRN} Notti</td>
-                <td className="bdg-ric__c-bdg">{eur(r.prevADR)}</td>
-                <td className="bdg-ric__c-bdg">{eur(r.prevRev)}</td>
-                <td className="bdg-ric__corr bdg-ric__gsep">{r.corrRN} Notti</td>
-                <td className="bdg-ric__corr"><Delta d={pct(r.corrRN, r.prevRN)} /></td>
-                <td className="bdg-ric__corr">{eur(r.corrADR)}</td>
-                <td className="bdg-ric__corr"><Delta d={pct(r.corrADR, r.prevADR)} /></td>
-                <td className="bdg-ric__corr">{eur(r.corrRev)}</td>
-                <td className="bdg-ric__corr"><Delta d={pct(r.corrRev, r.prevRev)} /></td>
-              </tr>
-            ))}
+                }
+                return (
+                  <tr key={g.key} className={cls}>
+                    <td className="bdg-ric__mese-cell">{g.label}</td>
+                    <td className="bdg-ric__c-prec bdg-ric__gsep">{notti(g.prec)}</td>
+                    <td className="bdg-ric__c-prec">{adr(g.prec)}</td>
+                    <td className="bdg-ric__c-prec">{eur(g.prec.rev)}</td>
+                    {imp}
+                    <td className="bdg-ric__c-bdg bdg-ric__gsep">{notti(g.bdg)}</td>
+                    <td className="bdg-ric__c-bdg">{adr(g.bdg)}</td>
+                    <td className="bdg-ric__c-bdg">{eur(g.bdg.rev)}</td>
+                    <td className="bdg-ric__corr bdg-ric__gsep">{notti(g.corr)}</td>
+                    <td className="bdg-ric__corr">{dVal(g.corr.rn, g.bdg.rn)}</td>
+                    <td className="bdg-ric__corr">{adr(g.corr)}</td>
+                    <td className="bdg-ric__corr">{dVal(g.corr.adr, g.bdg.adr)}</td>
+                    <td className="bdg-ric__corr">{eur(g.corr.rev)}</td>
+                    <td className="bdg-ric__corr"><Delta d={pct(g.corr.rev, g.bdg.rev)} /></td>
+                  </tr>
+                )
+              })
+            })()}
           </tbody>
           <tfoot>
             <tr className="bdg-ric__tot">
