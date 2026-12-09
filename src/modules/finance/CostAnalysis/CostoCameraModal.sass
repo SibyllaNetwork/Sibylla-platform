@@ -20,47 +20,13 @@
     align-items: flex-end
     gap: 10px 28px
 
-  &__livello
-    width: 240px
-
-  // Filtro strutture: etichetta standard + riquadro alto quanto i campi
-  &__str
-    display: flex
-    flex-direction: column
-    gap: 4px
-
-  &__str-lbl
-    font-family: var(--font-heading)
-    font-size: 12px
-    font-weight: 600
-    color: var(--color-primary)
-
-  &__str-box
-    display: flex
-    align-items: center
-    justify-content: space-between
-    gap: 6px
-    width: 210px
-    height: 34px
-    padding: 0 6px 0 12px
-    border: 1px solid var(--color-border)
-    border-radius: var(--radius-md, 6px)
-    background: var(--color-surface)
-
-  &__str-val
-    min-width: 0
-    overflow: hidden
-    text-overflow: ellipsis
-    white-space: nowrap
-    font-size: 14px
-    color: var(--color-text)
+  &__select
+    width: 220px
 
   &__sintesi
     display: flex
-    flex-wrap: wrap
-    align-items: center
-    gap: 6px 20px
-    margin: 0 0 0 auto
+    flex-direction: column
+    gap: 6px
     font-size: 13px
     color: var(--color-text-inactive)
 
@@ -84,11 +50,96 @@
     &--b
       color: var(--chart-5)
 
+  // Anelli a sinistra, imbuto dei livelli e lettura a destra
+  &__corpo
+    display: flex
+    gap: 20px
+    min-height: 0
+
   &__chart
-    padding: 8px 4px 4px
+    position: relative
+    flex: 1
+    min-width: 0
+    height: min(460px, 56vh)
     border: 1px solid var(--color-border)
     border-radius: 10px
     background: var(--color-surface)
+
+  &__centro
+    position: absolute
+    inset: 0
+    display: flex
+    flex-direction: column
+    align-items: center
+    justify-content: center
+    gap: 2px
+    margin: auto
+    width: 170px
+    text-align: center
+    pointer-events: none
+
+    strong
+      font-family: var(--font-heading)
+      font-size: 20px
+      font-weight: 700
+      color: var(--color-primary)
+      font-variant-numeric: tabular-nums
+
+  &__centro-sigla
+    max-width: 100%
+    overflow: hidden
+    text-overflow: ellipsis
+    white-space: nowrap
+    font-family: var(--font-heading)
+    font-size: 12px
+    font-weight: 600
+    color: var(--color-primary)
+
+  &__centro-quota
+    font-size: 11px
+    color: var(--color-text-inactive)
+
+  &__lato
+    display: flex
+    flex-direction: column
+    flex: none
+    gap: 16px
+    width: 250px
+
+  &__livelli
+    display: flex
+    flex-direction: column
+    gap: 8px
+    padding: 12px 14px
+    border: 1px solid var(--color-border)
+    border-radius: 10px
+    background: var(--color-surface)
+
+  &__livelli-head
+    display: inline-flex
+    align-items: center
+    gap: 8px
+    font-family: var(--font-heading)
+    font-size: 12px
+    font-weight: 600
+    color: var(--color-primary)
+
+  &__dett
+    display: flex
+    flex-direction: column
+    gap: 4px
+    font-size: 12px
+
+  &__dett-liv
+    font-family: var(--font-heading)
+    font-weight: 600
+    color: var(--color-primary)
+
+  &__dett-percorso
+    color: var(--color-text)
+
+  &__dett-vuoto
+    color: var(--color-text-inactive)
 
   &__nota
     margin: 0

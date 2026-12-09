@@ -1,23 +1,20 @@
 import React, { useMemo, useState } from 'react'
-import {
-  Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis,
-} from 'recharts'
+import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
 import Modal from '../../../core/components/Modal'
-import ColFilters from '../../../core/components/ColFilters'
-import { RadioGroup, SelectField } from '../../../core/components/form'
-import {
-  ANIM, CHART, ChartTooltip, fmtAxisNum, fmtEur, fmtPct, gridProps, reducedMotion, series, xAxisProps, yAxisProps,
-} from '../../../core/bi'
+import { CheckboxField, SelectField } from '../../../core/components/form'
+import { ANIM, CHART, fmtEur, fmtPct, reducedMotion, series } from '../../../core/bi'
 import { buildFinanceStrutture } from '../_data/financeMock'
-import { nodiAlLivello, ripartoCentri } from '../_data/centriCosto'
+import { GERARCHIA_CENTRI, NodoCentro, ripartoCentri } from '../_data/centriCosto'
 import { CAMERE, TIPO } from '../MarginWaterfall/mwfData'
 import './CostoCameraModal.sass'
 
 // ─── COSTO PER CAMERA · DETTAGLIO PER LIVELLI ──────────────────────────────────
-//  Si apre dal clic su CostPOR / CostPAR: lo stesso costo per camera diviso per
-//  i livelli 2-3-4 dello standard dei centri di costo (macro area, centro di
-//  costo, voce di costo), ogni barra separata in Behavior (fisso / variabile) o
-//  Allocation (diretto / indiretto). Il filtro delle strutture vive qui dentro.
+//  Si apre dal clic su CostPOR / CostPAR: lo stesso costo per camera in un
+//  grafico ad anelli concentrici, un anello per livello dello standard dei
+//  centri di costo. Al centro il livello 1 (Behavior: fisso / variabile, o
+//  Allocation: diretto / indiretto), poi macro area, centro di costo e voce di
+//  costo: ogni spicchio sta dentro quello del suo livello superiore. A destra
+//  l'imbuto dei livelli da mostrare; tipologie di camera e strutture in testa.
 
 export type Ripartizione = 'behavior' | 'allocation'
 export type MetricaCamera = 'por' | 'par'
@@ -33,16 +30,25 @@ export const PARTI: Record<Ripartizione, [string, string]> = {
   allocation: ['Diretto', 'Indiretto'],
 }
 
-const METRICHE = [
-  { value: 'por', label: 'CostPOR · per camera occupata' },
-  { value: 'par', label: 'CostPAR · per camera disponibile' },
+type Livello = 1 | 2 | 3 | 4
+const LIVELLI: { value: Livello; nome: string }[] = [
+  { value: 1, nome: 'Behavior / Allocation' },
+  { value: 2, nome: 'Macro area' },
+  { value: 3, nome: 'Centro di costo' },
+  { value: 4, nome: 'Voce di costo' },
 ]
 
-const LIVELLI = [
-  { value: 2, label: 'Livello 2 · Macro area' },
-  { value: 3, label: 'Livello 3 · Centro di costo' },
-  { value: 4, label: 'Livello 4 · Voce di costo' },
-]
+/** Intensità del colore per livello: dal centro (pieno) verso l'esterno. */
+const OPACITA: Record<Livello, number> = { 1: 1, 2: 0.82, 3: 0.62, 4: 0.44 }
+
+interface Spicchio {
+  id: string
+  nome: string
+  percorso: string
+  parte: 0 | 1
+  livello: Livello
+  v: number
+}
 
 // Tipologie di camera: le voci variabili del reparto camere (personale ai
 // piani, lavanderia, altri costi camere) seguono il costo variabile per notte
@@ -65,20 +71,18 @@ interface Props {
   /** Peso di ogni voce nella selezione del grafico Costi per mese. */
   pesi: Record<string, number>
   metrica: MetricaCamera
+  /** Livello 1 scelto nella card (Cost behavior o Cost allocation). */
   ripartizione: Ripartizione
-  onRipartizione: (r: Ripartizione) => void
 }
 
 export default function CostoCameraModal({
-  open, onClose, anno, strutture, struttureIniziali, pesi, metrica: metricaIniziale, ripartizione, onRipartizione,
+  open, onClose, anno, strutture, struttureIniziali, pesi, metrica, ripartizione,
 }: Props) {
-  const [metrica, setMetrica] = useState<MetricaCamera>(metricaIniziale)
-  const [livello, setLivello] = useState<2 | 3 | 4>(2)
-  const [strSel, setStrSel] = useState<number[]>(struttureIniziali)
-  const [strOpen, setStrOpen] = useState<string | null>(null)
+  const [livelli, setLivelli] = useState<Livello[]>([1, 2, 3, 4])
+  const [strSel, setStrSel] = useState<number[]>(struttureIniziali.length === 1 ? struttureIniziali : [])
   // Tipologie di camera scelte (nessuna = tutte, default)
   const [tipSel, setTipSel] = useState<string[]>([])
-  const [tipOpen, setTipOpen] = useState<string | null>(null)
+  const [attivo, setAttivo] = useState<Spicchio | null>(null)
   const pesiTip = useMemo(() => {
     if (!tipSel.length) return pesi
     const fCv = mediaPesata(tipSel, 'cv') / mediaPesata(TUTTE_TIPOLOGIE, 'cv')
@@ -97,150 +101,155 @@ export default function CostoCameraModal({
   )
   const [nomeA, nomeB] = PARTI[ripartizione]
 
-  // Una riga per nodo del livello: costo per camera nelle due parti
-  const righe = useMemo(() => {
+  // Un anello per livello. Gli spicchi vanno in ordine parte → albero (figli
+  // dal più grande), così ognuno cade dentro l'arco del suo livello superiore.
+  const anelli = useMemo(() => {
     const rip = ripartoCentri(data, pesiTip)
-    return nodiAlLivello(livello)
-      .map((n) => {
-        const r = rip[n.id] ?? { tot: 0, fisso: 0, diretto: 0 }
-        const a = ripartizione === 'behavior' ? r.fisso : r.diretto
-        return {
-          id: n.id,
-          nome: n.nome,
-          a: camere ? a / camere : 0,
-          b: camere ? (r.tot - a) / camere : 0,
-          tot: camere ? r.tot / camere : 0,
+    const quota = (id: string, parte: 0 | 1) => {
+      const r = rip[id] ?? { tot: 0, fisso: 0, diretto: 0 }
+      const a = ripartizione === 'behavior' ? r.fisso : r.diretto
+      const v = parte === 0 ? a : r.tot - a
+      return camere ? Math.max(0, v) / camere : 0
+    }
+    const totNodo = (n: NodoCentro) => rip[n.id]?.tot ?? 0
+    const ordina = (nodi: NodoCentro[]) => [...nodi].sort((x, y) => totNodo(y) - totNodo(x))
+    const out: Record<Livello, Spicchio[]> = { 1: [], 2: [], 3: [], 4: [] }
+    ;([0, 1] as const).forEach((parte) => {
+      const nomeParte = PARTI[ripartizione][parte]
+      const totParte = ordina(GERARCHIA_CENTRI).reduce((acc, n) => acc + quota(n.id, parte), 0)
+      out[1].push({ id: `p${parte}`, nome: nomeParte, percorso: nomeParte, parte, livello: 1, v: totParte })
+      // Un ramo che finisce prima del livello 4 si ripete con la sua ultima voce
+      const scendi = (n: NodoCentro, liv: 2 | 3 | 4, percorso: string) => {
+        const p = `${percorso} › ${n.nome}`
+        const figli = n.figli?.length ? ordina(n.figli) : null
+        for (let l = liv; l <= 4; l++) {
+          if (l > liv && figli) break
+          out[l as Livello].push({ id: `${parte}-${n.id}-${l}`, nome: n.nome, percorso: p, parte, livello: l as Livello, v: quota(n.id, parte) })
         }
-      })
-      .filter((r) => r.tot > 0.005)
-      .sort((x, y) => y.tot - x.tot)
-  }, [data, pesiTip, livello, ripartizione, camere])
+        if (figli && liv < 4) figli.forEach((f) => scendi(f, (liv + 1) as 3 | 4, p))
+      }
+      ordina(GERARCHIA_CENTRI).forEach((n) => scendi(n, 2, nomeParte))
+    })
+    ;([1, 2, 3, 4] as Livello[]).forEach((l) => { out[l] = out[l].filter((x) => x.v > 0.0005) })
+    return out
+  }, [data, pesiTip, ripartizione, camere])
 
-  const tot = righe.reduce((acc, r) => acc + r.tot, 0)
-  const totA = righe.reduce((acc, r) => acc + r.a, 0)
+  const tot = anelli[1].reduce((acc, r) => acc + r.v, 0)
+  const totA = anelli[1].find((r) => r.parte === 0)?.v ?? 0
   const sigla = metrica === 'por' ? 'CostPOR' : 'CostPAR'
-  const nomeStr = strSel.length === 0
-    ? 'Tutte le strutture'
-    : strSel.length === 1 ? strutture.find((x) => x.id === strSel[0])?.nome : `${strSel.length} strutture`
+
+  // Raggi: foro centrale fisso, anelli di pari spessore fino al bordo
+  const mostrati = LIVELLI.map((l) => l.value).filter((l) => livelli.includes(l))
+  const R_IN = 42
+  const R_OUT = 98
+  const passo = (R_OUT - R_IN) / mostrati.length
+  const coloreParte = (parte: 0 | 1) => series(parte === 0 ? 0 : 4)
+
+  const toggleLivello = (l: Livello) => setLivelli((v) => {
+    if (v.includes(l)) return v.length > 1 ? v.filter((x) => x !== l) : v
+    return [...v, l]
+  })
 
   return (
     <Modal open={open} onClose={onClose} title={`${sigla} ${anno} · dettaglio per livelli`} size="xl" className="cacm-box">
       <div className="cacm">
         <div className="cacm__bar">
-          <RadioGroup
-            name="cacm-metrica" options={METRICHE} value={metrica}
-            onChange={(v) => setMetrica(v as MetricaCamera)}
-          />
-          <RadioGroup
-            name="cacm-riparto" options={RIPARTIZIONI} value={ripartizione}
-            onChange={(v) => onRipartizione(v as Ripartizione)}
-          />
-        </div>
-        <div className="cacm__bar">
+          {/* Tipologie di camera e strutture: select classiche, tutte di default */}
           <SelectField
-            name="cacm-livello" label="Livello" value={livello}
-            onChange={(e) => setLivello(Number(e.target.value) as 2 | 3 | 4)}
-            options={LIVELLI}
-            className="cacm__livello"
+            name="cacm-tipologia" label="Tipologie di camera" className="cacm__select"
+            value={tipSel[0] ?? ''}
+            onChange={(e) => setTipSel(e.target.value ? [e.target.value] : [])}
+            options={[{ value: '', label: 'Tutte' }, ...CAMERE.map((c) => ({ value: c.id, label: c.nome }))]}
           />
-          {/* Strutture: imbuto a scelta multipla (nessuna scelta = tutto il gruppo) */}
-          <div className="cacm__str">
-            <span className="cacm__str-lbl">Strutture</span>
-            <div className="cacm__str-box">
-              <span className="cacm__str-val">{nomeStr}</span>
-              <ColFilters
-                colKey="cacmstr" label="strutture"
-                cfg={{ options: strutture.map((x) => x.nome) }}
-                text={{}} multi={{ cacmstr: strutture.filter((x) => strSel.includes(x.id)).map((x) => x.nome) }}
-                sort={null} open={strOpen} onOpen={setStrOpen}
-                onText={() => {}} onToggleSort={() => {}}
-                onToggleMulti={(_, nome) => {
-                  const id = strutture.find((x) => x.nome === nome)?.id
-                  if (id == null) return
-                  setStrSel((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]))
-                }}
-              />
-            </div>
-          </div>
-          {/* Tipologie di camera: tutte di default */}
-          <div className="cacm__str">
-            <span className="cacm__str-lbl">Tipologie di camera</span>
-            <div className="cacm__str-box">
-              <span className="cacm__str-val">
-                {tipSel.length === 0 || tipSel.length === CAMERE.length
-                  ? 'Tutte le tipologie'
-                  : tipSel.length === 1 ? CAMERE.find((c) => c.id === tipSel[0])?.nome : `${tipSel.length} tipologie`}
-              </span>
-              <ColFilters
-                colKey="cacmtip" label="tipologie di camera"
-                cfg={{ options: CAMERE.map((c) => c.nome) }}
-                text={{}} multi={{ cacmtip: CAMERE.filter((c) => tipSel.includes(c.id)).map((c) => c.nome) }}
-                sort={null} open={tipOpen} onOpen={setTipOpen}
-                onText={() => {}} onToggleSort={() => {}}
-                onToggleMulti={(_, nome) => {
-                  const id = CAMERE.find((c) => c.nome === nome)?.id
-                  if (!id) return
-                  setTipSel((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]))
-                }}
-              />
-            </div>
-          </div>
-          <p className="cacm__sintesi">
-            <span>{sigla} <strong>{fmtEur(tot, 1)}</strong></span>
-            <span className="cacm__parte">
-              <i className="fa-solid fa-circle cacm__dot cacm__dot--a" aria-hidden="true" />
-              {nomeA} <strong>{fmtEur(totA, 1)}</strong> · {fmtPct(tot ? (totA / tot) * 100 : 0, 0)}
-            </span>
-            <span className="cacm__parte">
-              <i className="fa-solid fa-circle cacm__dot cacm__dot--b" aria-hidden="true" />
-              {nomeB} <strong>{fmtEur(tot - totA, 1)}</strong> · {fmtPct(tot ? ((tot - totA) / tot) * 100 : 0, 0)}
-            </span>
-          </p>
+          <SelectField
+            name="cacm-struttura" label="Strutture" className="cacm__select"
+            value={strSel.length === 1 ? strSel[0] : ''}
+            onChange={(e) => setStrSel(e.target.value ? [Number(e.target.value)] : [])}
+            options={[{ value: '', label: 'Tutte le strutture' }, ...strutture.map((x) => ({ value: x.id, label: x.nome }))]}
+          />
         </div>
 
-        <div className="cacm__chart">
-          <ResponsiveContainer width="100%" height={Math.max(200, righe.length * 30 + 30)}>
-            <BarChart data={righe} layout="vertical" margin={{ top: 4, right: 24, left: 4, bottom: 0 }} barCategoryGap="22%">
-              <CartesianGrid {...gridProps} horizontal={false} vertical />
-              <XAxis type="number" {...xAxisProps} tickFormatter={fmtAxisNum} />
-              <YAxis
-                type="category" dataKey="nome" {...yAxisProps} width={210} interval={0}
-                tick={{ fontSize: 11, fill: CHART.ink }}
-              />
-              <RTooltip
-                cursor={{ fill: 'transparent' }}
-                content={({ active, payload, label }: any) => {
-                  const r = payload?.[0]?.payload
-                  if (!active || !r) return null
-                  return (
-                    <ChartTooltip
-                      active
-                      label={label}
-                      payload={[
-                        { dataKey: 'a', name: nomeA, value: r.a, color: series(0) },
-                        { dataKey: 'b', name: nomeB, value: r.b, color: series(4) },
-                      ]}
-                      format={(v) => fmtEur(v, 2)}
-                      footer={`${sigla} ${fmtEur(r.tot, 2)} · ${fmtPct(tot ? (r.tot / tot) * 100 : 0, 1)} del totale`}
-                    />
-                  )
-                }}
-              />
-              <Bar
-                dataKey="a" stackId="r" fill={series(0)} maxBarSize={18}
-                isAnimationActive={!still} animationDuration={ANIM.duration} animationEasing={ANIM.easing}
-              />
-              <Bar
-                dataKey="b" stackId="r" fill={series(4)} maxBarSize={18} radius={[0, 3, 3, 0]}
-                isAnimationActive={!still} animationBegin={ANIM.begin(1)}
-                animationDuration={ANIM.duration} animationEasing={ANIM.easing}
-              />
-            </BarChart>
-          </ResponsiveContainer>
+        <div className="cacm__corpo">
+          <div className="cacm__chart" onMouseLeave={() => setAttivo(null)}>
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart accessibilityLayer={false}>
+                {mostrati.map((l, i) => (
+                  <Pie
+                    key={l}
+                    data={anelli[l]} dataKey="v" nameKey="nome"
+                    cx="50%" cy="50%"
+                    innerRadius={`${R_IN + passo * i}%`} outerRadius={`${R_IN + passo * (i + 1)}%`}
+                    startAngle={90} endAngle={-270} paddingAngle={0}
+                    stroke={CHART.surface} strokeWidth={1.5}
+                    isAnimationActive={!still} animationBegin={ANIM.begin(i)}
+                    animationDuration={ANIM.duration} animationEasing={ANIM.easing}
+                    onMouseEnter={(_: unknown, idx: number) => setAttivo(anelli[l][idx])}
+                  >
+                    {anelli[l].map((s) => (
+                      <Cell
+                        key={s.id}
+                        fill={coloreParte(s.parte)}
+                        fillOpacity={attivo && attivo.id !== s.id ? OPACITA[l] * 0.55 : OPACITA[l]}
+                      />
+                    ))}
+                  </Pie>
+                ))}
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="cacm__centro">
+              <span className="cacm__centro-sigla">{attivo ? attivo.nome : sigla}</span>
+              <strong>{fmtEur(attivo ? attivo.v : tot, 1)}</strong>
+              <span className="cacm__centro-quota">
+                {attivo ? `${fmtPct(tot ? (attivo.v / tot) * 100 : 0, 1)} del ${sigla}` : `per camera ${metrica === 'por' ? 'occupata' : 'disponibile'}`}
+              </span>
+            </div>
+          </div>
+
+          <aside className="cacm__lato">
+            {/* Imbuto dei livelli: quali anelli mostrare (almeno uno) */}
+            <div className="cacm__livelli">
+              <span className="cacm__livelli-head">
+                <i className="fa-solid fa-filter" aria-hidden="true" />
+                Livelli
+              </span>
+              {LIVELLI.map((l) => (
+                <CheckboxField
+                  key={l.value}
+                  name={`cacm-liv-${l.value}`}
+                  label={`Livello ${l.value} · ${l.value === 1 ? RIPARTIZIONI.find((x) => x.value === ripartizione)?.label : l.nome}`}
+                  checked={livelli.includes(l.value)}
+                  disabled={livelli.length === 1 && livelli.includes(l.value)}
+                  onChange={() => toggleLivello(l.value)}
+                />
+              ))}
+            </div>
+
+            <div className="cacm__sintesi">
+              <span className="cacm__parte">
+                <i className="fa-solid fa-circle cacm__dot cacm__dot--a" aria-hidden="true" />
+                {nomeA} <strong>{fmtEur(totA, 1)}</strong> · {fmtPct(tot ? (totA / tot) * 100 : 0, 0)}
+              </span>
+              <span className="cacm__parte">
+                <i className="fa-solid fa-circle cacm__dot cacm__dot--b" aria-hidden="true" />
+                {nomeB} <strong>{fmtEur(tot - totA, 1)}</strong> · {fmtPct(tot ? ((tot - totA) / tot) * 100 : 0, 0)}
+              </span>
+            </div>
+
+            <div className="cacm__dett">
+              {attivo ? (
+                <>
+                  <span className="cacm__dett-liv">Livello {attivo.livello} · {attivo.livello === 1 ? RIPARTIZIONI.find((x) => x.value === ripartizione)?.label : LIVELLI[attivo.livello - 1].nome}</span>
+                  <span className="cacm__dett-percorso">{attivo.percorso}</span>
+                </>
+              ) : (
+                <span className="cacm__dett-vuoto">Passa sugli spicchi per leggere voce, percorso e importo.</span>
+              )}
+            </div>
+          </aside>
         </div>
         <p className="cacm__nota">
           Costo per camera {metrica === 'por' ? 'occupata' : 'disponibile'} delle voci accese nel grafico Costi per mese{tipSel.length ? ', per le tipologie di camera scelte (pulizie, lavanderia e amenities seguono il costo della tipologia, le commissioni il suo prezzo)' : ''}.
-          Il livello 1 è la ripartizione scelta ({ripartizione === 'behavior' ? 'Cost behavior' : 'Cost allocation'}).
+          Dal centro verso l'esterno: livello 1 ({ripartizione === 'behavior' ? 'Cost behavior' : 'Cost allocation'}), macro area, centro di costo, voce di costo.
         </p>
       </div>
     </Modal>

@@ -895,7 +895,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
         className="ca__centri"
         index={3}
         title="CostPOR e CostPAR"
-        subtitle={`${PARTI[ripartizione][0]} e ${PARTI[ripartizione][1].toLowerCase()}, contro il LY${selParziale ? ' · voci accese' : ''} · clic per i livelli`}
+        subtitle={`Per camera occupata (POR) e disponibile (PAR), contro il LY${selParziale ? ' · voci accese' : ''} · clic per i livelli`}
         legend={[
           { key: 'a', name: PARTI[ripartizione][0], color: series(0) },
           { key: 'b', name: PARTI[ripartizione][1], color: series(4) },
@@ -919,9 +919,8 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
               <button
                 type="button" className="ca__ring" key={r.key}
                 onClick={() => setZoomCamera(r.key)}
-                aria-label={`${r.sigla}: apri il dettaglio per livelli`}
+                aria-label={`${r.sigla}, costo ${r.nome}: apri il dettaglio per livelli`}
               >
-                <span className="ca__ring-sigla">{r.sigla}</span>
                 <span className="ca__ring-chart">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart accessibilityLayer={false}>
@@ -954,11 +953,14 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
                   </ResponsiveContainer>
                   <span className="ca__ring-center">
                     <strong>{fmtEur(r.tot, 0)}</strong>
-                    <DeltaBadge value={r.ly ? ((r.tot - r.ly) / r.ly) * 100 : 0} invert size="sm" />
-                    <span className="ca__ring-ly">LY {fmtEur(r.ly, 0)}</span>
                   </span>
                 </span>
-                <span className="ca__ring-nome">{r.nome}</span>
+                {/* Accanto all'anello: sigla, variazione e LY (l'altezza va all'anello) */}
+                <span className="ca__ring-info">
+                  <span className="ca__ring-sigla">{r.sigla}</span>
+                  <DeltaBadge value={r.ly ? ((r.tot - r.ly) / r.ly) * 100 : 0} invert size="sm" />
+                  <span className="ca__ring-ly">LY {fmtEur(r.ly, 0)}</span>
+                </span>
               </button>
             ))}
           </div>
@@ -973,7 +975,6 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
           pesi={pesiSel}
           metrica={zoomCamera}
           ripartizione={ripartizione}
-          onRipartizione={setRipartizione}
         />
       )}
     </BiPage>
