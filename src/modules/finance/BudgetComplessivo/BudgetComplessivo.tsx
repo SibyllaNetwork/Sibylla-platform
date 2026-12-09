@@ -21,7 +21,7 @@ import './BudgetComplessivo.sass'
  *   • Ogni voce ha il suo baffetto per il dettaglio: Ricavi delle vendite →
  *     segmenti di vendita (Budget dei ricavi); Ricavi e proventi diversi →
  *     servizi extra (Gestione dei servizi); costi → voci del Budget dei costi.
- *   • Tastino Fissi e variabili | Diretti e indiretti per lo split dei costi
+ *   • Tastino Cost behavior (fissi e variabili) | Cost allocation (diretti e indiretti) per lo split dei costi
  *     (ripartizione dalla Matrice costi).
  *   • Scarica PDF.
  */
@@ -34,8 +34,8 @@ const DELTA_DEFAULT = [5, 4, 4, 4, 4, 4, 4, 5, 4, 4, 4, 4]
 
 type Split = 'fv' | 'di'
 const SPLIT: VistaOpzione<Split>[] = [
-  { value: 'fv', label: 'Fissi e variabili', icon: 'fa-scale-balanced' },
-  { value: 'di', label: 'Diretti e indiretti', icon: 'fa-diagram-project' },
+  { value: 'fv', label: 'Cost behavior', icon: 'fa-scale-balanced', hint: 'Fissi e variabili' },
+  { value: 'di', label: 'Cost allocation', icon: 'fa-diagram-project', hint: 'Diretti e indiretti' },
 ]
 const VISTE_SPLIT: Record<Split, [Vista, Vista]> = { fv: ['fissi', 'variabili'], di: ['diretti', 'indiretti'] }
 const NOME_COSTO: Record<Vista, string> = {
@@ -43,11 +43,13 @@ const NOME_COSTO: Record<Vista, string> = {
 }
 
 // Segmenti di vendita (come nel Budget dei ricavi) e servizi extra (Gestione dei servizi)
+// Complimentary: camere omaggio, restano in elenco ma non portano ricavo
 const SEGMENTI = [
-  { id: 'ind', nome: 'Individuali', quota: 0.38 },
+  { id: 'b2c', nome: 'B2C', quota: 0.34 },
+  { id: 'b2b', nome: 'B2B', quota: 0.24 },
+  { id: 'corp', nome: 'Corporate', quota: 0.18 },
   { id: 'grp', nome: 'Gruppi', quota: 0.24 },
-  { id: 'bus', nome: 'Business', quota: 0.2 },
-  { id: 'lei', nome: 'Leisure', quota: 0.18 },
+  { id: 'comp', nome: 'Complimentary', quota: 0 },
 ]
 const SERVIZI = [
   { id: 'spa', nome: 'SPA e benessere', quota: 0.3 },
@@ -246,14 +248,14 @@ export default function BudgetComplessivo({ navigate }: { navigate: (p: string) 
       <div className="bc__toolbar">
         <div className="bc__filters">
           <SelectField name="struttura" label="Struttura" value={struttura} onChange={e => setStruttura(e.target.value)} options={opzioniStrutture} className="bc__struttura" />
+          <SelectField name="anno" label="Anno" value={anno} onChange={e => setAnno(e.target.value)} options={ANNI.map(x => ({ value: x, label: x }))} className="bc__anno" />
           <RadioGroup name="modo" label="Modalità" value={modo} onChange={v => setModo(v as 'Diretto' | 'Simulato')} options={MODI} />
           {modo === 'Simulato' && (
             <SelectField name="scenario" label="Scenario" value={scenario} onChange={e => setScenario(e.target.value)} placeholder="Seleziona scenario" options={opzioniScenario} className="bc__scenario" />
           )}
-          <SelectField name="anno" label="Anno" value={anno} onChange={e => setAnno(e.target.value)} options={ANNI.map(x => ({ value: x, label: x }))} className="bc__anno" />
           <div className="bc__split">
             <span className="bc__lbl">Costi</span>
-            <VistaSwitch value={split} options={SPLIT} onChange={setSplit} ariaLabel="Split dei costi" />
+            <VistaSwitch value={split} options={SPLIT} onChange={setSplit} ariaLabel="Costi: Cost behavior o Cost allocation" />
           </div>
         </div>
         <div className="bc__actions">

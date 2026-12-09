@@ -33,7 +33,8 @@ const MESI: MeseBase[] = [
   { mese: 'DIC', precRN: 56, precADR: 101.00, corrRN: 12,  corrADR: 55.80 },
 ]
 
-const SEGMENTI  = ['Tutti i segmenti', 'Individuali', 'Gruppi', 'Business', 'Leisure']
+// Segmenti della piattaforma (gli stessi di Imposta distribuzione e del Budget complessivo)
+const SEGMENTI  = ['Tutti i segmenti', 'B2C', 'B2B', 'Corporate', 'Gruppi', 'Complimentary']
 const ANNI      = ['2026', '2025', '2024']
 const INIT_DRN  = [2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1]
 
