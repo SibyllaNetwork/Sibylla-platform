@@ -150,14 +150,6 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
   const paginaCorrente = Math.min(pagina, totPagine)
   const righe = kpi.voci.slice((paginaCorrente - 1) * righePerPagina, paginaCorrente * righePerPagina)
 
-  // Scala simmetrica intorno allo zero: sopra e sotto budget pesano visivamente
-  // uguale, e il margine in più lascia spazio alle etichette agli estremi.
-  const scalaEfficienza = useMemo(() => {
-    const valori = kpi.perFamiglia.map((f) => f.effettoEfficienza)
-    const estremo = Math.max(...valori.map((v) => Math.abs(v)), 1) * 1.55
-    return [-estremo, estremo] as [number, number]
-  }, [kpi])
-
   // ── Filtro a imbuto sui centri di costo (4 livelli, come Imposta centro di
   // costo). Senza scelta il grafico mostra le classi di spesa; con una o più
   // voci scelte, una serie per voce. Se si sceglie un gruppo E un suo
@@ -211,6 +203,39 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
     return out
   }, [conCentri, serieCentri, spente])
   const selParziale = conCentri || spente.length > 0
+
+  // ── Efficienza rispetto al budget: filtro classi ───────────────────────────
+  // Il filtro Classi di Costi per mese comanda anche questo grafico (classi con
+  // almeno una voce nella selezione); il filtro della card agisce solo qui.
+  const classiGlobali = useMemo(
+    () => FAMIGLIE_COSTO.filter((f) => f.voci.some((v) => (pesiSel[v] ?? 0) > 0)).map((f) => f.breve),
+    [pesiSel],
+  )
+  const [effSel, setEffSel] = useState<string[]>([])
+  const [effOpen, setEffOpen] = useState<string | null>(null)
+  useEffect(() => {
+    setEffSel(classiGlobali.length === FAMIGLIE_COSTO.length ? [] : classiGlobali)
+  }, [classiGlobali])
+  const famiglieEff = useMemo(
+    () => (effSel.length ? kpi.perFamiglia.filter((f) => effSel.includes(f.breve)) : kpi.perFamiglia),
+    [kpi, effSel],
+  )
+  const effParziale = famiglieEff.length < kpi.perFamiglia.length
+  const effTot = useMemo(() => famiglieEff.reduce(
+    (acc, f) => ({
+      efficienza: acc.efficienza + f.effettoEfficienza,
+      volume: acc.volume + f.effettoVolume,
+      scost: acc.scost + f.scostamento,
+    }),
+    { efficienza: 0, volume: 0, scost: 0 },
+  ), [famiglieEff])
+  // Scala simmetrica intorno allo zero: sopra e sotto budget pesano visivamente
+  // uguale, e il margine in più lascia spazio alle etichette agli estremi.
+  const scalaEfficienza = useMemo(() => {
+    const valori = famiglieEff.map((f) => f.effettoEfficienza)
+    const estremo = Math.max(...valori.map((v) => Math.abs(v)), 1) * 1.55
+    return [-estremo, estremo] as [number, number]
+  }, [famiglieEff])
   const dataLY = useMemo(() => buildFinanceStrutture(anno - 1, strSel), [anno, strSel])
   const sel = useMemo(() => indicatoriSelezione(data, pesiSel), [data, pesiSel])
   // LY: stessa selezione sull'anno precedente, riportata sui costi LY del conto
@@ -792,14 +817,26 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
         className="ca__scost"
         index={2}
         title="Efficienza rispetto al budget"
-        subtitle="Scostamento a parità di volumi venduti, classe per classe"
-        badge={fmtEurK(kpi.effettoEfficienza)}
-        footer={`Scostamento totale ${fmtEurK(kpi.scostamento)}: ${fmtEurK(kpi.effettoVolume)} da volumi, ${fmtEurK(kpi.effettoEfficienza)} da efficienza.`}
+        subtitle={`Scostamento a parità di volumi venduti, classe per classe${effParziale ? ` · ${famiglieEff.length} classi su ${kpi.perFamiglia.length}` : ''}`}
+        badge={fmtEurK(effTot.efficienza)}
+        actions={(
+          <span className="bi-print__skip">
+            <ColFilters
+              colKey="effcls" label="classi"
+              cfg={{ options: FAMIGLIE_COSTO.map((f) => f.breve) }}
+              text={{}} multi={{ effcls: effSel }}
+              sort={null} open={effOpen} onOpen={setEffOpen}
+              onText={() => {}} onToggleSort={() => {}}
+              onToggleMulti={(_, nome) => setEffSel((v) => (v.includes(nome) ? v.filter((x) => x !== nome) : [...v, nome]))}
+            />
+          </span>
+        )}
+        footer={`Scostamento ${effParziale ? 'delle classi scelte' : 'totale'} ${fmtEurK(effTot.scost)}: ${fmtEurK(effTot.volume)} da volumi, ${fmtEurK(effTot.efficienza)} da efficienza.`}
       >
         <div className="ca__chart">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
-              data={kpi.perFamiglia} layout="vertical"
+              data={famiglieEff} layout="vertical"
               margin={{ top: 2, right: 4, left: 0, bottom: 0 }} barCategoryGap="26%"
             >
               <CartesianGrid {...gridProps} horizontal={false} vertical />
@@ -820,7 +857,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
                 isAnimationActive={!still}
                 animationDuration={ANIM.duration} animationEasing={ANIM.easing}
               >
-                {kpi.perFamiglia.map((f) => (
+                {famiglieEff.map((f) => (
                   <Cell key={f.key} fill={f.effettoEfficienza > 0 ? CHART.bad : CHART.good} />
                 ))}
                 <LabelList dataKey="effettoEfficienza" content={barEndLabel()} />
