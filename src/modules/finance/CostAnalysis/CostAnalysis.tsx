@@ -411,7 +411,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
     >
       {/* ── Indicatori ────────────────────────────────────────────────────── */}
       <div className="ca__kpis">
-        <KpiTile
+        <KpiTile bare
           label="Costi totali" icon="fa-scissors" slot={5} index={0}
           value={sel.costi} format={(n) => fmtEurK(n)}
           delta={varPct(sel.costi, selLY.costi)} invertDelta
@@ -419,7 +419,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
           compare={{ label: 'LY', value: selLY.costi }}
           info={`Costi ${selParziale ? 'delle voci accese nel grafico Costi per mese' : 'operativi dell\'anno (diretti di reparto, indistribuiti, affitti e ammortamenti)'}, a confronto con il ${data.anno - 1} (LY); un aumento è segnato in rosso. Passa col mouse sulla curva per il valore di ogni mese.`}
         />
-        <KpiTile
+        <KpiTile bare
           label="Fissi / variabili" icon="fa-lock" slot={1} index={1}
           value={sel.fissiPct} format={(n) => `${fmtPct(n, 0)} fissi`}
           split={[
@@ -431,7 +431,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
           compare={{ label: 'LY', value: selLY.fissiPct }}
           info={`Quota fissa · quota variabile dei costi ${selParziale ? 'selezionati nel grafico' : 'dell\'anno'}: fissi ${fmtEurK(sel.fissi)}, variabili ${fmtEurK(sel.variabili)}. La variazione è in punti sulla quota fissa del ${data.anno - 1} (più costi fissi = gestione più rigida).`}
         />
-        <KpiTile
+        <KpiTile bare
           label="Diretti / indiretti" icon="fa-sitemap" slot={2} index={2}
           value={sel.direttiPct} format={(n) => `${fmtPct(n, 0)} diretti`}
           split={[
@@ -443,7 +443,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
           compare={{ label: 'LY', value: selLY.direttiPct }}
           info={`Quota diretta (attribuita a un reparto) · quota indiretta (indistribuiti, affitti e ammortamenti) dei costi ${selParziale ? 'selezionati nel grafico' : 'dell\'anno'}: diretti ${fmtEurK(sel.diretti)}, indiretti ${fmtEurK(sel.indiretti)}. Variazione in punti sulla quota diretta del ${data.anno - 1}.`}
         />
-        <KpiTile
+        <KpiTile bare
           label="Costo camera" icon="fa-bed" slot={6} index={3}
           value={sel.perCamera} format={(n) => fmtEur(n, 0)}
           delta={varPct(sel.perCamera, selLY.perCamera)} invertDelta
@@ -451,7 +451,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
           compare={{ label: 'LY', value: selLY.perCamera }}
           info={`Costi ${selParziale ? 'selezionati nel grafico' : 'totali'} diviso camere occupate: quanto costa servire una camera, comprese le quote fisse. A confronto con il ${data.anno - 1} (LY).`}
         />
-        <KpiTile
+        <KpiTile bare
           label="Food cost" icon="fa-utensils" slot={3} index={4}
           value={sel.foodPct} format={(n) => fmtPct(n)}
           delta={sel.foodPct - selLY.foodPct} deltaSuffix=" pt" invertDelta
@@ -459,7 +459,7 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
           compare={{ label: 'LY', value: selLY.foodPct }}
           info={`Materie prime food & beverage sui ricavi F&B (non sui ricavi totali)${selParziale ? ', per la parte compresa nella selezione del grafico' : ''}. Variazione in punti sul ${data.anno - 1} (LY).`}
         />
-        <KpiTile
+        <KpiTile bare
           label="Costo del personale" icon="fa-users" slot={4} index={5}
           value={sel.personalePct} format={(n) => fmtPct(n)}
           delta={sel.personalePct - selLY.personalePct} deltaSuffix=" pt" invertDelta
