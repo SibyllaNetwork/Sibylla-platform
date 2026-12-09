@@ -3,7 +3,7 @@ import {
   Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Line, Pie, PieChart,
   ReferenceLine, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis,
 } from 'recharts'
-import { SelectField } from '../../../core/components/form'
+import { RadioGroup, SelectField } from '../../../core/components/form'
 import Pagination from '../../../core/components/Pagination'
 import ColFilters from '../../../core/components/ColFilters'
 import TruncatedText from '../../../core/components/TruncatedText'
@@ -20,6 +20,7 @@ import {
 import {
   GERARCHIA_CENTRI, foglieCentro, pesiVociDaFoglie, valoriCentri, type NodoCentro,
 } from '../_data/centriCosto'
+import CostoCameraModal, { PARTI, RIPARTIZIONI, type MetricaCamera, type Ripartizione } from './CostoCameraModal'
 import './CostAnalysis.sass'
 import { useStrutturaIdRevenue } from '../../../hooks/useStrutturaCorrente'
 
@@ -70,9 +71,11 @@ function indicatoriSelezione(d: FinanceData, pesi: Record<string, number>) {
     direttiPct: pct(diretti, costi),
     perCamera: tot('camere') ? costi / tot('camere') : 0,
     perCameraFissi: tot('camere') ? fissi / tot('camere') : 0,
+    perCameraDiretti: tot('camere') ? diretti / tot('camere') : 0,
     /** Costo per camera DISPONIBILE (CostPAR): pesa anche le camere rimaste vuote. */
     perDisp: tot('disp') ? costi / tot('disp') : 0,
     perDispFissi: tot('disp') ? fissi / tot('disp') : 0,
+    perDispDiretti: tot('disp') ? diretti / tot('disp') : 0,
     foodPct: pct(tot('food'), tot('ricaviFb')),
     personalePct: pct(tot('pers'), tot('ricavi')),
     spark: {
@@ -95,6 +98,10 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
   const [pagina, setPagina] = useState(1)
   const [loading, setLoading] = useState(false)
   const [remoto, setRemoto] = useState<Partial<FinanceData> | null>(null)
+  // CostPOR / CostPAR: livello 1 dello standard (Behavior o Allocation) e
+  // dettaglio per livelli aperto al clic su un anello
+  const [ripartizione, setRipartizione] = useState<Ripartizione>('behavior')
+  const [zoomCamera, setZoomCamera] = useState<MetricaCamera | null>(null)
 
   // Strutture scelte con l'imbuto (nessuna = tutto il gruppo). Parte dalla
   // struttura selezionata in alto; con una sola scelta la tiene allineata.
@@ -253,6 +260,8 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
       perCameraFissi: r.perCameraFissi * k,
       perDisp: r.perDisp * k,
       perDispFissi: r.perDispFissi * k,
+      perCameraDiretti: r.perCameraDiretti * k,
+      perDispDiretti: r.perDispDiretti * k,
     }
   }, [dataLY, pesiSel, kpi])
 
@@ -881,28 +890,40 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
         className="ca__centri"
         index={3}
         title="CostPOR e CostPAR"
-        subtitle={`Parte fissa e variabile, contro il LY${selParziale ? ' · voci accese' : ''}`}
+        subtitle={`${PARTI[ripartizione][0]} e ${PARTI[ripartizione][1].toLowerCase()}, contro il LY${selParziale ? ' · voci accese' : ''} · clic per i livelli`}
         legend={[
-          { key: 'fis', name: 'Fisso', color: series(0) },
-          { key: 'var', name: 'Variabile', color: series(4) },
+          { key: 'a', name: PARTI[ripartizione][0], color: series(0) },
+          { key: 'b', name: PARTI[ripartizione][1], color: series(4) },
         ]}
       >
+        {/* Livello 1 dello standard: Cost behavior o Cost allocation */}
+        <div className="bi-print__skip ca__riparto">
+          <RadioGroup
+            name="ca-riparto" options={RIPARTIZIONI} value={ripartizione}
+            onChange={(v) => setRipartizione(v as Ripartizione)}
+          />
+        </div>
         {/* CostPOR e CostPAR: costo per camera occupata e per camera disponibile,
-            ciascuno diviso in parte fissa e variabile, con il valore LY */}
+            ciascuno diviso in fisso/variabile (Behavior) o diretto/indiretto
+            (Allocation), con il valore LY. Il clic apre il dettaglio per livelli. */}
           <div className="ca__ring-pair">
             {[
-              { key: 'por', sigla: 'CostPOR', nome: 'per camera occupata', tot: sel.perCamera, fissi: sel.perCameraFissi, ly: selLY.perCamera },
-              { key: 'par', sigla: 'CostPAR', nome: 'per camera disponibile', tot: sel.perDisp, fissi: sel.perDispFissi, ly: selLY.perDisp },
+              { key: 'por' as const, sigla: 'CostPOR', nome: 'per camera occupata', tot: sel.perCamera, a: ripartizione === 'behavior' ? sel.perCameraFissi : sel.perCameraDiretti, ly: selLY.perCamera },
+              { key: 'par' as const, sigla: 'CostPAR', nome: 'per camera disponibile', tot: sel.perDisp, a: ripartizione === 'behavior' ? sel.perDispFissi : sel.perDispDiretti, ly: selLY.perDisp },
             ].map((r) => (
-              <div className="ca__ring" key={r.key}>
+              <button
+                type="button" className="ca__ring" key={r.key}
+                onClick={() => setZoomCamera(r.key)}
+                aria-label={`${r.sigla}: apri il dettaglio per livelli`}
+              >
                 <span className="ca__ring-sigla">{r.sigla}</span>
-                <div className="ca__ring-chart">
+                <span className="ca__ring-chart">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart accessibilityLayer={false}>
                       <Pie
                         data={[
-                          { k: 'Fisso', v: Math.max(0, r.fissi) },
-                          { k: 'Variabile', v: Math.max(0, r.tot - r.fissi) },
+                          { k: PARTI[ripartizione][0], v: Math.max(0, r.a) },
+                          { k: PARTI[ripartizione][1], v: Math.max(0, r.tot - r.a) },
                         ]}
                         dataKey="v" nameKey="k" innerRadius="74%" outerRadius="97%"
                         startAngle={90} endAngle={-270} paddingAngle={2}
@@ -931,12 +952,25 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
                     <DeltaBadge value={r.ly ? ((r.tot - r.ly) / r.ly) * 100 : 0} invert size="sm" />
                     <span className="ca__ring-ly">LY {fmtEur(r.ly, 0)}</span>
                   </span>
-                </div>
+                </span>
                 <span className="ca__ring-nome">{r.nome}</span>
-              </div>
+              </button>
             ))}
           </div>
       </ChartCard>
+      {zoomCamera && (
+        <CostoCameraModal
+          open
+          onClose={() => setZoomCamera(null)}
+          anno={anno}
+          strutture={data.strutture}
+          struttureIniziali={strSel}
+          pesi={pesiSel}
+          metrica={zoomCamera}
+          ripartizione={ripartizione}
+          onRipartizione={setRipartizione}
+        />
+      )}
     </BiPage>
   )
 }

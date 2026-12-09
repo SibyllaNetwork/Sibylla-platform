@@ -139,3 +139,52 @@ export function pesiVociDaFoglie(foglie: Iterable<string>): Record<string, numbe
   }
   return out
 }
+
+/** Ripartizione annua di un nodo: totale, parte fissa (behavior) e parte diretta (allocation). */
+export interface RipartoCentro { tot: number; fisso: number; diretto: number }
+
+/**
+ * Totale annuo di ogni nodo dell'albero diviso in fisso/variabile e
+ * diretto/indiretto. Le quote fisse e dirette vengono dalle voci del conto
+ * economico (le stesse degli indicatori), così la somma dei nodi coincide con
+ * CostPOR / CostPAR. `pesi` = peso di ogni voce nella selezione (assente = 0).
+ */
+export function ripartoCentri(d: FinanceData, pesi: Record<string, number>, nodi: NodoCentro[] = GERARCHIA_CENTRI): Record<string, RipartoCentro> {
+  const out: Record<string, RipartoCentro> = {}
+  const foglia = (id: string): RipartoCentro => {
+    const r = { tot: 0, fisso: 0, diretto: 0 }
+    for (const m of d.mesi) {
+      for (const c of m.costi) {
+        const q = (QUOTE_VOCI[c.key]?.find(([f]) => f === id)?.[1] ?? 0) * (pesi[c.key] ?? 0)
+        if (!q) continue
+        r.tot += c.valore * q
+        r.fisso += c.fisso * q
+        if (c.reparto) r.diretto += c.valore * q
+      }
+    }
+    return r
+  }
+  const visita = (n: NodoCentro): RipartoCentro => {
+    const r = n.figli?.length
+      ? n.figli.map(visita).reduce((acc, f) => ({ tot: acc.tot + f.tot, fisso: acc.fisso + f.fisso, diretto: acc.diretto + f.diretto }), { tot: 0, fisso: 0, diretto: 0 })
+      : foglia(n.id)
+    out[n.id] = r
+    return r
+  }
+  nodi.forEach(visita)
+  return out
+}
+
+/**
+ * Nodi da mostrare a un livello dello standard Sibylla (2 = macro area,
+ * 3 = centro di costo, 4 = voce di costo; il livello 1 è Behavior/Allocation).
+ * Nell'albero le radici sono le macro aree; un ramo che finisce prima del
+ * livello chiesto compare con la sua ultima voce, così il totale resta intero.
+ */
+export function nodiAlLivello(livello: 2 | 3 | 4, nodi: NodoCentro[] = GERARCHIA_CENTRI): NodoCentro[] {
+  const prof = livello - 2
+  const scendi = (n: NodoCentro, d: number): NodoCentro[] => (
+    d === prof || !n.figli?.length ? [n] : n.figli.flatMap((f) => scendi(f, d + 1))
+  )
+  return nodi.flatMap((n) => scendi(n, 0))
+}
