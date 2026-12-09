@@ -52,7 +52,7 @@ const SEG_DETT = [
 const SERVIZI = [
   { id: 'spa', nome: 'SPA e benessere', breve: 'SPA', quota: 0.3 },
   { id: 'tra', nome: 'Transfer e navette', breve: 'Transfer', quota: 0.18 },
-  { id: 'esc', nome: 'Escursioni ed esperienze', breve: 'Escursioni', quota: 0.2 },
+  { id: 'esc', nome: 'Escursioni ed esperienze', breve: 'Escurs.', quota: 0.2 },
   { id: 'par', nome: 'Parcheggio e garage', breve: 'Garage', quota: 0.14 },
   { id: 'lco', nome: 'Early check-in e late check-out', breve: 'Early/late', quota: 0.1 },
   { id: 'nol', nome: 'Noleggi (bici, auto)', breve: 'Noleggi', quota: 0.08 },
@@ -126,6 +126,11 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
   // e si chiudono dal loro baffetto.
   const [mesiAperti, setMesiAperti] = useState<number[]>([])
   const [gruppiChiusi, setGruppiChiusi] = useState<string[]>([])
+  // % rapide del dettaglio: segmenti (%RN, %ADR) e servizi (% ricavi). Senza
+  // valore proprio una voce segue le % del suo mese; cambiare le % del mese
+  // riallinea tutte le sue voci.
+  const [pctSeg, setPctSeg] = useState<Record<string, { rn: number; adr: number }>>({})
+  const [pctSrv, setPctSrv] = useState<Record<string, number>>({})
   const alterna = <T,>(set: React.Dispatch<React.SetStateAction<T[]>>, x: T) =>
     set((p) => (p.includes(x) ? p.filter((y) => y !== x) : [...p, x]))
 
@@ -141,18 +146,50 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
   const num = (v: string) => Number(v.replace(',', '.')) || 0
   // "Applica a tutti" tocca solo i mesi ancora da venire: il consuntivo dei mesi
   // già trascorsi non si ricalcola.
-  const applyAllRN  = (v: string) => { const n = num(v); setHeadRN(n);  setDRN((p) => p.map((x, i) => (isPast(i) ? x : n))) }
-  const applyAllADR = (v: string) => { const n = num(v); setHeadADR(n); setDADR((p) => p.map((x, i) => (isPast(i) ? x : n))) }
+  /** Toglie le % proprie delle voci dei mesi indicati: tornano a seguire il mese. */
+  const riallinea = (mesi: (i: number) => boolean) => {
+    const via = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => !mesi(Number(k.split('-')[0])))) as Record<string, T>
+    setPctSeg(via); setPctSrv(via)
+  }
+  const applyAllRN  = (v: string) => { const n = num(v); setHeadRN(n);  setDRN((p) => p.map((x, i) => (isPast(i) ? x : n))); riallinea((i) => !isPast(i)) }
+  const applyAllADR = (v: string) => { const n = num(v); setHeadADR(n); setDADR((p) => p.map((x, i) => (isPast(i) ? x : n))); riallinea((i) => !isPast(i)) }
 
   const rows = useMemo(() => MESI.map((m, i) => {
     const precRev = m.precRN * m.precADR
-    // Previsione attesa = anno precedente rivalutato con le % rapide
-    const prevRN  = round(m.precRN * (1 + dRN[i] / 100))
-    const prevADR = m.precADR * (1 + dADR[i] / 100)
-    const prevRev = prevRN * prevADR
     const corrRev = m.corrRN * m.corrADR
-    return { ...m, precRev, prevRN, prevADR, prevRev, corrRev }
-  }), [dRN, dADR])
+    // Dettaglio: anno precedente e corrente ripartiti sui segmenti con le
+    // quote del mese; il budget di ogni segmento = anno precedente rivalutato
+    // con le sue % (quelle del mese se non ne ha di proprie).
+    const qRnP = quote(SEG_DETT.map((g) => g.rn), i + 1)
+    const qRevP = quote(SEG_DETT.map((g) => g.rev), i + 1)
+    const qRnC = quote(SEG_DETT.map((g) => g.rn), i + 31)
+    const qRevC = quote(SEG_DETT.map((g) => g.rev), i + 31)
+    const rnP = ripartisciInt(m.precRN, qRnP)
+    const rnC = ripartisciInt(m.corrRN, qRnC)
+    const segmenti = SEG_DETT.map((g, k) => {
+      const pc = pctSeg[`${i}-${g.id}`] ?? { rn: dRN[i], adr: dADR[i] }
+      const revP = precRev * qRevP[k]
+      const rnB = round(rnP[k] * (1 + pc.rn / 100))
+      const revB = rnP[k] ? (revP / rnP[k]) * (1 + pc.adr / 100) * rnB : 0
+      return { ...g, pc, proprie: `${i}-${g.id}` in pctSeg, prec: val(rnP[k], revP), bdg: val(rnB, revB), corr: val(rnC[k], corrRev * qRevC[k]) }
+    })
+    const qSrv = quote(SERVIZI.map((x) => x.quota), i + 61)
+    const provP = precRev * QUOTA_PROVENTI * oscilla(i + 5, 0.15)
+    const provC = corrRev * QUOTA_PROVENTI * oscilla(i + 9, 0.15)
+    const servizi = SERVIZI.map((x, k) => {
+      const pc = pctSrv[`${i}-${x.id}`] ?? dADR[i]
+      const revP = provP * qSrv[k]
+      return { ...x, pc, proprie: `${i}-${x.id}` in pctSrv, prec: soloRev(revP), bdg: soloRev(revP * (1 + pc / 100)), corr: soloRev(provC * qSrv[k]) }
+    })
+    const somma = (a: { rev: number; rn?: number }[], f: 'rev' | 'rn') => a.reduce((t, x) => t + (x[f] ?? 0), 0)
+    // Budget del mese = somma dei segmenti (coincide col calcolo del mese
+    // finché le voci seguono le % del mese)
+    const prevRN = somma(segmenti.map((g) => g.bdg), 'rn')
+    const prevRev = somma(segmenti.map((g) => g.bdg), 'rev')
+    const prevADR = prevRN ? prevRev / prevRN : 0
+    const proventi = { prec: soloRev(provP), bdg: soloRev(somma(servizi.map((x) => x.bdg), 'rev')), corr: soloRev(provC) }
+    return { ...m, precRev, prevRN, prevADR, prevRev, corrRev, segmenti, servizi, proventi }
+  }), [dRN, dADR, pctSeg, pctSrv])
 
   const tot = useMemo(() => {
     const s = (sel: (r: typeof rows[number]) => number) => rows.reduce((a, r) => a + sel(r), 0)
@@ -173,10 +210,19 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
   const suggDelta = suggPrevisione - suggPotenziale
   const suggDeltaPct = suggPotenziale ? (suggDelta / suggPotenziale) * 100 : 0
 
-  const setD = (setter: React.Dispatch<React.SetStateAction<number[]>>, i: number, v: string) =>
+  const setD = (setter: React.Dispatch<React.SetStateAction<number[]>>, i: number, v: string) => {
     setter((p) => p.map((x, j) => (j === i ? Number(v.replace(',', '.')) || 0 : x)))
+    riallinea((m) => m === i)
+  }
+  const setSeg = (i: number, id: string, campo: 'rn' | 'adr', v: string) => setPctSeg((p) => {
+    const k = `${i}-${id}`
+    const cur = p[k] ?? { rn: dRN[i], adr: dADR[i] }
+    return { ...p, [k]: { ...cur, [campo]: num(v) } }
+  })
+  const setSrv = (i: number, id: string, v: string) => setPctSrv((p) => ({ ...p, [`${i}-${id}`]: num(v) }))
 
-  const ripristina = () => { setDRN(INIT_DRN); setDADR(MESI.map(() => 2)); setHeadRN(1); setHeadADR(2) }
+  const ripristina = () => { setDRN(INIT_DRN); setDADR(MESI.map(() => 2)); setHeadRN(1); setHeadADR(2); setPctSeg({}); setPctSrv({}) }
+  const tuttiAperti = mesiAperti.length === MESI.length
 
   const tableRef = useRef<HTMLTableElement>(null)
   const esportaPdf = () => exportElementToPdf(tableRef.current, 'budget-ricavi.pdf', `Budget dei ricavi ${anno}`)
@@ -228,7 +274,16 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
           {/* Sopra-header: le 4 macro-aree con 4 sfondi differenti */}
           <thead>
             <tr className="bdg-ric__super">
-              <th rowSpan={2} className="bdg-ric__mese-th">Mese</th>
+              <th rowSpan={2} className="bdg-ric__mese-th">
+                <span className="bdg-ric__mese-head">
+                  Mese
+                  <Tooltip text={tuttiAperti ? 'Chiudi tutti i mesi' : 'Apri tutti i mesi'}>
+                    <button type="button" className="bdg-ric__baffo" aria-label={tuttiAperti ? 'Chiudi tutti i mesi' : 'Apri tutti i mesi'} onClick={() => setMesiAperti(tuttiAperti ? [] : MESI.map((_, i) => i))}>
+                      <i className={`fa-solid fa-${tuttiAperti ? 'arrows-to-line' : 'arrows-from-line'}`} aria-hidden="true" />
+                    </button>
+                  </Tooltip>
+                </span>
+              </th>
               <th colSpan={3} className="bdg-ric__grp bdg-ric__grp--prec bdg-ric__gsep">Anno Precedente</th>
               {impOpen ? (
                 <th colSpan={2} className="bdg-ric__grp bdg-ric__grp--imp bdg-ric__gsep">
@@ -292,7 +347,7 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
                 const past = isPast(i)
                 const aperto = mesiAperti.includes(i)
                 righe.push({
-                  key: r.mese, cls: 'bdg-ric__row--mese', past,
+                  key: r.mese, cls: 'bdg-ric__row--mese' + (aperto ? ' bdg-ric__row--aperto' : ''), past,
                   label: (
                     <span className="bdg-ric__mese-wrap">
                       <Tooltip text={aperto ? 'Chiudi il dettaglio' : 'Apri il dettaglio'}>
@@ -325,20 +380,12 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
                 })
                 if (!aperto) return
 
-                // Quote del mese: precedente e budget con le stesse, corrente con le proprie
-                const qRnP = quote(SEG_DETT.map((g) => g.rn), i + 1)
-                const qRevP = quote(SEG_DETT.map((g) => g.rev), i + 1)
-                const qRnC = quote(SEG_DETT.map((g) => g.rn), i + 31)
-                const qRevC = quote(SEG_DETT.map((g) => g.rev), i + 31)
-                const rnP = ripartisciInt(r.precRN, qRnP)
-                const rnB = ripartisciInt(r.prevRN, qRnP)
-                const rnC = ripartisciInt(r.corrRN, qRnC)
-                const qSrv = quote(SERVIZI.map((x) => x.quota), i + 61)
-                const provP = r.precRev * QUOTA_PROVENTI * oscilla(i + 5, 0.15)
-                const provB = r.prevRev * QUOTA_PROVENTI * oscilla(i + 5, 0.15)
-                const provC = r.corrRev * QUOTA_PROVENTI * oscilla(i + 9, 0.15)
+                // Input di una % rapida: editabile nei mesi da venire, valore fisso in quelli trascorsi
+                const inPct = (v: number, set: (x: string) => void, label: string, step: number, proprio: boolean) => (past
+                  ? <span className="bdg-ric__imp-fisso">{v.toLocaleString('it-IT', { maximumFractionDigits: 2 })}</span>
+                  : <input type="number" min={0} step={step} className={'sib-input bdg-ric__imp-input bdg-ric__imp-input--voce' + (proprio ? ' is-proprio' : '')} value={v} aria-label={label} onChange={(e) => set(e.target.value)} />)
 
-                const gruppo = (id: string, nome: string, breve: string, prec: Val, bdg: Val, corr: Val, figli: Riga[], link?: React.ReactNode) => {
+                const gruppo = (id: string, nome: string, breve: string, icona: string, prec: Val, bdg: Val, corr: Val, figli: Riga[], link?: React.ReactNode) => {
                   const k = `${i}-${id}`
                   const chiuso = gruppiChiusi.includes(k)
                   righe.push({
@@ -350,6 +397,7 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
                             <i className={`fa-solid fa-chevron-${chiuso ? 'down' : 'up'}`} aria-hidden="true" />
                           </button>
                         </Tooltip>
+                        <i className={`fa-solid ${icona} bdg-ric__grp-ico`} aria-hidden="true" />
                         <Etichetta nome={nome} breve={breve} />
                       </span>
                     ),
@@ -358,19 +406,34 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
                   righe.push(...figli)
                   if (link) righe.push({ key: `${k}-link`, cls: 'bdg-ric__row--link', past, label: null, prec: soloRev(0), bdg: soloRev(0), corr: soloRev(0), link })
                 }
-                const voce = (id: string, nome: string, breve: string, prec: Val, bdg: Val, corr: Val): Riga => ({
-                  key: `${i}-${id}`, cls: 'bdg-ric__row--dett', past, prec, bdg, corr,
+                const voce = (id: string, nome: string, breve: string, prec: Val, bdg: Val, corr: Val, imp: React.ReactNode): Riga => ({
+                  key: `${i}-${id}`, cls: 'bdg-ric__row--dett', past, prec, bdg, corr, imp,
                   label: <span className="bdg-ric__voce bdg-ric__voce--l3"><Etichetta nome={nome} breve={breve} /></span>,
                 })
 
-                gruppo('vendite', 'Ricavi delle vendite e delle prestazioni', 'Vendite',
+                gruppo('vendite', 'Ricavi delle vendite e delle prestazioni', 'Vendite', 'fa-bed',
                   val(r.precRN, r.precRev), val(r.prevRN, r.prevRev), val(r.corrRN, r.corrRev),
-                  SEG_DETT.map((g, k) => voce(g.id, g.nome, g.breve, val(rnP[k], r.precRev * qRevP[k]), val(rnB[k], r.prevRev * qRevP[k]), val(rnC[k], r.corrRev * qRevC[k]))))
-                gruppo('proventi', 'Ricavi e proventi diversi', 'Diversi', soloRev(provP), soloRev(provB), soloRev(provC),
-                  SERVIZI.map((x, k) => voce(x.id, x.nome, x.breve, soloRev(provP * qSrv[k]), soloRev(provB * qSrv[k]), soloRev(provC * qSrv[k]))),
+                  r.segmenti.map((g) => voce(g.id, g.nome, g.breve, g.prec, g.bdg, g.corr, (
+                    <>
+                      <td className="bdg-ric__imp-cell bdg-ric__gsep">{inPct(g.pc.rn, (v) => setSeg(i, g.id, 'rn', v), `%RN ${g.nome} ${r.mese}`, 1, g.proprie)}</td>
+                      <td className="bdg-ric__imp-cell">{inPct(g.pc.adr, (v) => setSeg(i, g.id, 'adr', v), `%ADR ${g.nome} ${r.mese}`, 0.01, g.proprie)}</td>
+                    </>
+                  ))))
+                gruppo('proventi', 'Ricavi e proventi diversi', 'Diversi', 'fa-bell-concierge', r.proventi.prec, r.proventi.bdg, r.proventi.corr,
+                  r.servizi.map((x) => voce(x.id, x.nome, x.breve, x.prec, x.bdg, x.corr, (
+                    /* I servizi non hanno notti: una sola % sui ricavi, larga quanto le due colonne */
+                    <td colSpan={2} className="bdg-ric__imp-cell bdg-ric__gsep">
+                      <span className="bdg-ric__imp-rev">
+                        {inPct(x.pc, (v) => setSrv(i, x.id, v), `% ricavi ${x.nome} ${r.mese}`, 0.01, x.proprie)}
+                        <span className="bdg-ric__imp-rev-lbl">% ricavi</span>
+                      </span>
+                    </td>
+                  ))),
                   <button type="button" className="bdg-ric__link" onClick={() => navigate('i-miei-servizi')}>
                     Gestione dei servizi <i className="fa-solid fa-arrow-right" aria-hidden="true" />
                   </button>)
+                // chiusura visiva del blocco aperto
+                righe[righe.length - 1].cls += ' bdg-ric__row--ultima'
               })
 
               const notti = (v: Val) => (v.rn === undefined ? '—' : `${v.rn} Notti`)
@@ -378,7 +441,9 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
               const dVal = (a?: number, b?: number) => (a === undefined || b === undefined ? <span className="bdg-ric__delta bdg-ric__delta--zero">—</span> : <Delta d={pct(a, b)} />)
 
               return righe.map((g, n) => {
-                const cls = `${g.cls}${g.past ? ' bdg-ric__row--past' : ''}`
+                // Il tono "passato" (testi chiari) vale per la riga del mese; il
+                // dettaglio aperto resta leggibile coi colori standard.
+                const cls = `${g.cls}${g.past && g.cls.startsWith('bdg-ric__row--mese') ? ' bdg-ric__row--past' : ''}`
                 const imp = impOpen
                   ? (g.imp ?? <><td className="bdg-ric__imp-cell bdg-ric__gsep" /><td className="bdg-ric__imp-cell" /></>)
                   : n === 0 && <td rowSpan={righe.length} className="bdg-ric__imp-collapsed bdg-ric__gsep" />
