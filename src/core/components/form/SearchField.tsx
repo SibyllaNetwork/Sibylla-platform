@@ -1,4 +1,4 @@
-import React, { forwardRef, useRef } from 'react'
+import React, { forwardRef, useId, useRef } from 'react'
 import clsx from 'clsx'
 
 export interface SearchFieldProps {
@@ -12,16 +12,22 @@ export interface SearchFieldProps {
   onChange?:     (e: React.ChangeEvent<HTMLInputElement>) => void
   onClear?:      () => void
   className?:    string
+  /** Nome accessibile del campo (default: «Cerca»), ignorato se c'è una label esterna via `id`. */
+  ariaLabel?:    string
+  /** Id del campo, per collegarlo a una <label htmlFor> esterna. Default: generato. */
+  id?:           string
 }
 
 const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>((
   {
     name = 'search', value, defaultValue,
-    placeholder = 'Cerca...', disabled = false, loading = false,
-    onSearch, onChange, onClear, className,
+    placeholder = 'Cerca…', disabled = false, loading = false,
+    onSearch, onChange, onClear, className, ariaLabel = 'Cerca', id: idProp,
   },
   ref
 ) => {
+  const autoId      = useId()
+  const id          = idProp ?? autoId
   const internalRef = useRef<HTMLInputElement>(null)
   const inputRef    = (ref as React.RefObject<HTMLInputElement>) ?? internalRef
   const showClear   = value !== undefined && value.length > 0
@@ -37,9 +43,12 @@ const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>((
       />
       <input
         ref={ref ?? internalRef}
-        id={name}
+        id={id}
         name={name}
         type="search"
+        aria-label={idProp ? undefined : ariaLabel}
+        aria-busy={loading || undefined}
+        spellCheck={false}
         className="sib-input pl-9 pr-9 [&::-webkit-search-cancel-button]:appearance-none"
         value={value}
         defaultValue={defaultValue}
@@ -60,6 +69,7 @@ const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>((
             if (inputRef.current) { inputRef.current.value = ''; inputRef.current.focus() }
           }}
           className="absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-ink-subtle cursor-pointer"
+          aria-label="Svuota la ricerca"
         >
           <i className="fa-light fa-xmark" aria-hidden="true" />
         </button>

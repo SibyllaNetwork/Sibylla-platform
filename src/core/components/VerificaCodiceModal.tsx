@@ -25,11 +25,15 @@ export default function VerificaCodiceModal({ open, onClose, onConfirm }: Props)
   return (
     <Modal open={open} onClose={handleClose} title="Verifica codice VCC" size="xl">
       <p className="verifica-vcc__text">
-        Inserisci il codice arrivato per email per poter visualizzare nuovamente la VCC richiesta
+        Inserisci il codice arrivato per email per visualizzare di nuovo la VCC richiesta.
       </p>
       <input
         className="sib-input verifica-vcc__input"
         type="text"
+        name="codice-vcc"
+        aria-label="Codice ricevuto per email"
+        autoComplete="one-time-code"
+        spellCheck={false}
         placeholder="Codice"
         value={codice}
         onChange={(e) => setCodice(e.target.value)}
@@ -37,7 +41,7 @@ export default function VerificaCodiceModal({ open, onClose, onConfirm }: Props)
       />
       <div className="verifica-vcc__actions">
         <button type="button" className="sib-btn sib-btn--primary" onClick={handleConfirm} disabled={!codice.trim()}>
-          Conferma
+          Verifica codice
         </button>
       </div>
     </Modal>

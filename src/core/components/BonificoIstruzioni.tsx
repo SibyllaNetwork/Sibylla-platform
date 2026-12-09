@@ -18,13 +18,13 @@ export default function BonificoIstruzioni({ codice, importo, tr = s => s }: Pro
         {tr('Ecco un breve riepilogo del tuo ordine:')}
       </p>
 
-      <p className="bonifico__row"><strong>{tr('Codice transazione:')}</strong> {codice}</p>
+      <p className="bonifico__row"><strong>{tr('Codice transazione:')}</strong> <span className="bonifico__codice" translate="no">{codice}</span></p>
       <p className="bonifico__row">
         <strong>{tr('La ricarica selezionata ha un importo di:')}</strong>{' '}
         <span className="bonifico__importo">{importo}</span>
       </p>
-      <p className="bonifico__row"><strong>{tr('Bonifico intestato a:')}</strong> Sibylla S.R.L. IBAN: IT 80 E 03069 05088 100000006451</p>
-      <p className="bonifico__row"><strong>{tr('Causale:')}</strong> {codice}</p>
+      <p className="bonifico__row"><strong>{tr('Bonifico intestato a:')}</strong> <span translate="no">Sibylla S.R.L.</span> IBAN: <span className="bonifico__iban" translate="no">IT 80 E 03069 05088 100000006451</span></p>
+      <p className="bonifico__row"><strong>{tr('Causale:')}</strong> <span className="bonifico__codice" translate="no">{codice}</span></p>
 
       <p className="bonifico__outro">{tr("Troverai l'importo caricato nel wallet una volta ricevuto l'accredito, grazie.")}</p>
     </div>

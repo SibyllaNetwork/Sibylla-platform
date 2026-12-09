@@ -29,6 +29,8 @@
       outline: none
       border-bottom-style: solid
       border-bottom-color: $primary
+      border-radius: 4px 4px 0 0
+      box-shadow: 0 0 0 3px var(--color-focus-ring)
 
     &:disabled
       cursor: not-allowed
@@ -89,6 +91,10 @@
   &.is-selected
     background: alpha($primary, 0.12)
     font-weight: 600
+
+  &:focus-visible
+    outline: 2px solid $primary
+    outline-offset: -2px
 
   &-name
     flex: 1

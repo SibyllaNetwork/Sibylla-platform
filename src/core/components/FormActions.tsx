@@ -25,13 +25,13 @@ const FormActions: React.FC<FormActionsProps> = ({
     {children ?? (
       <>
         {onCancel && (
-          <button className="sib-btn sib-btn--secondary" onClick={onCancel}>
+          <button type="button" className="sib-btn sib-btn--secondary" onClick={onCancel}>
             {cancelLabel}
           </button>
         )}
         {onConfirm && (
-          <button className="sib-btn sib-btn--primary" onClick={onConfirm} disabled={confirmDisabled}>
-            {confirmIcon && <i className={`fa-duotone ${confirmIcon}`} style={{ fontSize: 14, color: '#fff' }} aria-hidden="true" />}
+          <button type="button" className="sib-btn sib-btn--primary" onClick={onConfirm} disabled={confirmDisabled}>
+            {confirmIcon && <i className={`fa-duotone ${confirmIcon} form-actions__icon`} aria-hidden="true" />}
             {confirmLabel}
           </button>
         )}

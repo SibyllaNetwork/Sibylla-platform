@@ -32,11 +32,13 @@ const CheckboxField: React.FC<CheckboxFieldProps> = ({
         className="sib-checkbox mt-0.5"
         checked={checked} defaultChecked={defaultChecked}
         disabled={disabled} onChange={onChange}
+        aria-invalid={!!error || undefined}
+        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
       />
       <div className="flex flex-col gap-0.5">
         {label && <label htmlFor={id} className="text-[13px] font-opensans text-ink cursor-pointer">{withAcronimi(label)}</label>}
-        {error && <span className="text-[11px] font-opensans text-error">{error}</span>}
-        {!error && hint && <span className="text-[11px] font-opensans text-ink-muted">{hint}</span>}
+        {error && <span id={`${id}-error`} className="text-[11px] font-opensans text-error">{error}</span>}
+        {!error && hint && <span id={`${id}-hint`} className="text-[11px] font-opensans text-ink-muted">{hint}</span>}
       </div>
     </div>
   )

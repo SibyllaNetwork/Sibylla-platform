@@ -58,9 +58,15 @@
     padding: 0 12px
     height: 42px
 
+    &:focus-within
+      box-shadow: 0 0 0 3px var(--color-focus-ring)
+
   &__currency
     color: $text-inactive
     font-size: 14px
+
+  &__num
+    font-variant-numeric: tabular-nums
 
   &__input
     flex: 1

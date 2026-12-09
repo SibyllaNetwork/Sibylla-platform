@@ -358,8 +358,9 @@ export default function Forniture({ navigate }: { navigate: (p: string) => void 
 
       <FilterToolbar>
         <div className="forniture__search">
-          <label className="forniture__search-label" htmlFor="search">Cerca</label>
+          <label className="forniture__search-label" htmlFor="forniture-search">Cerca</label>
           <SearchField
+            id="forniture-search"
             placeholder="Cerca fornitori per nome, città o regione…"
             value={search}
             onChange={e => setSearch(e.target.value)}

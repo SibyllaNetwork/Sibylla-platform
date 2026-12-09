@@ -53,7 +53,7 @@ export default function Input({
     'border-[#CFCFCF]',
     'placeholder:text-ink-muted placeholder:font-normal',
     'hover:enabled:not(:read-only):border-[#CFCFCF]',
-    'focus:enabled:border-ink',
+    'focus:enabled:border-ink focus-visible:shadow-[0_0_0_3px_var(--color-focus-ring)]',
     'disabled:text-line disabled:border-[#CFCFCF] disabled:bg-white disabled:cursor-not-allowed disabled:placeholder:text-line',
     sizeClasses[size],
     error ? 'border-error focus:border-error' : '',

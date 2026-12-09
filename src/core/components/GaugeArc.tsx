@@ -13,7 +13,7 @@ const GaugeArc = ({ level }: { level: string }) => {
   const cfg = CFG[lv]
   return (
     <div className={`gauge-bar gauge-bar--${lv}`} style={{ ['--w' as any]: `${Math.round(cfg.pct * 100)}%` }}>
-      <span className="gauge-bar__track"><span className="gauge-bar__fill" /></span>
+      <span className="gauge-bar__track" aria-hidden="true"><span className="gauge-bar__fill" /></span>
       <span className="gauge-bar__label">{cfg.label}</span>
     </div>
   )

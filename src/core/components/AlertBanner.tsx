@@ -16,8 +16,11 @@ interface AlertBannerProps {
 }
 
 const AlertBanner: React.FC<AlertBannerProps> = ({ type = 'success', children, className = '' }) => (
-  <div className={`alert-banner alert-banner--${type} ${className}`}>
-    <i className={`fa-duotone ${ICONS[type]}`} style={{ fontSize: 16 }} aria-hidden="true" />
+  <div
+    className={`alert-banner alert-banner--${type} ${className}`}
+    role={type === 'error' ? 'alert' : 'status'}
+  >
+    <i className={`fa-duotone ${ICONS[type]} alert-banner__icon`} aria-hidden="true" />
     {children}
   </div>
 )

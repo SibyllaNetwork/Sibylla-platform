@@ -29,6 +29,13 @@
     // non superare mai l'altezza dello schermo: scroll interno
     max-height: calc(100vh - 32px)
     overflow-y: auto
+    // lo scroll interno non trascina la pagina sotto
+    overscroll-behavior: contain
+
+    // il box riceve il fuoco all'apertura solo per portarlo dentro la modale:
+    // è un contenitore, non un controllo, quindi niente anello
+    &:focus
+      outline: none
 
     &--sm
       max-width: 360px
@@ -112,28 +119,45 @@
     transition: opacity 0.28s ease 0.06s
 
 // ═══ TOGGLE SWITCH ════════════════════════════════════════════════════════════
-.toggle-switch
+// <button role="switch">: dimensione da --ts-size (impostata dal componente)
+button.toggle-switch
+  --ts-size: 18px
+  width: calc(var(--ts-size) * 2)
+  height: var(--ts-size)
+  padding: 0
+  border: none
   border-radius: 999px
   position: relative
   transition: background 0.2s
   flex-shrink: 0
+  cursor: pointer
 
-  &--on
+  &:focus-visible
+    outline: none
+    box-shadow: 0 0 0 3px var(--color-focus-ring)
+
+  &.toggle-switch--on
     background: $primary
 
-  &--off
+  &.toggle-switch--off
     background: $border
 
-  &--disabled
+  &.toggle-switch--disabled
     opacity: 0.5
-    cursor: not-allowed !important
+    cursor: not-allowed
 
-  &__knob
+  .toggle-switch__knob
     position: absolute
     top: 2px
+    left: 2px
+    width: calc(var(--ts-size) - 4px)
+    height: calc(var(--ts-size) - 4px)
     border-radius: 50%
     background: $white
-    transition: left 0.2s
+    transition: transform 0.2s
+
+  &.toggle-switch--on .toggle-switch__knob
+    transform: translateX(calc(var(--ts-size) - 4px))
 
 // ═══ TOOLTIP ══════════════════════════════════════════════════════════════════
 .tooltip

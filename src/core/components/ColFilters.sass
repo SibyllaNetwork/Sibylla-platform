@@ -37,6 +37,11 @@
   &--on
     color: var(--color-primary)
 
+  &:focus-visible
+    outline: none
+    color: var(--color-primary)
+    box-shadow: 0 0 0 2px var(--color-primary)
+
 .sib-colf__overlay
   position: fixed
   inset: 0
@@ -94,5 +99,6 @@
   letter-spacing: 0
   outline: none
 
-  &:focus
-    border-color: var(--color-primary-300)
+  &:focus-visible
+    border-color: var(--color-link)
+    box-shadow: 0 0 0 3px var(--color-focus-ring)

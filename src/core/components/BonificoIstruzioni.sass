@@ -40,6 +40,12 @@
   &__importo
     color: $error
     font-weight: 700
+    font-variant-numeric: tabular-nums
+
+  // IBAN e codici: non vanno a capo a metà né tradotti dal browser
+  &__iban, &__codice
+    white-space: nowrap
+    font-variant-numeric: tabular-nums
 
   &__outro
     margin: 18px 0 0

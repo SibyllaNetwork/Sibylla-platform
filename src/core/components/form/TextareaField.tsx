@@ -40,9 +40,11 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>((
         value={value} defaultValue={defaultValue} placeholder={placeholder}
         disabled={disabled} required={required}
         onChange={onChange} onBlur={onBlur}
+        aria-invalid={!!error}
+        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
       />
-      {error && <span className="text-[11px] font-opensans text-error">{error}</span>}
-      {!error && hint && <span className="text-[11px] font-opensans text-ink-muted">{hint}</span>}
+      {error && <span id={`${id}-error`} className="text-[11px] font-opensans text-error">{error}</span>}
+      {!error && hint && <span id={`${id}-hint`} className="text-[11px] font-opensans text-ink-muted">{hint}</span>}
     </div>
   )
 })

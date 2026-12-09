@@ -2,7 +2,7 @@ import React, { useState, useRef, useLayoutEffect, useCallback, useId, useMemo }
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import { PAESI } from '../../utils/countryFlags'
-import { FlagBadge } from './NazionalitaSelect'
+import { FlagBadge, navigaOpzioni } from './NazionalitaSelect'
 import './NazionalitaMultiSelect.sass'
 
 export interface NazionalitaMultiSelectProps {
@@ -55,6 +55,8 @@ export default function NazionalitaMultiSelect({
   const toggle = (p: string) =>
     onChange(value.includes(p) ? value.filter((x) => x !== p) : [...value, p])
 
+  const chiudi = () => { setOpen(false); trigRef.current?.focus() }
+
   const filtered = useMemo(() => {
     const q = query.trim().toUpperCase()
     return q ? PAESI.filter((p) => p.includes(q)) : PAESI
@@ -63,7 +65,7 @@ export default function NazionalitaMultiSelect({
   return (
     <div className={clsx('flex flex-col gap-1', className)}>
       {label && (
-        <label htmlFor={id} className="text-[12px] font-semibold font-poppins text-primary">{label}</label>
+        <label id={`${id}-label`} htmlFor={id} className="text-[12px] font-semibold font-poppins text-primary">{label}</label>
       )}
       <div className="nazmulti">
         <button
@@ -73,6 +75,8 @@ export default function NazionalitaMultiSelect({
           disabled={disabled}
           aria-haspopup="listbox"
           aria-expanded={open}
+          aria-labelledby={label ? `${id}-label ${id}` : undefined}
+          aria-label={label ? undefined : placeholder}
           className={clsx('nazmulti__trigger', open && 'is-open')}
           onClick={() => !disabled && setOpen((o) => !o)}
         >
@@ -95,8 +99,9 @@ export default function NazionalitaMultiSelect({
             <div
               ref={popRef}
               className="nazmulti__list"
-              role="listbox"
-              aria-multiselectable="true"
+              role="dialog"
+              aria-label={label ?? 'Seleziona paesi'}
+              onKeyDown={(e) => navigaOpzioni(e, chiudi)}
               style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: pos?.width, visibility: pos ? 'visible' : 'hidden' }}
             >
               <div className="nazmulti__search">
@@ -105,11 +110,14 @@ export default function NazionalitaMultiSelect({
                   type="text"
                   value={query}
                   placeholder="Cerca paese…"
+                  aria-label="Cerca paese"
+                  autoComplete="off"
+                  spellCheck={false}
                   onChange={(e) => setQuery(e.target.value)}
                   autoFocus
                 />
               </div>
-              <div className="nazmulti__opts">
+              <div className="nazmulti__opts" role="listbox" aria-multiselectable="true" aria-label="Paesi">
                 {filtered.length === 0 ? (
                   <div className="nazmulti__empty">Nessun paese trovato.</div>
                 ) : filtered.map((p) => {

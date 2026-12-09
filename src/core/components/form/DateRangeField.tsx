@@ -1,4 +1,4 @@
-import React, { useLayoutEffect } from 'react'
+import React, { useId, useLayoutEffect } from 'react'
 import clsx from 'clsx'
 import { DateRangePicker, CustomProvider } from 'rsuite'
 import itIT from 'rsuite/locales/it_IT'
@@ -63,6 +63,7 @@ const DateRangeField: React.FC<DateRangeFieldProps> = ({
 }) => {
   // In dark il calendario usa il tema scuro di RSuite (popup agganciato al body)
   const theme = useThemeStore((st) => st.theme)
+  const id = useId()
   // RSuite non toglie la classe scura dal body quando il tema torna chiaro
   useLayoutEffect(() => { if (theme !== 'dark') document.body.classList.remove('rs-theme-dark') }, [theme])
   const from = safeParseISO(valueFrom ?? defaultFrom)
@@ -92,12 +93,15 @@ const DateRangeField: React.FC<DateRangeFieldProps> = ({
   return (
     <div className={clsx('flex flex-col gap-1', className)}>
       {label && (
-        <label className="text-[12px] font-semibold font-poppins text-primary">
+        <label htmlFor={id} className="text-[12px] font-semibold font-poppins text-primary">
           {label}{required && <span className="text-error ml-0.5">*</span>}
         </label>
       )}
       <CustomProvider locale={LOCALI[lingua ?? 'it']} theme={theme === 'dark' ? 'dark' : undefined}>
         <DateRangePicker
+          id={id}
+          aria-invalid={!!error || undefined}
+          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           value={value}
           onChange={handleChange as (v: [Date, Date] | null) => void}
           format="dd/MM/yyyy"
@@ -113,8 +117,8 @@ const DateRangeField: React.FC<DateRangeFieldProps> = ({
           className={clsx('sib-daterange', error && 'sib-daterange--error')}
         />
       </CustomProvider>
-      {error  && <span className="text-[11px] font-opensans text-error"><i className="fa-light fa-circle-exclamation mr-1" aria-hidden="true" />{error}</span>}
-      {!error && hint && <span className="text-[11px] font-opensans text-ink-muted">{hint}</span>}
+      {error  && <span id={`${id}-error`} className="text-[11px] font-opensans text-error"><i className="fa-light fa-circle-exclamation mr-1" aria-hidden="true" />{error}</span>}
+      {!error && hint && <span id={`${id}-hint`} className="text-[11px] font-opensans text-ink-muted">{hint}</span>}
     </div>
   )
 }

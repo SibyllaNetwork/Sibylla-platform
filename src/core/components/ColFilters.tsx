@@ -52,16 +52,25 @@ function ColFilters({
   }
 
   // Con position:fixed il popup non segue lo scroll: meglio chiuderlo.
+  // Esc lo chiude e riporta il fuoco sull'icona che l'ha aperto.
   useEffect(() => {
     if (!isOpen) return
     const close = () => onOpen(null)
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      onOpen(null)
+      wrapRef.current?.querySelector<HTMLButtonElement>(`[data-colf="${open}"]`)?.focus()
+    }
     window.addEventListener('scroll', close, true)
     window.addEventListener('resize', close)
+    document.addEventListener('keydown', onEsc, true)
     return () => {
       window.removeEventListener('scroll', close, true)
       window.removeEventListener('resize', close)
+      document.removeEventListener('keydown', onEsc, true)
     }
-  }, [isOpen, onOpen])
+  }, [isOpen, onOpen, open])
 
   // Solo la geometria calcolata a runtime è inline: l'aspetto sta nel .sass.
   const popStyle: React.CSSProperties = { top: pos.top, left: pos.left }
@@ -79,6 +88,9 @@ function ColFilters({
               type="button"
               className={'sib-colf__btn' + (multi[colKey]?.length ? ' sib-colf__btn--on' : '')}
               aria-label={`Filtra per ${label}`}
+              aria-haspopup="dialog"
+              aria-expanded={open === fKey}
+              data-colf={fKey}
               onClick={() => openAt(fKey)}
             >
               <i className="fa-solid fa-filter" aria-hidden="true" />
@@ -87,7 +99,8 @@ function ColFilters({
           {open === fKey && createPortal(
             <>
               <div className="sib-colf__overlay" onClick={() => onOpen(null)} />
-              <div className="sib-colf__pop" style={popStyle} onClick={e => e.stopPropagation()}>
+              <div className="sib-colf__pop" style={popStyle} onClick={e => e.stopPropagation()}
+                role="dialog" aria-label={`Filtra per ${label}`}>
                 <div className="sib-colf__pop-title">scelte multiple</div>
                 {cfg.options.map(o => (
                   <label key={o} className="sib-colf__opt">
@@ -115,6 +128,9 @@ function ColFilters({
               type="button"
               className={'sib-colf__btn' + (text[colKey] ? ' sib-colf__btn--on' : '')}
               aria-label={`Cerca in ${label}`}
+              aria-haspopup="dialog"
+              aria-expanded={open === sKey}
+              data-colf={sKey}
               onClick={() => openAt(sKey)}
             >
               <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
@@ -123,9 +139,14 @@ function ColFilters({
           {open === sKey && createPortal(
             <>
               <div className="sib-colf__overlay" onClick={() => onOpen(null)} />
-              <div className="sib-colf__pop" style={popStyle} onClick={e => e.stopPropagation()}>
+              <div className="sib-colf__pop" style={popStyle} onClick={e => e.stopPropagation()}
+                role="dialog" aria-label={`Cerca in ${label}`}>
                 <input
                   className="sib-colf__input"
+                  type="search"
+                  aria-label={`Cerca in ${label}`}
+                  autoComplete="off"
+                  spellCheck={false}
                   autoFocus
                   value={text[colKey] || ''}
                   onChange={e => onText(colKey, e.target.value)}
@@ -143,7 +164,7 @@ function ColFilters({
           <button
             type="button"
             className={'sib-colf__btn' + (sort?.k === colKey ? ' sib-colf__btn--on' : '')}
-            aria-label={`Ordina per ${label}`}
+            aria-label={sortTip}
             onClick={() => onToggleSort(colKey)}
           >
             <i className={`fa-solid ${sortIco}`} aria-hidden="true" />

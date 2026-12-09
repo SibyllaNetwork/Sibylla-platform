@@ -173,7 +173,7 @@ export default function Ico({ n, s = 20, c = '#fff', c2, w = 'duotone' }: IcoPro
     if (process.env.NODE_ENV === 'development') {
       console.warn(`[Ico] icona non trovata: "${n}" — aggiungi a FA_MAP in Ico.tsx`)
     }
-    return <i className={`fa-${w} fa-circle-dot`} style={{ fontSize: s, color: c }} />
+    return <i className={`fa-${w} fa-circle-dot`} style={{ fontSize: s, color: c }} aria-hidden="true" />
   }
 
   const duotoneVars = c2 && w === 'duotone' ? {
@@ -185,6 +185,7 @@ export default function Ico({ n, s = 20, c = '#fff', c2, w = 'duotone' }: IcoPro
     <i
       className={`fa-${w} ${faName}`}
       style={{ fontSize: s, color: c, flexShrink: 0, ...duotoneVars }}
+      aria-hidden="true"
     />
   )
 }

@@ -213,7 +213,7 @@ function TipoCameraFilter({ soloTotem, onApply }: { soloTotem: boolean; onApply:
           <div className="sdd__menu-title">Lista camere</div>
           <div className="sdd__menu-row">
             <span>Solo totem</span>
-            <ToggleSwitch checked={draft} onChange={setDraft} />
+            <ToggleSwitch checked={draft} onChange={setDraft} ariaLabel="Solo totem" />
           </div>
           <div className="sdd__menu-actions">
             <button type="button" className="sib-btn sib-btn--primary sib-btn--sm" onClick={() => { onApply(draft); setOpen(false) }}>OK</button>
@@ -574,7 +574,7 @@ export default function SuggerimentiDataDriven({ navigate }: { navigate: (p: str
                     {r.overbooking !== undefined && (
                       <span className="sdd__ob">
                         <span>Overbooking</span>
-                        <ToggleSwitch checked={ob[r.id] ?? r.overbooking} onChange={(v) => setOb((o) => ({ ...o, [r.id]: v }))} disabled={sent} />
+                        <ToggleSwitch checked={ob[r.id] ?? r.overbooking} onChange={(v) => setOb((o) => ({ ...o, [r.id]: v }))} disabled={sent} ariaLabel="Overbooking" />
                       </span>
                     )}
                     <RoomPips from={r.edist} to={r.suggerito} />

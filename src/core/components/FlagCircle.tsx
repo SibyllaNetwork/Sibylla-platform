@@ -44,6 +44,8 @@ export default function FlagCircle({ code, emoji, name, size = 22, className }: 
           className="flag-circle__img"
           src={src}
           alt=""
+          width={size}
+          height={size}
           loading="lazy"
           onError={() => setFailed(true)}
         />

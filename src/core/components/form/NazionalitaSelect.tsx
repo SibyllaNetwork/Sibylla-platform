@@ -1,9 +1,27 @@
-import React, { useState, useRef, useLayoutEffect, useCallback } from 'react'
+import React, { useState, useRef, useLayoutEffect, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import { PAESI, countryFlag } from '../../utils/countryFlags'
 import FlagCircle from '../FlagCircle'
 import './NazionalitaSelect.sass'
+
+/**
+ * Tastiera dentro una lista di opzioni in portale: ↑/↓ (e Home/Fine) spostano il
+ * fuoco tra le opzioni, Esc chiude. Condivisa con NazionalitaMultiSelect.
+ */
+export function navigaOpzioni(e: React.KeyboardEvent<HTMLElement>, onEsc: () => void) {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onEsc(); return }
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+  const opts = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="option"]'))
+  if (!opts.length) return
+  e.preventDefault()
+  const i = opts.indexOf(document.activeElement as HTMLElement)
+  const next = e.key === 'Home' ? 0
+    : e.key === 'End' ? opts.length - 1
+    : e.key === 'ArrowDown' ? (i < 0 ? 0 : Math.min(opts.length - 1, i + 1))
+    : (i <= 0 ? 0 : i - 1)
+  opts[next].focus()
+}
 
 // Bandiera tonda: SVG circolare condiviso (vedi FlagCircle), con l'emoji come
 // solo ripiego per i paesi senza SVG.
@@ -24,13 +42,15 @@ export interface NazionalitaSelectProps {
   placeholder?: string
   disabled?: boolean
   className?: string
+  /** Nome accessibile del campo (di solito l'etichetta che gli sta accanto). */
+  ariaLabel?: string
 }
 
 // Select delle nazionalità con bandierine tonde. Dropdown custom (le <option>
 // native non possono contenere immagini/HTML), reso in un portale con
 // position:fixed per non essere mai tagliato dalle card contenitrici.
 export default function NazionalitaSelect({
-  value, onChange, placeholder = 'Seleziona nazionalità', disabled = false, className,
+  value, onChange, placeholder = 'Seleziona nazionalità', disabled = false, className, ariaLabel = 'Nazionalità',
 }: NazionalitaSelectProps) {
   const [open, setOpen] = useState(false)
   const trigRef = useRef<HTMLButtonElement>(null)
@@ -61,6 +81,17 @@ export default function NazionalitaSelect({
     }
   }, [open, reposition])
 
+  // All'apertura il fuoco va sull'opzione scelta (o sulla prima), appena la lista è posizionata
+  useEffect(() => {
+    if (!open || !pos || !popRef.current) return
+    if (popRef.current.contains(document.activeElement)) return
+    const el = popRef.current.querySelector<HTMLElement>('[aria-selected="true"]')
+      ?? popRef.current.querySelector<HTMLElement>('[role="option"]')
+    el?.focus({ preventScroll: false })
+  }, [open, pos])
+
+  const chiudi = () => { setOpen(false); trigRef.current?.focus() }
+
   return (
     <div className={clsx('nazsel', className)}>
       <button
@@ -69,6 +100,7 @@ export default function NazionalitaSelect({
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-label={value ? `${ariaLabel}: ${value}` : ariaLabel}
         className="nazsel__trigger"
         onClick={() => !disabled && setOpen((o) => !o)}
       >
@@ -85,6 +117,8 @@ export default function NazionalitaSelect({
             ref={popRef}
             className="nazsel__list"
             role="listbox"
+            aria-label={ariaLabel}
+            onKeyDown={(e) => navigaOpzioni(e, chiudi)}
             style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: pos?.width, visibility: pos ? 'visible' : 'hidden' }}
           >
             {PAESI.map((p) => (
@@ -94,7 +128,7 @@ export default function NazionalitaSelect({
                 role="option"
                 aria-selected={value === p}
                 className={clsx('nazsel__opt', value === p && 'is-selected')}
-                onClick={() => { onChange(p); setOpen(false) }}
+                onClick={() => { onChange(p); chiudi() }}
               >
                 <FlagBadge name={p} />
                 <span className="nazsel__opt-name">{p}</span>

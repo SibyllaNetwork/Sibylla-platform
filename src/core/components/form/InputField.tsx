@@ -97,8 +97,10 @@ const InputField = forwardRef<HTMLInputElement, InputFieldProps>((
         {isPassword ? (
           <button
             type="button"
-            tabIndex={-1}
             onClick={() => setShowPassword(v => !v)}
+            aria-label={showPassword ? 'Nascondi password' : 'Mostra password'}
+            aria-pressed={showPassword}
+            aria-controls={id}
             className="absolute right-3 text-[13px] text-ink-subtle cursor-pointer"
           >
             <i className={`fa-light ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`} aria-hidden="true" />

@@ -1,5 +1,6 @@
-import React, { useState, useRef, useEffect, useLayoutEffect } from 'react'
+import React, { useState, useRef, useEffect, useId, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
+import './Tooltip.sass'
 
 interface TooltipProps {
   text?:     string
@@ -19,6 +20,7 @@ export default function Tooltip({ text, content, children, position = 'top', var
   // dentro testo (<p>, <h2>, celle, bottoni), senza markup non valido.
   const wrapRef = useRef<HTMLSpanElement>(null)
   const boxRef  = useRef<HTMLSpanElement>(null)
+  const tipId   = useId()
 
   const show = () => {
     if (!wrapRef.current) return
@@ -36,6 +38,14 @@ export default function Tooltip({ text, content, children, position = 'top', var
 
   // Nascondi se componente viene smontato
   useEffect(() => () => setVisible(false), [])
+
+  // Esc nasconde il tooltip aperto (senza spostare il fuoco)
+  useEffect(() => {
+    if (!visible) return
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') hide() }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [visible])
 
   useLayoutEffect(() => {
     if (!visible) return
@@ -58,24 +68,8 @@ export default function Tooltip({ text, content, children, position = 'top', var
   const longText = !hasContent && typeof text === 'string' && text.length > 34
   const wrap = hasContent || longText
   const light = variant === 'light'
+  // Solo la geometria è inline (calcolata a runtime): l'aspetto sta in Tooltip.sass
   const boxStyle: React.CSSProperties = {
-    display:     'block',
-    position:    'fixed',
-    zIndex:      9999,
-    background:  light ? '#fff' : '#1E293B',
-    color:       light ? '#1f2937' : '#fff',
-    border:      light ? '1px solid #E2E8F0' : 'none',
-    fontSize:    11,
-    fontWeight:  500,
-    borderRadius: light ? 10 : 6,
-    padding:     hasContent ? (light ? '12px 14px' : '8px 12px') : (wrap ? '7px 11px' : '5px 10px'),
-    whiteSpace:  wrap ? 'normal' : 'nowrap',
-    overflowWrap: 'anywhere',
-    pointerEvents: 'none',
-    boxShadow:   light ? '0 8px 24px rgba(32,71,105,0.18)' : '0 4px 12px rgba(32,71,105,0.25)',
-    maxWidth:    hasContent ? 320 : 260,
-    width:       'max-content',
-    lineHeight:  1.4,
     ...(position === 'top' && {
       left:      coords.x,
       top:       coords.y - 8,
@@ -97,23 +91,42 @@ export default function Tooltip({ text, content, children, position = 'top', var
       transform: `translateX(${shift}px) translateY(-50%)`,
     }),
   }
+  const boxCls = [
+    'sib-tip',
+    hasContent ? 'sib-tip--rich' : wrap ? 'sib-tip--wrap' : '',
+    light ? 'sib-tip--light' : '',
+  ].filter(Boolean).join(' ')
+
+  // Chi usa un lettore di schermo sente il testo del tooltip come descrizione
+  // del controllo: aria-describedby sul figlio (se è un elemento singolo e non
+  // ripete già lo stesso testo come aria-label).
+  const shown = visible && (hasContent || !!text)
+  let anchor = children
+  if (shown && React.isValidElement(children)) {
+    const p = children.props as Record<string, unknown>
+    if (p['aria-label'] !== text) {
+      anchor = React.cloneElement(children as React.ReactElement<Record<string, unknown>>, {
+        'aria-describedby': [p['aria-describedby'], tipId].filter(Boolean).join(' '),
+      })
+    }
+  }
 
   return (
     <>
       <span
         ref={wrapRef}
-        style={{ display: 'inline-flex' }}
+        className="sib-tip-anchor"
         onMouseEnter={show}
         onMouseLeave={hide}
         onFocus={show}
         onBlur={hide}
       >
-        {children}
+        {anchor}
       </span>
       {/* Portal nel body: un antenato con container-type, transform o filter
           diventerebbe il riferimento di position: fixed, spostando e tagliando la box */}
-      {visible && (hasContent || text) && createPortal(
-        <span ref={boxRef} style={boxStyle}>{hasContent ? content : text}</span>,
+      {shown && createPortal(
+        <span ref={boxRef} id={tipId} role="tooltip" className={boxCls} style={boxStyle}>{hasContent ? content : text}</span>,
         document.body,
       )}
     </>

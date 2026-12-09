@@ -50,26 +50,26 @@ export default function Widget({
             <button
               type="button"
               className="widget__action"
-              aria-label={collapsed ? 'Espandi' : 'Comprimi'}
+              aria-label={collapsed ? `Espandi ${title}` : `Comprimi ${title}`}
+              aria-expanded={!collapsed}
               onClick={() => onToggleCollapse(id)}
             >
-              <i className={`fa-light ${collapsed ? 'fa-plus' : 'fa-minus'}`} />
+              <i className={`fa-light ${collapsed ? 'fa-plus' : 'fa-minus'}`} aria-hidden="true" />
             </button>
           )}
           {onDragStart && (
             <span className="widget__action widget__action--drag" aria-hidden="true" title="Trascina">
-              <i className="fa-light fa-up-down-left-right" />
+              <i className="fa-light fa-up-down-left-right" aria-hidden="true" />
             </span>
           )}
           {onClose && (
             <button
               type="button"
               className="widget__action widget__action--close"
-              aria-label="Chiudi card"
-              title="Chiudi"
+              aria-label={`Chiudi ${title}`}
               onClick={() => onClose(id)}
             >
-              <i className="fa-light fa-xmark" />
+              <i className="fa-light fa-xmark" aria-hidden="true" />
             </button>
           )}
         </div>

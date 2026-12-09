@@ -257,8 +257,9 @@ export default function CreaStruttura({
         }
       >
         <div className="crea-struttura__search">
-          <label className="crea-struttura__search-label" htmlFor="search">Cerca</label>
+          <label className="crea-struttura__search-label" htmlFor="crea-struttura-search">Cerca</label>
           <SearchField
+            id="crea-struttura-search"
             placeholder="Cerca per nome o città"
             value={search}
             onChange={e => setSearch(e.target.value)}

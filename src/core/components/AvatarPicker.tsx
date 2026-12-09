@@ -22,8 +22,8 @@ export default function AvatarPicker({ open, onClose, value, onSelect, allowUplo
     const file = e.target.files?.[0]
     e.target.value = ''   // permette di ricaricare lo stesso file
     if (!file) return
-    if (!file.type.startsWith('image/')) { setUploadError('Seleziona un file immagine.'); return }
-    if (file.size > MAX_BYTES)           { setUploadError('Immagine troppo grande (max 2MB).'); return }
+    if (!file.type.startsWith('image/')) { setUploadError('Il file non è un\u2019immagine: scegli un JPG, PNG o SVG.'); return }
+    if (file.size > MAX_BYTES)           { setUploadError('Immagine troppo grande: scegline una fino a 2\u00A0MB.'); return }
     setUploadError('')
     const reader = new FileReader()
     reader.onload = () => {
@@ -40,7 +40,7 @@ export default function AvatarPicker({ open, onClose, value, onSelect, allowUplo
       {allowUpload && (
         <div className="avatar-picker__upload">
           {isUploaded(value) && (
-            <img className="avatar-picker__upload-preview" src={value} alt="Foto caricata" />
+            <img className="avatar-picker__upload-preview" src={value} alt="Foto caricata" width={48} height={48} />
           )}
           <button
             type="button"
@@ -53,21 +53,25 @@ export default function AvatarPicker({ open, onClose, value, onSelect, allowUplo
             ref={fileRef}
             type="file"
             accept="image/*"
+            aria-label="Carica una foto"
+            tabIndex={-1}
             className="avatar-picker__file"
             onChange={handleFile}
           />
-          {uploadError && <span className="avatar-picker__upload-error">{uploadError}</span>}
+          {uploadError && <span className="avatar-picker__upload-error" role="alert">{uploadError}</span>}
         </div>
       )}
 
-      <div className="avatar-picker__grid">
-        {avatarIds.map(id => (
+      <div className="avatar-picker__grid" role="group" aria-label="Avatar disponibili">
+        {avatarIds.map((id, i) => (
           <button
             key={id}
             type="button"
+            aria-label={`Avatar ${i + 1}`}
+            aria-pressed={value === id}
             className={`avatar-picker__item ${value === id ? 'avatar-picker__item--on' : ''}`}
             onClick={() => { onSelect(id); onClose() }}>
-            <img src={avatarUrl(id)} alt="" loading="lazy" />
+            <img src={avatarUrl(id)} alt="" loading="lazy" width={64} height={64} />
           </button>
         ))}
       </div>

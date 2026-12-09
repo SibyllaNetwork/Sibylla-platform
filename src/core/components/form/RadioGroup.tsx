@@ -32,8 +32,14 @@ const RadioGroup: React.FC<RadioGroupProps> = ({
   const id = useId()
   return (
     <div className={clsx('flex flex-col gap-1', className)}>
-      {label && <span className="text-[12px] font-semibold font-poppins text-primary">{withAcronimi(label)}</span>}
-      <div className={verticale ? 'flex flex-col items-start gap-2 py-1' : 'flex items-center gap-4 h-9'}>
+      {label && <span id={`${id}-label`} className="text-[12px] font-semibold font-poppins text-primary">{withAcronimi(label)}</span>}
+      <div
+        role="radiogroup"
+        aria-labelledby={label ? `${id}-label` : undefined}
+        aria-invalid={!!error || undefined}
+        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        className={verticale ? 'flex flex-col items-start gap-2 py-1' : 'flex items-center gap-4 h-9'}
+      >
         {options.map(opt => {
           const isDisabled = disabled || !!opt.disabled
           const control = (

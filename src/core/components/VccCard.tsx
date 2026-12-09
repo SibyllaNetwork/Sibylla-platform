@@ -27,8 +27,8 @@ export default function VccCard({ seed }: { seed: string }) {
       <div className="vcc__face vcc__face--front">
         {/* Marchio, logo e chip sono già nell'SVG di sfondo: sovrapponiamo solo i dati dinamici */}
         <div className="vcc__details">
-          <div className="vcc__number">{number}</div>
-          <div className="vcc__expiry">{expiry}</div>
+          <div className="vcc__number" translate="no">{number}</div>
+          <div className="vcc__expiry" translate="no">{expiry}</div>
         </div>
       </div>
 
@@ -36,7 +36,7 @@ export default function VccCard({ seed }: { seed: string }) {
       <div className="vcc__face vcc__face--back">
         <div className="vcc__stripe" aria-hidden="true" />
         <div className="vcc__signature">
-          <span className="vcc__cvv">{cvv}</span>
+          <span className="vcc__cvv" translate="no">{cvv}</span>
         </div>
       </div>
     </div>

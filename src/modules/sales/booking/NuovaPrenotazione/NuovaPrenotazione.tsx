@@ -1878,7 +1878,7 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
           <div className="modimp__body">
             <section className="modimp__section">
               <div className="modimp__toggle-row">
-                <ToggleSwitch checked={modGlobalActive} onChange={setModGlobalActive} />
+                <ToggleSwitch checked={modGlobalActive} onChange={setModGlobalActive} ariaLabel="Applica modifica globale" />
                 <div className="modimp__toggle-label">
                   <span className="modimp__toggle-title">Applica modifica globale</span>
                   <span className="modimp__toggle-hint">Calcola in automatico tutti gli importi delle righe sottostanti.</span>
