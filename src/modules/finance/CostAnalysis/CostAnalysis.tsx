@@ -420,16 +420,12 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
           info={`Costi ${selParziale ? 'delle voci accese nel grafico Costi per mese' : 'operativi dell\'anno (diretti di reparto, indistribuiti, affitti e ammortamenti)'}, a confronto con il ${data.anno - 1} (LY); un aumento è segnato in rosso. Passa col mouse sulla curva per il valore di ogni mese.`}
         />
         <KpiTile bare
-          label="Fissi / variabili" icon="fa-lock" slot={1} index={1}
-          value={sel.fissiPct} format={(n) => `${fmtPct(n, 0)} fissi`}
-          split={[
-            { label: 'Fissi', value: fmtEurK(sel.fissi), share: fmtPct(sel.fissiPct, 0) },
-            { label: 'Variabili', value: fmtEurK(sel.variabili), share: fmtPct(100 - sel.fissiPct, 0) },
-          ]}
-          delta={sel.fissiPct - selLY.fissiPct} deltaSuffix=" pt" invertDelta
-          spark={sel.spark.fissiPct} sparkLabels={mesiSpark} sparkVariant="background"
-          compare={{ label: 'LY', value: selLY.fissiPct }}
-          info={`Quota fissa · quota variabile dei costi ${selParziale ? 'selezionati nel grafico' : 'dell\'anno'}: fissi ${fmtEurK(sel.fissi)}, variabili ${fmtEurK(sel.variabili)}. La variazione è in punti sulla quota fissa del ${data.anno - 1} (più costi fissi = gestione più rigida).`}
+          label="Costo camera" icon="fa-bed" slot={6} index={1}
+          value={sel.perCamera} format={(n) => fmtEur(n, 0)}
+          delta={varPct(sel.perCamera, selLY.perCamera)} invertDelta
+          spark={sel.spark.perCamera} sparkLabels={mesiSpark} sparkVariant="background"
+          compare={{ label: 'LY', value: selLY.perCamera }}
+          info={`Costi ${selParziale ? 'selezionati nel grafico' : 'totali'} diviso camere occupate: quanto costa servire una camera, comprese le quote fisse. A confronto con il ${data.anno - 1} (LY).`}
         />
         <KpiTile bare
           label="Diretti / indiretti" icon="fa-sitemap" slot={2} index={2}
@@ -444,12 +440,16 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
           info={`Quota diretta (attribuita a un reparto) · quota indiretta (indistribuiti, affitti e ammortamenti) dei costi ${selParziale ? 'selezionati nel grafico' : 'dell\'anno'}: diretti ${fmtEurK(sel.diretti)}, indiretti ${fmtEurK(sel.indiretti)}. Variazione in punti sulla quota diretta del ${data.anno - 1}.`}
         />
         <KpiTile bare
-          label="Costo camera" icon="fa-bed" slot={6} index={3}
-          value={sel.perCamera} format={(n) => fmtEur(n, 0)}
-          delta={varPct(sel.perCamera, selLY.perCamera)} invertDelta
-          spark={sel.spark.perCamera} sparkLabels={mesiSpark} sparkVariant="background"
-          compare={{ label: 'LY', value: selLY.perCamera }}
-          info={`Costi ${selParziale ? 'selezionati nel grafico' : 'totali'} diviso camere occupate: quanto costa servire una camera, comprese le quote fisse. A confronto con il ${data.anno - 1} (LY).`}
+          label="Fissi / variabili" icon="fa-lock" slot={1} index={3}
+          value={sel.fissiPct} format={(n) => `${fmtPct(n, 0)} fissi`}
+          split={[
+            { label: 'Fissi', value: fmtEurK(sel.fissi), share: fmtPct(sel.fissiPct, 0) },
+            { label: 'Variabili', value: fmtEurK(sel.variabili), share: fmtPct(100 - sel.fissiPct, 0) },
+          ]}
+          delta={sel.fissiPct - selLY.fissiPct} deltaSuffix=" pt" invertDelta
+          spark={sel.spark.fissiPct} sparkLabels={mesiSpark} sparkVariant="background"
+          compare={{ label: 'LY', value: selLY.fissiPct }}
+          info={`Quota fissa · quota variabile dei costi ${selParziale ? 'selezionati nel grafico' : 'dell\'anno'}: fissi ${fmtEurK(sel.fissi)}, variabili ${fmtEurK(sel.variabili)}. La variazione è in punti sulla quota fissa del ${data.anno - 1} (più costi fissi = gestione più rigida).`}
         />
         <KpiTile bare
           label="Food cost" icon="fa-utensils" slot={3} index={4}
