@@ -59,7 +59,7 @@
     // specifico di `&__table td` per vincere sul padding compatto.
     td.bdg-ric__mese-cell
       padding-top: 9px !important
-      padding-bottom: 5px !important
+      padding-bottom: 12px !important
 
   // ── Sopra-header: 4 macro-aree con 4 sfondi differenti (solo le sopra-leader) ─
   // Anno precedente = grigio · Imposta budget = bianco (a scomparsa) ·
@@ -156,11 +156,6 @@
     width: 172px
     min-width: 172px
     max-width: 172px
-
-  &__mese-wrap
-    display: inline-flex
-    align-items: center
-    gap: 10px
 
   &__baffo
     flex: none
@@ -320,16 +315,57 @@
 
   // ── Badge calendario del mese (anno in alto, mese sotto) ─────────────────────
   // Badge più basso (stretto in altezza); spaziatura in `&__table td.…mese-cell`.
+  // Il calendario è il pulsante che apre il dettaglio del mese
   &__cal
     position: relative
     display: inline-flex
     flex-direction: column
     width: 38px
     height: 34px
+    padding: 0
+    font: inherit
     border-radius: 7px
     background: $white
     border: 1px solid $primary-200
     box-shadow: 0 2px 7px rgba(32, 71, 105, 0.14)
+    cursor: pointer
+    transition: transform .15s ease, box-shadow .15s ease
+
+    &:hover
+      transform: translateY(-1px)
+      box-shadow: 0 4px 12px rgba(32, 71, 105, 0.24)
+
+    &:focus-visible
+      outline: 2px solid $primary
+      outline-offset: 2px
+
+  // Linguetta con la freccia appesa sotto il calendario, al centro (come un
+  // segnalibro): stesso colore della testata, non copre il nome del mese
+  &__cal-tab
+    position: absolute
+    left: 50%
+    bottom: -9px
+    z-index: 3
+    display: flex
+    align-items: center
+    justify-content: center
+    width: 20px
+    height: 9px
+    margin-left: -10px
+    border-radius: 0 0 5px 5px
+    background: $primary
+    color: #fff
+    font-size: 6.5px
+    line-height: 1
+
+    i
+      transition: transform .2s ease
+
+  &__cal.is-aperto .bdg-ric__cal-tab i
+    transform: rotate(180deg)
+
+  &__cal--past .bdg-ric__cal-tab
+    background: $text-inactive
 
     // anelli di rilegatura
     &::before, &::after
@@ -525,9 +561,6 @@
     &__table th, &__table td
       padding-left: 3px !important
       padding-right: 3px !important
-
-    &__mese-wrap
-      gap: 4px
 
     &__baffo
       width: 16px

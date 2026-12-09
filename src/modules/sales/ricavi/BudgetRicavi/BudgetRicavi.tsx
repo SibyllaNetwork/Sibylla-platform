@@ -349,17 +349,15 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
                 righe.push({
                   key: r.mese, cls: 'bdg-ric__row--mese' + (aperto ? ' bdg-ric__row--aperto' : ''), past,
                   label: (
-                    <span className="bdg-ric__mese-wrap">
-                      <Tooltip text={aperto ? 'Chiudi il dettaglio' : 'Apri il dettaglio'}>
-                        <button type="button" className="bdg-ric__baffo" aria-expanded={aperto} aria-label={`${r.mese} ${anno}: dettaglio`} onClick={() => alterna(setMesiAperti, i)}>
-                          <i className={`fa-solid fa-chevron-${aperto ? 'up' : 'down'}`} aria-hidden="true" />
-                        </button>
-                      </Tooltip>
-                      <span className={'bdg-ric__cal' + (past ? ' bdg-ric__cal--past' : '')} aria-label={`${r.mese} ${anno}`}>
+                    // Il calendario stesso apre il dettaglio: la linguetta in basso a
+                    // destra dice se è aperto (freccia in su) o chiuso
+                    <Tooltip text={aperto ? 'Chiudi il dettaglio del mese' : 'Apri il dettaglio del mese'}>
+                      <button type="button" className={'bdg-ric__cal' + (past ? ' bdg-ric__cal--past' : '') + (aperto ? ' is-aperto' : '')} aria-expanded={aperto} aria-label={`${r.mese} ${anno}: ${aperto ? 'chiudi' : 'apri'} il dettaglio`} onClick={() => alterna(setMesiAperti, i)}>
                         <span className="bdg-ric__cal-head">{anno}</span>
                         <span className="bdg-ric__cal-day">{r.mese}</span>
-                      </span>
-                    </span>
+                        <span className="bdg-ric__cal-tab" aria-hidden="true"><i className="fa-solid fa-chevron-down" /></span>
+                      </button>
+                    </Tooltip>
                   ),
                   prec: val(r.precRN, r.precRev), bdg: val(r.prevRN, r.prevRev), corr: val(r.corrRN, r.corrRev),
                   imp: past ? (
