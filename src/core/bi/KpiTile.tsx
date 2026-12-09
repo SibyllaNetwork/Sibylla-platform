@@ -20,6 +20,24 @@ export interface KpiSplitPart {
   value: string
   /** Quota già formattata (es. «61%»). */
   share?: string
+  /** Andamento mese per mese di questo valore: curva piccola sotto l'importo. */
+  spark?: number[]
+}
+
+/** Curva piccola di un valore del riquadro diviso (una per parte), col punto sull'ultimo mese. */
+function SplitSpark({ data }: { data: number[] }) {
+  if (data.length < 2) return null
+  const min = Math.min(...data)
+  const max = Math.max(...data)
+  const y = (v: number) => (max === min ? 12 : 21 - ((v - min) / (max - min)) * 18)
+  const x = (i: number) => (i / (data.length - 1)) * 100
+  const punti = data.map((v, i) => `${x(i).toFixed(2)},${y(v).toFixed(2)}`).join(' ')
+  return (
+    <svg className="kpi-tile__split-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
+      <polyline points={punti} vectorEffect="non-scaling-stroke" />
+      <circle cx={x(data.length - 1)} cy={y(data[data.length - 1])} r="2.2" />
+    </svg>
+  )
 }
 
 export interface KpiTileProps {
@@ -160,6 +178,7 @@ export default function KpiTile({
                     {p.share && <span className="kpi-tile__split-share">{p.share}</span>}
                   </span>
                   <span className="kpi-tile__split-val">{p.value}</span>
+                  {p.spark && <SplitSpark data={p.spark} />}
                 </span>
               ))}
             </span>

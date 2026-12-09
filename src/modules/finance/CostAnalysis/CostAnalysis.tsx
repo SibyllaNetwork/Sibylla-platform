@@ -80,8 +80,10 @@ function indicatoriSelezione(d: FinanceData, pesi: Record<string, number>) {
     personalePct: pct(tot('pers'), tot('ricavi')),
     spark: {
       costi: mesi.map((m) => m.costi),
-      fissiPct: mesi.map((m) => pct(m.fissi, m.costi)),
-      direttiPct: mesi.map((m) => pct(m.diretti, m.costi)),
+      fissi: mesi.map((m) => m.fissi),
+      variabili: mesi.map((m) => m.costi - m.fissi),
+      diretti: mesi.map((m) => m.diretti),
+      indiretti: mesi.map((m) => m.costi - m.diretti),
       perCamera: mesi.map((m) => (m.camere ? m.costi / m.camere : 0)),
       foodPct: mesi.map((m) => pct(m.food, m.ricaviFb)),
       personalePct: mesi.map((m) => pct(m.pers, m.ricavi)),
@@ -431,11 +433,10 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
           label="Diretti / indiretti" icon="fa-sitemap" slot={2} index={2}
           value={sel.direttiPct} format={(n) => `${fmtPct(n, 0)} diretti`}
           split={[
-            { label: 'Diretti', value: fmtEurK(sel.diretti), share: fmtPct(sel.direttiPct, 0) },
-            { label: 'Indiretti', value: fmtEurK(sel.indiretti), share: fmtPct(100 - sel.direttiPct, 0) },
+            { label: 'Diretti', value: fmtEurK(sel.diretti), share: fmtPct(sel.direttiPct, 0), spark: sel.spark.diretti },
+            { label: 'Indiretti', value: fmtEurK(sel.indiretti), share: fmtPct(100 - sel.direttiPct, 0), spark: sel.spark.indiretti },
           ]}
           delta={sel.direttiPct - selLY.direttiPct} deltaSuffix=" pt"
-          spark={sel.spark.direttiPct} sparkLabels={mesiSpark} sparkVariant="background"
           compare={{ label: 'LY', value: selLY.direttiPct }}
           info={`Quota diretta (attribuita a un reparto) · quota indiretta (indistribuiti, affitti e ammortamenti) dei costi ${selParziale ? 'selezionati nel grafico' : 'dell\'anno'}: diretti ${fmtEurK(sel.diretti)}, indiretti ${fmtEurK(sel.indiretti)}. Variazione in punti sulla quota diretta del ${data.anno - 1}.`}
         />
@@ -443,11 +444,10 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
           label="Fissi / variabili" icon="fa-lock" slot={1} index={3}
           value={sel.fissiPct} format={(n) => `${fmtPct(n, 0)} fissi`}
           split={[
-            { label: 'Fissi', value: fmtEurK(sel.fissi), share: fmtPct(sel.fissiPct, 0) },
-            { label: 'Variabili', value: fmtEurK(sel.variabili), share: fmtPct(100 - sel.fissiPct, 0) },
+            { label: 'Fissi', value: fmtEurK(sel.fissi), share: fmtPct(sel.fissiPct, 0), spark: sel.spark.fissi },
+            { label: 'Variabili', value: fmtEurK(sel.variabili), share: fmtPct(100 - sel.fissiPct, 0), spark: sel.spark.variabili },
           ]}
           delta={sel.fissiPct - selLY.fissiPct} deltaSuffix=" pt" invertDelta
-          spark={sel.spark.fissiPct} sparkLabels={mesiSpark} sparkVariant="background"
           compare={{ label: 'LY', value: selLY.fissiPct }}
           info={`Quota fissa · quota variabile dei costi ${selParziale ? 'selezionati nel grafico' : 'dell\'anno'}: fissi ${fmtEurK(sel.fissi)}, variabili ${fmtEurK(sel.variabili)}. La variazione è in punti sulla quota fissa del ${data.anno - 1} (più costi fissi = gestione più rigida).`}
         />
