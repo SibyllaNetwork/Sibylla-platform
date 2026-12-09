@@ -135,7 +135,7 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
   const alterna = <T,>(set: React.Dispatch<React.SetStateAction<T[]>>, x: T) =>
     set((p) => (p.includes(x) ? p.filter((y) => y !== x) : [...p, x]))
 
-  // Mesi già trascorsi: valori fissi (non editabili) e sbiaditi
+  // Mesi già trascorsi: testi più chiari (le % di Imposta budget restano editabili)
   const now = new Date()
   const isPast = (i: number) => {
     const y = Number(anno)
@@ -152,8 +152,10 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
     const via = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => !mesi(Number(k.split('-')[0])))) as Record<string, T>
     setPctSeg(via); setPctSrv(via)
   }
-  const applyAllRN  = (v: string) => { const n = num(v); setHeadRN(n);  setDRN((p) => p.map((x, i) => (isPast(i) ? x : n))); riallinea((i) => !isPast(i)) }
-  const applyAllADR = (v: string) => { const n = num(v); setHeadADR(n); setDADR((p) => p.map((x, i) => (isPast(i) ? x : n))); riallinea((i) => !isPast(i)) }
+  // "Applica a tutti": tutti i 12 mesi, anche quelli già trascorsi (il budget
+  // si imposta su qualunque mese).
+  const applyAllRN  = (v: string) => { const n = num(v); setHeadRN(n);  setDRN((p) => p.map(() => n)); riallinea(() => true) }
+  const applyAllADR = (v: string) => { const n = num(v); setHeadADR(n); setDADR((p) => p.map(() => n)); riallinea(() => true) }
 
   const rows = useMemo(() => MESI.map((m, i) => {
     const precRev = m.precRN * m.precADR
@@ -358,28 +360,22 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
                     </button>
                   ),
                   prec: val(r.precRN, r.precRev), bdg: val(r.prevRN, r.prevRev), corr: val(r.corrRN, r.corrRev),
-                  imp: past ? (
-                    <>
-                      <td className="bdg-ric__imp-cell bdg-ric__imp-past bdg-ric__gsep">{dRN[i]}</td>
-                      <td className="bdg-ric__imp-cell bdg-ric__imp-past">{dADR[i].toLocaleString('it-IT', { minimumFractionDigits: 2 })}</td>
-                    </>
-                  ) : (
+                  imp: (
                     <>
                       <td className="bdg-ric__imp-cell bdg-ric__gsep">
-                        <input type="number" min={0} step={1} className="sib-input bdg-ric__imp-input" value={dRN[i]} onChange={(e) => setD(setDRN, i, e.target.value)} />
+                        <input type="number" min={0} step={1} className="sib-input bdg-ric__imp-input" value={dRN[i]} aria-label={`%RN ${NOMI_MESE[i]}`} onChange={(e) => setD(setDRN, i, e.target.value)} />
                       </td>
                       <td className="bdg-ric__imp-cell">
-                        <input type="number" min={0} step={0.01} className="sib-input bdg-ric__imp-input" value={dADR[i]} onChange={(e) => setD(setDADR, i, e.target.value)} />
+                        <input type="number" min={0} step={0.01} className="sib-input bdg-ric__imp-input" value={dADR[i]} aria-label={`%ADR ${NOMI_MESE[i]}`} onChange={(e) => setD(setDADR, i, e.target.value)} />
                       </td>
                     </>
                   ),
                 })
                 if (!aperto) return
 
-                // Input di una % rapida: editabile nei mesi da venire, valore fisso in quelli trascorsi
-                const inPct = (v: number, set: (x: string) => void, label: string, step: number, proprio: boolean) => (past
-                  ? <span className="bdg-ric__imp-fisso">{v.toLocaleString('it-IT', { maximumFractionDigits: 2 })}</span>
-                  : <input type="number" min={0} step={step} className={'sib-input bdg-ric__imp-input bdg-ric__imp-input--voce' + (proprio ? ' is-proprio' : '')} value={v} aria-label={label} onChange={(e) => set(e.target.value)} />)
+                // Input di una % rapida della voce: editabile in tutti i mesi
+                const inPct = (v: number, set: (x: string) => void, label: string, step: number, proprio: boolean) => (
+                  <input type="number" min={0} step={step} className={'sib-input bdg-ric__imp-input bdg-ric__imp-input--voce' + (proprio ? ' is-proprio' : '')} value={v} aria-label={label} onChange={(e) => set(e.target.value)} />)
 
                 const gruppo = (id: string, nome: string, breve: string, icona: string, prec: Val, bdg: Val, corr: Val, figli: Riga[], link?: React.ReactNode) => {
                   const k = `${i}-${id}`
