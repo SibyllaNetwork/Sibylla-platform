@@ -60,6 +60,12 @@ export interface KpiTileProps {
   onClick?: () => void
   /** Testo dell'azione mostrato all'hover (es. 'Apri Sales overview'). */
   clickHint?: string
+  /**
+   * Senza riquadro né icona info (standard dalle pagine Finance): il bordo
+   * compare solo se il riquadro porta a un'altra pagina, al passaggio del
+   * mouse, con la sfumatura celeste. Il riquadro è il segno del collegamento.
+   */
+  bare?: boolean
   /** Posizione nella fila: sfasa ingresso e animazioni. */
   index?: number
   className?: string
@@ -67,7 +73,7 @@ export interface KpiTileProps {
 
 export default function KpiTile({
   label, value, format, delta, deltaLabel, deltaSuffix, invertDelta, spark, sparkVariant = 'inline',
-  compare, sparkLabels, sparkFormat, slot = 0, icon, info, split, onClick, clickHint, index = 0, className,
+  compare, sparkLabels, sparkFormat, slot = 0, icon, info, split, onClick, clickHint, bare, index = 0, className,
 }: KpiTileProps) {
   const shown = useCountUp(value)
   // Punto della curva sotto il mouse (variante di sfondo): il riquadro ne
@@ -93,7 +99,7 @@ export default function KpiTile({
   return (
     <div
       className={clsx('kpi-tile', sfondo && 'kpi-tile--spark-bg',
-        puntoAttivo !== null && 'kpi-tile--scrub', onClick && 'kpi-tile--link', className)}
+        puntoAttivo !== null && 'kpi-tile--scrub', onClick && 'kpi-tile--link', bare && 'kpi-tile--bare', className)}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       aria-label={onClick ? clickHint ?? label : undefined}
@@ -126,7 +132,7 @@ export default function KpiTile({
         )}
         {/* Etichetta sempre su una riga: se non entra, ellipsis + tooltip */}
         <TruncatedText text={label} className="kpi-tile__label" />
-        {info && (
+        {info && !bare && (
           <Tooltip text={info}>
             <i
               className="fa-solid fa-circle-info kpi-tile__info"

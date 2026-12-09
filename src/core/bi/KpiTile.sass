@@ -201,11 +201,6 @@
     &:focus-visible .kpi-tile__go
       color: var(--kpi-c, var(--chart-1))
 
-    &:hover .kpi-tile__go-txt,
-    &:focus-visible .kpi-tile__go-txt
-      max-width: 140px
-      opacity: 1
-
   &__go
     display: inline-flex
     align-items: center
@@ -224,12 +219,33 @@
   &--link:hover &__go i
     transform: translateX(2px)
 
+  // Destinazione del collegamento sempre scritta per esteso accanto alla freccia
   &__go-txt
-    max-width: 0
     overflow: hidden
     white-space: nowrap
-    opacity: 0
-    transition: max-width 240ms ease, opacity 160ms ease
+    text-overflow: ellipsis
+    max-width: 140px
+
+  // ── Senza riquadro: il bordo è il segno del collegamento ──────────────────
+  // Nessun bordo né sfondo di default; sui riquadri cliccabili, al passaggio
+  // del mouse, bordo e sfumatura celeste (come le corsie di Suggerimenti).
+  // Doppia classe: vince sulla variante con la curva di sfondo.
+  &.kpi-tile--bare
+    border-color: transparent
+    background: transparent
+    box-shadow: none
+
+    &:hover
+      border-color: transparent
+      box-shadow: none
+
+  &.kpi-tile--bare.kpi-tile--link
+    transition: border-color 160ms ease, background-color 160ms ease
+
+    &:hover,
+    &:focus-visible
+      border-color: color-mix(in srgb, var(--chart-1) 40%, var(--color-border))
+      background: linear-gradient(180deg, color-mix(in srgb, var(--chart-1) 12%, transparent), color-mix(in srgb, var(--chart-1) 3%, transparent))
 
   // Variazione e confronto sulla stessa riga, sotto il valore
   &__sub

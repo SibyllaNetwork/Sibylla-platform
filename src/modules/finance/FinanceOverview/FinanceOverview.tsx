@@ -188,8 +188,8 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
   // le etichette: fissi/variabili oppure diretti/indiretti.
   const [vistaCosti, setVistaCosti] = useState<'fv' | 'di'>('fv')
   const vistaCostiOpz: VistaOpzione<'fv' | 'di'>[] = [
-    { value: 'fv', label: 'Fissi / Var.', icon: 'fa-lock' },
-    { value: 'di', label: 'Dir. / Ind.', icon: 'fa-sitemap' },
+    { value: 'fv', label: 'Behavior', icon: 'fa-lock', hint: 'Fissi e variabili' },
+    { value: 'di', label: 'Allocation', icon: 'fa-sitemap', hint: 'Diretti e indiretti' },
   ]
   const costiDiretti = data.mesi.reduce((acc, m) => acc + m.costiDiretti, 0)
   const molTY = useMemo(() => (vistaCosti === 'fv'
@@ -264,6 +264,7 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
       {/* ── Indicatori ────────────────────────────────────────────────────── */}
       <div className="fo__kpis">
         <KpiTile
+          bare
           label="Ricavi totali" icon="fa-sack-dollar" slot={0} index={0}
           value={kpi.ricavi} format={(n) => fmtEurK(n)}
           delta={kpi.deltaRicavi} spark={kpi.sparkRicavi} sparkLabels={mesiSpark}
@@ -273,6 +274,7 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
           info={`Ricavi di tutti i reparti (camere, food & beverage, altri servizi) nell'anno selezionato, a confronto con il ${data.anno - 1}: LY è il totale dell'anno precedente e la variazione è calcolata su quello. La curva è l'andamento mese per mese: passaci sopra col mouse per leggere il valore di ogni mese. Clic sul riquadro per aprire Sales overview.`}
         />
         <KpiTile
+          bare
           label="Costi totali" icon="fa-scissors" slot={5} index={1}
           value={kpi.costi} format={(n) => fmtEurK(n)}
           delta={kpi.deltaCosti} invertDelta spark={kpi.sparkCosti} sparkLabels={mesiSpark}
@@ -282,6 +284,7 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
           info={`Costi diretti di reparto più i costi indistribuiti (amministrazione, marketing, energia, struttura), a confronto con il ${data.anno - 1}: LY è il totale dell'anno precedente; un aumento dei costi è segnato in rosso. Passa col mouse sulla curva per il valore di ogni mese. Clic sul riquadro per aprire Cost analysis.`}
         />
         <KpiTile
+          bare
           label="MOL" icon="fa-chart-pie" slot={4} index={2}
           value={kpi.gop} format={(n) => fmtEurK(n)}
           delta={kpi.deltaGop} spark={kpi.sparkGop} sparkLabels={mesiSpark}
@@ -290,6 +293,7 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
           info={`Margine operativo lordo: ricavi totali meno tutti i costi operativi, a confronto con il ${data.anno - 1} (LY). Passa col mouse sulla curva per il valore di ogni mese.`}
         />
         <KpiTile
+          bare
           label="Marginalità" icon="fa-percent" slot={3} index={3}
           value={kpi.gopPct} format={(n) => fmtPct(n)}
           delta={kpi.deltaGopPct} deltaSuffix=" pt" spark={kpi.sparkGopPct} sparkLabels={mesiSpark}
@@ -298,6 +302,7 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
           info={`MOL diviso ricavi totali: quanta parte del ricavo resta dopo i costi operativi. La variazione è in punti percentuali sul ${data.anno - 1} (LY). Passa col mouse sulla curva per la marginalità di ogni mese.`}
         />
         <KpiTile
+          bare
           label="GOPPAR" icon="fa-bed" slot={6} index={4}
           value={kpi.goppar} format={(n) => fmtEur(n, 0)}
           delta={kpi.deltaGoppar} spark={kpi.sparkGoppar} sparkLabels={mesiSpark}
@@ -535,9 +540,9 @@ export default function FinanceOverview({ navigate }: { navigate: (p: string) =>
         subtitle="Quota dei ricavi che resta dopo i costi operativi"
         footer={`Percentuali sui ricavi ${data.anno} (${fmtEurK(kpi.ricavi)}) · MOL ${data.anno - 1}: ${fmtEurK(kpi.gopLY)}`}
         actions={(
-          <Tooltip text="Ripartizione dei costi: fissi / variabili oppure diretti / indiretti">
+          <Tooltip text="Ripartizione dei costi: Cost behavior (fissi / variabili) oppure Cost allocation (diretti / indiretti)">
             <div className="fo__mol-tabs">
-              <VistaSwitch value={vistaCosti} options={vistaCostiOpz} onChange={setVistaCosti} ariaLabel="Ripartizione dei costi: fissi / variabili oppure diretti / indiretti" />
+              <VistaSwitch value={vistaCosti} options={vistaCostiOpz} onChange={setVistaCosti} ariaLabel="Ripartizione dei costi: Cost behavior oppure Cost allocation" />
             </div>
           </Tooltip>
         )}
