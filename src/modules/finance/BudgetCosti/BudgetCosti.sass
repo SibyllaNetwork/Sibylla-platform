@@ -26,19 +26,23 @@
   &__struttura
     width: 180px
 
-  // Costi: due coppie radio + select (Fissi e variabili | Diretti e indiretti)
-  &__costi
-    display: flex
-    align-items: flex-end
-    gap: 18px
+  // Costi: Cost behavior | Cost allocation, poi la select del dettaglio
+  &__famiglia
+    flex: none
 
-  &__coppia
-    display: flex
-    align-items: flex-end
-    gap: 8px
+  // Avviso: senza Matrice costi il budget non si compila
+  &__gate
+    margin-bottom: 12px
 
-    > div:first-child
-      flex: none
+  &__gate-link
+    padding: 0
+    border: 0
+    background: none
+    font: inherit
+    font-weight: 600
+    color: var(--color-primary)
+    text-decoration: underline
+    cursor: pointer
 
   &__dettaglio
     width: 160px
@@ -64,9 +68,6 @@
     .budget-costi__struttura
       width: 140px
 
-    .budget-costi__costi
-      gap: 12px
-
     .budget-costi__dettaglio
       width: 136px
 
@@ -83,12 +84,6 @@
 
     .budget-costi__struttura
       width: 118px
-
-    .budget-costi__costi
-      gap: 8px
-
-    .budget-costi__coppia
-      gap: 6px
 
     .budget-costi__dettaglio
       width: 122px

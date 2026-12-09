@@ -6,6 +6,8 @@ import { NumCell, RadioGroup, SelectField } from '../../../core/components/form'
 import { toast } from '../../../core/components/Toast/useToast'
 import { useStrutturaPagina } from '../../../hooks/useStrutturaCorrente'
 import { useRipartizioni } from '../../../store/useMatriceCostiStore'
+import AlertBanner from '../../../core/components/AlertBanner'
+import { percorsiFoglie, useListeCentriStore } from '../ImpostaCentroDiCosto/listeCentri'
 import StimaCostiModal, { TipoStima } from './StimaCostiModal'
 import {
   MESI, MESI_LUNGHI, NOME_VISTA, VOCI, Vista, consuntivo, fmtEur, fmtPct, meseChiuso, mensile, occupancy, occupate, quota,
@@ -36,9 +38,11 @@ const ANNI = ['2024', '2025', '2026', '2027']
 const DELTA_DEFAULT = [5, 4, 4, 4, 4, 4, 4, 5, 4, 4, 4, 4]
 
 type Famiglia = 'fv' | 'di'
+// Livello 1 dello standard: Cost behavior (fissi e variabili) oppure Cost
+// allocation (diretti e indiretti); il dettaglio compare dopo la scelta
 const FAMIGLIE: { value: Famiglia; label: string }[] = [
-  { value: 'fv', label: 'Fissi e variabili' },
-  { value: 'di', label: 'Diretti e indiretti' },
+  { value: 'fv', label: 'Cost behavior' },
+  { value: 'di', label: 'Cost allocation' },
 ]
 const DETTAGLI: Record<Famiglia, { value: Vista; label: string }[]> = {
   fv: [{ value: 'totali', label: 'Costi totali' }, { value: 'fissi', label: 'Costi fissi' }, { value: 'variabili', label: 'Costi variabili' }],
@@ -62,6 +66,11 @@ export default function BudgetCosti({ navigate }: { navigate: (p: string) => voi
   const [showSugg, setShowSugg] = useState(true)
   const [showStima, setShowStima] = useState(false)
   const rip = useRipartizioni()
+  // Il budget dei costi si compila solo con la Matrice costi compilata: ogni
+  // voce deve avere la sua ripartizione nei quattro quadranti (somma 100)
+  const albero = useListeCentriStore(s => s.albero)
+  const matricePronta = percorsiFoglie(albero).length > 0
+    && VOCI.every(v => { const r = rip[v.id]; return !!r && Math.round(r.vd + r.vi + r.fd + r.fi) === 100 })
 
   const vista: Vista = dettaglio[famiglia]
   const nome = NOME_VISTA[vista]
@@ -135,26 +144,28 @@ export default function BudgetCosti({ navigate }: { navigate: (p: string) => voi
         subtitle="Piano mensile dei costi: anno precedente, ipotesi di variazione, budget e consuntivo dell'anno corrente"
       />
 
+      {!matricePronta && (
+        <AlertBanner type="warning" className="budget-costi__gate">
+          Per compilare il budget dei costi serve la Matrice costi: ogni voce di costo deve avere la sua ripartizione
+          fra Cost behavior e Cost allocation.{' '}
+          <button type="button" className="budget-costi__gate-link" onClick={() => navigate('centro-costo:matrice')}>Compila la Matrice costi</button>
+        </AlertBanner>
+      )}
+
       {/* ── Toolbar: filtri (sx) + azioni (dx) ────────────────────────── */}
       <div className="budget-costi__toolbar">
         <div className="budget-costi__filters">
           <SelectField name="struttura" label="Strutture" value={struttura} onChange={e => setStruttura(e.target.value)}
             options={[{ value: 'Tutte le strutture', label: 'Tutte le strutture' }, ...opzioniStrutture]} className="budget-costi__struttura" />
-          {/* Costi: due radio, ognuna con la sua select (attiva solo la scelta) */}
-          <div className="budget-costi__costi" role="group" aria-label="Costi">
-            {FAMIGLIE.map((f, k) => (
-              <div key={f.value} className={`budget-costi__coppia ${famiglia === f.value ? 'budget-costi__coppia--on' : ''}`}>
-                <RadioGroup name="famiglia" label={k === 0 ? 'Costi' : '\u00a0'} options={[f]} value={famiglia}
-                  onChange={v => setFamiglia(v as Famiglia)} />
-                <SelectField name={`dettaglio-${f.value}`} ariaLabel={`${f.label}: dettaglio`} disabled={famiglia !== f.value}
-                  value={dettaglio[f.value]} options={DETTAGLI[f.value]}
-                  onChange={e => setDettaglio(d => ({ ...d, [f.value]: e.target.value as Vista }))}
-                  className="budget-costi__dettaglio" />
-              </div>
-            ))}
-          </div>
           <SelectField name="anno" label="Anno" value={anno} onChange={e => setAnno(e.target.value)}
             options={ANNI.map(x => ({ value: x, label: x }))} className="budget-costi__anno" />
+          {/* Costi: Cost behavior o Cost allocation, poi il dettaglio della scelta */}
+          <RadioGroup name="famiglia" label="Costi" options={FAMIGLIE} value={famiglia}
+            onChange={v => setFamiglia(v as Famiglia)} className="budget-costi__famiglia" />
+          <SelectField name={`dettaglio-${famiglia}`} label={famiglia === 'fv' ? 'Fissi e variabili' : 'Diretti e indiretti'}
+            value={dettaglio[famiglia]} options={DETTAGLI[famiglia]}
+            onChange={e => setDettaglio(d => ({ ...d, [famiglia]: e.target.value as Vista }))}
+            className="budget-costi__dettaglio" />
         </div>
 
         <div className="budget-costi__actions">
@@ -225,7 +236,7 @@ export default function BudgetCosti({ navigate }: { navigate: (p: string) => voi
                     </td>
                     <td className="budget-costi__gsep budget-costi__edit">
                       <span className="budget-costi__delta-input">
-                        <NumCell value={arrot(x.delta)} decimals={1} step={0.5} min={-100} max={500}
+                        <NumCell value={arrot(x.delta)} decimals={1} step={0.5} min={-100} max={500} disabled={!matricePronta}
                           onChange={val => setDeltaMese(x.i, val)} aria-label={`Variazione ${MESI_LUNGHI[x.i]}`} />
                         <em>%</em>
                       </span>
@@ -244,7 +255,7 @@ export default function BudgetCosti({ navigate }: { navigate: (p: string) => voi
                         <td className="budget-costi__gsep">{fmtEur(r.ly[x.i])}</td>
                         <td className="budget-costi__gsep budget-costi__edit">
                           <span className="budget-costi__delta-input budget-costi__delta-input--sub">
-                            <NumCell value={r.delta[x.i]} decimals={1} step={0.5} min={-100} max={500}
+                            <NumCell value={r.delta[x.i]} decimals={1} step={0.5} min={-100} max={500} disabled={!matricePronta}
                               onChange={val => setDeltaVoce(r.v.id, x.i, val)} aria-label={`Variazione ${r.v.nome} ${MESI_LUNGHI[x.i]}`} />
                             <em>%</em>
                           </span>

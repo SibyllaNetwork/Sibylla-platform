@@ -77,6 +77,12 @@ export async function leggiImport(file: File): Promise<{ righe: RigaImport[]; er
 }
 
 const uguale = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+/** Voce di costo con quel nome sotto il nodo indicato (a qualsiasi profondità). */
+function trovaVoce(albero: Nodo[], padreId: string, nome: string): Nodo | undefined {
+  const percorso = percorsiFoglie(albero).find((p) => uguale(p[p.length - 1].nome, nome) && p.some((n) => n.id === padreId))
+  return percorso?.[percorso.length - 1]
+}
+
 let seq = 0
 const nuovoId = () => `n-imp-${Date.now().toString(36)}-${(seq++).toString(36)}`
 
@@ -109,9 +115,7 @@ export function applicaImport(albero: Nodo[], righe: RigaImport[]) {
       }
     }
     // Voce di costo
-    const voce = percorsiFoglie(out)
-      .map((p) => p[p.length - 1])
-      .find((f) => uguale(f.nome, r.voce) && percorsiFoglie(out).some((p) => p[p.length - 1].id === f.id && p.some((n) => n.id === padreId)))
+    const voce = trovaVoce(out, padreId, r.voce)
     const tipo = quotaFissa(r.rip) >= 50 ? 'fisso' as const : 'variabile' as const
     if (voce) {
       const id = voce.id
