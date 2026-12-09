@@ -10,6 +10,7 @@ import {
 } from '../../../core/bi'
 import { buildFinanceStrutture } from '../_data/financeMock'
 import { nodiAlLivello, ripartoCentri } from '../_data/centriCosto'
+import { CAMERE, TIPO } from '../MarginWaterfall/mwfData'
 import './CostoCameraModal.sass'
 
 // ─── COSTO PER CAMERA · DETTAGLIO PER LIVELLI ──────────────────────────────────
@@ -43,6 +44,17 @@ const LIVELLI = [
   { value: 4, label: 'Livello 4 · Voce di costo' },
 ]
 
+// Tipologie di camera: le voci variabili del reparto camere (personale ai
+// piani, lavanderia, altri costi camere) seguono il costo variabile per notte
+// della tipologia, le commissioni seguono l'ADR; il resto si ripartisce per
+// camera e resta uguale. Media pesata sulle notti delle tipologie scelte.
+const VOCI_CV = ['personale-camere', 'lavanderia', 'altri-camere']
+const mediaPesata = (ids: string[], campo: 'cv' | 'adr') => {
+  const q = ids.reduce((acc, id) => acc + TIPO[id].quota, 0)
+  return q ? ids.reduce((acc, id) => acc + TIPO[id].quota * TIPO[id][campo], 0) / q : 0
+}
+const TUTTE_TIPOLOGIE = CAMERE.map((c) => c.id)
+
 interface Props {
   open: boolean
   onClose: () => void
@@ -64,6 +76,18 @@ export default function CostoCameraModal({
   const [livello, setLivello] = useState<2 | 3 | 4>(2)
   const [strSel, setStrSel] = useState<number[]>(struttureIniziali)
   const [strOpen, setStrOpen] = useState<string | null>(null)
+  // Tipologie di camera scelte (nessuna = tutte, default)
+  const [tipSel, setTipSel] = useState<string[]>([])
+  const [tipOpen, setTipOpen] = useState<string | null>(null)
+  const pesiTip = useMemo(() => {
+    if (!tipSel.length) return pesi
+    const fCv = mediaPesata(tipSel, 'cv') / mediaPesata(TUTTE_TIPOLOGIE, 'cv')
+    const fAdr = mediaPesata(tipSel, 'adr') / mediaPesata(TUTTE_TIPOLOGIE, 'adr')
+    const out = { ...pesi }
+    VOCI_CV.forEach((k) => { if (out[k]) out[k] *= fCv })
+    if (out.commissioni) out.commissioni *= fAdr
+    return out
+  }, [pesi, tipSel])
   const still = reducedMotion()
 
   const data = useMemo(() => buildFinanceStrutture(anno, strSel), [anno, strSel])
@@ -75,7 +99,7 @@ export default function CostoCameraModal({
 
   // Una riga per nodo del livello: costo per camera nelle due parti
   const righe = useMemo(() => {
-    const rip = ripartoCentri(data, pesi)
+    const rip = ripartoCentri(data, pesiTip)
     return nodiAlLivello(livello)
       .map((n) => {
         const r = rip[n.id] ?? { tot: 0, fisso: 0, diretto: 0 }
@@ -90,7 +114,7 @@ export default function CostoCameraModal({
       })
       .filter((r) => r.tot > 0.005)
       .sort((x, y) => y.tot - x.tot)
-  }, [data, pesi, livello, ripartizione, camere])
+  }, [data, pesiTip, livello, ripartizione, camere])
 
   const tot = righe.reduce((acc, r) => acc + r.tot, 0)
   const totA = righe.reduce((acc, r) => acc + r.a, 0)
@@ -134,6 +158,29 @@ export default function CostoCameraModal({
                   const id = strutture.find((x) => x.nome === nome)?.id
                   if (id == null) return
                   setStrSel((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]))
+                }}
+              />
+            </div>
+          </div>
+          {/* Tipologie di camera: tutte di default */}
+          <div className="cacm__str">
+            <span className="cacm__str-lbl">Tipologie di camera</span>
+            <div className="cacm__str-box">
+              <span className="cacm__str-val">
+                {tipSel.length === 0 || tipSel.length === CAMERE.length
+                  ? 'Tutte le tipologie'
+                  : tipSel.length === 1 ? CAMERE.find((c) => c.id === tipSel[0])?.nome : `${tipSel.length} tipologie`}
+              </span>
+              <ColFilters
+                colKey="cacmtip" label="tipologie di camera"
+                cfg={{ options: CAMERE.map((c) => c.nome) }}
+                text={{}} multi={{ cacmtip: CAMERE.filter((c) => tipSel.includes(c.id)).map((c) => c.nome) }}
+                sort={null} open={tipOpen} onOpen={setTipOpen}
+                onText={() => {}} onToggleSort={() => {}}
+                onToggleMulti={(_, nome) => {
+                  const id = CAMERE.find((c) => c.nome === nome)?.id
+                  if (!id) return
+                  setTipSel((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]))
                 }}
               />
             </div>
@@ -192,7 +239,7 @@ export default function CostoCameraModal({
           </ResponsiveContainer>
         </div>
         <p className="cacm__nota">
-          Costo per camera {metrica === 'por' ? 'occupata' : 'disponibile'} delle voci accese nel grafico Costi per mese.
+          Costo per camera {metrica === 'por' ? 'occupata' : 'disponibile'} delle voci accese nel grafico Costi per mese{tipSel.length ? ', per le tipologie di camera scelte (pulizie, lavanderia e amenities seguono il costo della tipologia, le commissioni il suo prezzo)' : ''}.
           Il livello 1 è la ripartizione scelta ({ripartizione === 'behavior' ? 'Cost behavior' : 'Cost allocation'}).
         </p>
       </div>

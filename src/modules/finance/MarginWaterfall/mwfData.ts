@@ -31,7 +31,7 @@ export const CAMERE: Voce[] = [
 ]
 
 // Tipologia: quota delle notti, ADR base, costo variabile di camera per notte
-const TIPO: Record<string, { quota: number; adr: number; cv: number }> = {
+export const TIPO: Record<string, { quota: number; adr: number; cv: number }> = {
   sgl: { quota: 0.14, adr: 92, cv: 24 },
   dbl: { quota: 0.36, adr: 128, cv: 31 },
   dsup: { quota: 0.2, adr: 158, cv: 35 },
