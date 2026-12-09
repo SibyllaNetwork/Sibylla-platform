@@ -467,7 +467,16 @@ export default function CostAnalysis({ navigate: _navigate }: { navigate: (p: st
           : conCentri && vista === 'composizione'
             ? 'Composizione per centro di costo scelto'
             : 'Composizione per classe di spesa'}
-        badge={fmtEurK(kpi.costi)}
+        // Totale di ciò che il grafico mostra: nella vista Classi solo le classi
+        // (o i centri di costo) accese, come il totale delle righe filtrate
+        badge={(
+          <Tooltip text={vista === 'composizione' && selParziale
+            ? `Somma delle voci accese nel grafico, su ${fmtEur(kpi.costi, 0)} di costi totali`
+            : `Costi totali ${data.anno}`}
+          >
+            <span>Totale {fmtEurK(vista === 'composizione' ? sel.costi : kpi.costi)}</span>
+          </Tooltip>
+        )}
         actions={(
           <>
             {vista === 'composizione' && (
