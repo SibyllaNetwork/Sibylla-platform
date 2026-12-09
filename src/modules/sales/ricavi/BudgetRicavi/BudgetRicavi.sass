@@ -55,11 +55,12 @@
       padding: 4px 4px !important
       font-size: 11px
 
-    // Cella mese: 5px bianco sotto + (5px + 4px anelli) sopra. Selettore più
-    // specifico di `&__table td` per vincere sul padding compatto.
+    // Colonna Mese: etichette a sinistra (mese e voci del dettaglio)
+    th.bdg-ric__mese-th, td.bdg-ric__mese-cell
+      text-align: left !important
+
     td.bdg-ric__mese-cell
-      padding-top: 9px !important
-      padding-bottom: 12px !important
+      padding: 0 !important
 
   // ── Sopra-header: 4 macro-aree con 4 sfondi differenti (solo le sopra-leader) ─
   // Anno precedente = grigio · Imposta budget = bianco (a scomparsa) ·
@@ -157,29 +158,90 @@
     min-width: 172px
     max-width: 172px
 
-  &__baffo
+  // ── Mese a fisarmonica ──────────────────────────────────────────────────────
+  // Tutta la cella è il pulsante: freccia (ruota di 90° quando è aperto) + nome
+  // del mese. Nessun riquadro: si accende al passaggio del mouse.
+  &__mese-btn
+    display: flex
+    align-items: center
+    gap: 10px
+    width: 100%
+    min-height: 40px
+    padding: 0 10px 0 12px
+    border: 0
+    background: transparent
+    font: inherit
+    text-align: left
+    cursor: pointer
+    color: $primary
+
+    &:hover
+      background: $primary-50
+
+      .bdg-ric__mese-nome
+        text-decoration: underline
+        text-underline-offset: 3px
+
+    &:focus-visible
+      outline: 2px solid $primary
+      outline-offset: -2px
+
+    &--past
+      color: $text-inactive
+
+  &__mese-nome
+    font-family: $font-heading
+    font-size: 13px
+    font-weight: 600
+
+    &--breve
+      display: none
+
+  &__chev
+    flex: none
+    width: 10px
+    font-size: 10px
+    text-align: center
+    transition: transform .2s ease
+
+  [aria-expanded="true"] > .bdg-ric__chev
+    transform: rotate(90deg)
+
+  // Freccia dei gruppi del dettaglio: stessa freccia del mese, senza riquadro
+  &__tgl
     flex: none
     display: inline-flex
     align-items: center
     justify-content: center
-    width: 22px
-    height: 22px
+    width: 18px
+    height: 18px
     padding: 0
-    border: 1px solid $primary-200
-    border-radius: 6px
-    background: $white
+    border: 0
+    border-radius: 4px
+    background: transparent
     color: $primary
-    font-size: 10px
     cursor: pointer
-    transition: background .15s ease, color .15s ease
 
     &:hover
-      background: $primary
-      color: #fff
-      border-color: $primary
+      background: $primary-100
 
-    &[aria-expanded="true"]
-      background: $primary-50
+  // Apri / chiudi tutti i mesi, accanto a "Mese"
+  &__tutti
+    display: inline-flex
+    align-items: center
+    justify-content: center
+    width: 20px
+    height: 20px
+    padding: 0
+    border: 0
+    border-radius: 4px
+    background: transparent
+    color: $primary
+    font-size: 11px
+    cursor: pointer
+
+    &:hover
+      background: $primary-100
 
   &__voce
     display: flex
@@ -312,111 +374,6 @@
     &:hover
       text-decoration: underline
       text-underline-offset: 3px
-
-  // ── Badge calendario del mese (anno in alto, mese sotto) ─────────────────────
-  // Badge più basso (stretto in altezza); spaziatura in `&__table td.…mese-cell`.
-  // Il calendario è il pulsante che apre il dettaglio del mese
-  &__cal
-    position: relative
-    display: inline-flex
-    flex-direction: column
-    width: 38px
-    height: 34px
-    padding: 0
-    font: inherit
-    border-radius: 7px
-    background: $white
-    border: 1px solid $primary-200
-    box-shadow: 0 2px 7px rgba(32, 71, 105, 0.14)
-    cursor: pointer
-    transition: transform .15s ease, box-shadow .15s ease
-
-    &:hover
-      transform: translateY(-1px)
-      box-shadow: 0 4px 12px rgba(32, 71, 105, 0.24)
-
-    &:focus-visible
-      outline: 2px solid $primary
-      outline-offset: 2px
-
-  // Linguetta con la freccia appesa sotto il calendario, al centro (come un
-  // segnalibro): stesso colore della testata, non copre il nome del mese
-  &__cal-tab
-    position: absolute
-    left: 50%
-    bottom: -9px
-    z-index: 3
-    display: flex
-    align-items: center
-    justify-content: center
-    width: 20px
-    height: 9px
-    margin-left: -10px
-    border-radius: 0 0 5px 5px
-    background: $primary
-    color: #fff
-    font-size: 6.5px
-    line-height: 1
-
-    i
-      transition: transform .2s ease
-
-  &__cal.is-aperto .bdg-ric__cal-tab i
-    transform: rotate(180deg)
-
-  &__cal--past .bdg-ric__cal-tab
-    background: $text-inactive
-
-    // anelli di rilegatura
-    &::before, &::after
-      content: ''
-      position: absolute
-      top: -4px
-      width: 4px
-      height: 8px
-      border-radius: 2px
-      background: $primary
-      z-index: 2
-    &::before
-      left: 11px
-    &::after
-      right: 11px
-
-  &__cal-head
-    height: 16px
-    background: $primary
-    border-radius: 6px 6px 0 0
-    flex-shrink: 0
-    display: flex
-    align-items: center
-    justify-content: center
-    font-family: $font-heading
-    font-weight: 700
-    font-size: 8.5px
-    letter-spacing: .4px
-    color: #fff
-
-  &__cal-day
-    flex: 1
-    display: flex
-    align-items: center
-    justify-content: center
-    font-family: $font-heading
-    font-weight: 800
-    font-size: 13px
-    letter-spacing: .3px
-    color: $primary
-
-  // Calendario dei mesi passati: tinta grigia → distingue passato da futuro
-  &__cal--past
-    border-color: $border
-
-    .bdg-ric__cal-head
-      background: $text-inactive
-    .bdg-ric__cal-day
-      color: $text-inactive
-    &::before, &::after
-      background: $text-inactive
 
   // Input "applica a tutti" nell'header Imposta budget
   &__head-imp
@@ -562,11 +519,14 @@
       padding-left: 3px !important
       padding-right: 3px !important
 
-    &__baffo
-      width: 16px
-      height: 16px
-      font-size: 8px
-      border-radius: 4px
+    &__mese-btn
+      gap: 6px
+      padding: 0 4px 0 6px
+
+    &__mese-nome--full
+      display: none
+    &__mese-nome--breve
+      display: inline
 
     &__voce
       gap: 4px

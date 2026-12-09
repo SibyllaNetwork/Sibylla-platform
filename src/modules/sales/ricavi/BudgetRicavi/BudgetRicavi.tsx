@@ -37,6 +37,7 @@ const MESI: MeseBase[] = [
 // Segmenti della piattaforma (gli stessi di Imposta distribuzione e del Budget complessivo)
 const SEGMENTI  = ['Tutti i segmenti', 'B2C', 'B2B', 'Corporate', 'Gruppi', 'Complimentary']
 const ANNI      = ['2026', '2025', '2024']
+const NOMI_MESE = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre']
 const INIT_DRN  = [2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1]
 
 // Dettaglio del mese (come nel Budget complessivo): ricavi delle vendite per
@@ -278,8 +279,8 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
                 <span className="bdg-ric__mese-head">
                   Mese
                   <Tooltip text={tuttiAperti ? 'Chiudi tutti i mesi' : 'Apri tutti i mesi'}>
-                    <button type="button" className="bdg-ric__baffo" aria-label={tuttiAperti ? 'Chiudi tutti i mesi' : 'Apri tutti i mesi'} onClick={() => setMesiAperti(tuttiAperti ? [] : MESI.map((_, i) => i))}>
-                      <i className={`fa-solid fa-${tuttiAperti ? 'arrows-to-line' : 'arrows-from-line'}`} aria-hidden="true" />
+                    <button type="button" className="bdg-ric__tutti" aria-label={tuttiAperti ? 'Chiudi tutti i mesi' : 'Apri tutti i mesi'} onClick={() => setMesiAperti(tuttiAperti ? [] : MESI.map((_, i) => i))}>
+                      <i className={`fa-solid fa-angles-${tuttiAperti ? 'up' : 'down'}`} aria-hidden="true" />
                     </button>
                   </Tooltip>
                 </span>
@@ -349,15 +350,12 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
                 righe.push({
                   key: r.mese, cls: 'bdg-ric__row--mese' + (aperto ? ' bdg-ric__row--aperto' : ''), past,
                   label: (
-                    // Il calendario stesso apre il dettaglio: la linguetta in basso a
-                    // destra dice se è aperto (freccia in su) o chiuso
-                    <Tooltip text={aperto ? 'Chiudi il dettaglio del mese' : 'Apri il dettaglio del mese'}>
-                      <button type="button" className={'bdg-ric__cal' + (past ? ' bdg-ric__cal--past' : '') + (aperto ? ' is-aperto' : '')} aria-expanded={aperto} aria-label={`${r.mese} ${anno}: ${aperto ? 'chiudi' : 'apri'} il dettaglio`} onClick={() => alterna(setMesiAperti, i)}>
-                        <span className="bdg-ric__cal-head">{anno}</span>
-                        <span className="bdg-ric__cal-day">{r.mese}</span>
-                        <span className="bdg-ric__cal-tab" aria-hidden="true"><i className="fa-solid fa-chevron-down" /></span>
-                      </button>
-                    </Tooltip>
+                    // Riga a fisarmonica: tutta la cella apre il dettaglio, la freccia ruota
+                    <button type="button" className={'bdg-ric__mese-btn' + (past ? ' bdg-ric__mese-btn--past' : '')} aria-expanded={aperto} aria-label={`${NOMI_MESE[i]} ${anno}: ${aperto ? 'chiudi' : 'apri'} il dettaglio`} onClick={() => alterna(setMesiAperti, i)}>
+                      <i className="fa-solid fa-chevron-right bdg-ric__chev" aria-hidden="true" />
+                      <span className="bdg-ric__mese-nome bdg-ric__mese-nome--full">{NOMI_MESE[i]}</span>
+                      <span className="bdg-ric__mese-nome bdg-ric__mese-nome--breve">{NOMI_MESE[i].slice(0, 3)}</span>
+                    </button>
                   ),
                   prec: val(r.precRN, r.precRev), bdg: val(r.prevRN, r.prevRev), corr: val(r.corrRN, r.corrRev),
                   imp: past ? (
@@ -390,11 +388,9 @@ export default function BudgetRicavi({ navigate }: { navigate: (p: string) => vo
                     key: k, cls: 'bdg-ric__row--grp', past, prec, bdg, corr,
                     label: (
                       <span className="bdg-ric__voce">
-                        <Tooltip text={chiuso ? 'Mostra le voci' : 'Chiudi le voci'}>
-                          <button type="button" className="bdg-ric__baffo bdg-ric__baffo--grp" aria-expanded={!chiuso} aria-label={`${nome}: ${chiuso ? 'mostra' : 'chiudi'} le voci`} onClick={() => alterna(setGruppiChiusi, k)}>
-                            <i className={`fa-solid fa-chevron-${chiuso ? 'down' : 'up'}`} aria-hidden="true" />
-                          </button>
-                        </Tooltip>
+                        <button type="button" className="bdg-ric__tgl" aria-expanded={!chiuso} aria-label={`${nome}: ${chiuso ? 'mostra' : 'chiudi'} le voci`} onClick={() => alterna(setGruppiChiusi, k)}>
+                          <i className="fa-solid fa-chevron-right bdg-ric__chev" aria-hidden="true" />
+                        </button>
                         <i className={`fa-solid ${icona} bdg-ric__grp-ico`} aria-hidden="true" />
                         <Etichetta nome={nome} breve={breve} />
                       </span>
