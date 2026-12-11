@@ -983,9 +983,7 @@ function CheckInView({ gruppo, onBack }: { gruppo: Arrivo[]; onBack: () => void 
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set(gruppo.map(a => a.id)))
   const toggleRoom = (id: number) => setExpanded(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s })
 
-  // serratura Hao booking e registrazione: chiavi composite `${roomId}:${i}`
-  const [hao, setHao] = useState<Set<string>>(new Set())
-  const toggleHao = (roomId: number, i: number) => setHao(prev => { const k = `${roomId}:${i}`; const s = new Set(prev); s.has(k) ? s.delete(k) : s.add(k); return s })
+  // registrazione: chiavi composite `${roomId}:${i}`
   const [registrato, setRegistrato] = useState<Set<string>>(new Set())
 
   const [guestData, setGuestData] = useState<Record<number, AnagForm[]>>(() => {
@@ -1101,10 +1099,11 @@ function CheckInView({ gruppo, onBack }: { gruppo: Arrivo[]; onBack: () => void 
                             <table className="sib-table ap-cki__guests">
                               <thead>
                                 <tr>
+                                  <th>Dettagli ospiti</th>
                                   <th>Tipologia ospite</th>
                                   <th className="ap-cki__c">Arrivo differito</th>
+                                  <th className="ap-cki__c">Partenza programmata</th>
                                   <th className="ap-cki__c">Registrazione</th>
-                                  <th className="ap-cki__c">Hao booking</th>
                                   <th className="ap-cki__c">Azioni</th>
                                 </tr>
                               </thead>
@@ -1113,7 +1112,13 @@ function CheckInView({ gruppo, onBack }: { gruppo: Arrivo[]; onBack: () => void 
                                   const k = `${room.id}:${i}`
                                   return (
                                     <tr key={i}>
+                                      <td>
+                                        {registrato.has(k) && guestData[room.id]?.[i]
+                                          ? <span className="ap-cki__guest-name">{`${guestData[room.id][i].cognome} ${guestData[room.id][i].nome}`.trim() || '—'}</span>
+                                          : <span className="ap-cki__guest-free">Slot libero</span>}
+                                      </td>
                                       <td><span className="ap-cki__badge">{g}</span></td>
+                                      <td className="ap-cki__c">—</td>
                                       <td className="ap-cki__c">—</td>
                                       <td className="ap-cki__c">
                                         {registrato.has(k) ? (
@@ -1123,14 +1128,6 @@ function CheckInView({ gruppo, onBack }: { gruppo: Arrivo[]; onBack: () => void 
                                             <span className="ap-cki__reg ap-cki__reg--ko"><i className="fa-solid fa-circle-xmark" aria-hidden="true" /> Da completare</span>
                                           </Tooltip>
                                         )}
-                                      </td>
-                                      <td className="ap-cki__c">
-                                        <Tooltip text={hao.has(k) ? 'Disattiva Hao booking' : 'Attiva Hao booking'}>
-                                          <label className="ap-cki__hao-check">
-                                            <input type="checkbox" className="sib-checkbox" checked={hao.has(k)} onChange={() => toggleHao(room.id, i)} aria-label="Hao booking" />
-                                            <i className={`fa-${hao.has(k) ? 'solid' : 'light'} fa-grid-2 ap-cki__hao-key${hao.has(k) ? ' is-on' : ''}`} aria-hidden="true" />
-                                          </label>
-                                        </Tooltip>
                                       </td>
                                       <td className="ap-cki__c">
                                         <Tooltip text="Modifica anagrafica"><button type="button" className="sib-btn sib-btn--icon" aria-label="Modifica anagrafica" onClick={() => openEditAnag(room.id, i)}><i className="fa-solid fa-pen" /></button></Tooltip>

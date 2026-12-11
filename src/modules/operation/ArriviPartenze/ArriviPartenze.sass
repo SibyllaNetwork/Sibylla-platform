@@ -1159,21 +1159,15 @@
     gap: 12px
     margin-top: 20px
 
-// Hao booking: colonna dedicata con checkbox + icona chiave (default off).
+// Dettagli ospiti: nominativo registrato o slot ancora libero
 .ap-cki
-  &__hao-check
-    display: inline-flex
-    align-items: center
-    gap: 8px
-    cursor: pointer
+  &__guest-name
+    font-weight: 500
+    color: $text-active
 
-  &__hao-key
-    font-size: 14px
-    color: $border
-    transition: color 0.15s ease
-
-    &.is-on
-      color: $primary
+  &__guest-free
+    font-style: italic
+    color: $text-inactive
 
 // icona stato rooming list nella colonna Arrivi
 .arrivi-partenze
