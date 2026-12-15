@@ -63,6 +63,12 @@ export interface Totem {
   prezzi: Record<Fascia, number>
   /** Giorni in vendita per fascia (aaaa-mm-gg). */
   calendario: Record<Fascia, string[]>
+  /** Versione del software del player (assente = derivata dal seriale). */
+  firmware?: string
+  /** Schermo spento da remoto (il player resta acceso e raggiungibile). */
+  schermoSpento?: boolean
+  /** Messaggio urgente a tutto schermo inviato da remoto, fino a `fino` (ISO). */
+  messaggio?: { testo: string; fino: string }
 }
 
 export const MODELLI_TOTEM = ['Sibylla Vertical 55" 4K', 'Sibylla Vertical 43" FHD', 'Sibylla Kiosk 32" touch']
@@ -687,6 +693,63 @@ function seedAcquisti(): Acquisto[] {
 }
 
 // ─── Store ────────────────────────────────────────────────────────────────────
+// ─── Amministrazione remota (Gestisci e diagnostica) ─────────────────────────
+export const FIRMWARE_ULTIMO = '4.12.0'
+export const firmwareDi = (t: Pick<Totem, 'id' | 'firmware'>) => t.firmware ?? (Number(t.id.replace(/\D/g, '')) % 3 === 0 ? '4.11.2' : FIRMWARE_ULTIMO)
+
+export type TipoComando =
+  | 'riavvia-player' | 'riavvia' | 'schermo-off' | 'schermo-on' | 'manutenzione-on' | 'manutenzione-off'
+  | 'sincronizza' | 'svuota-cache' | 'screenshot' | 'test-schermo' | 'calibra-touch' | 'aggiorna-firmware'
+  | 'diagnosi-rete' | 'messaggio' | 'regolazioni' | 'ripristino'
+export type StatoComando = 'In corso' | 'Completato' | 'Errore'
+export interface ComandoRemoto {
+  id: string
+  totemId: string
+  tipo: TipoComando
+  label: string
+  parametro?: string
+  stato: StatoComando
+  esito?: string
+  /** Righe di risposta del player (console). */
+  output: string[]
+  at: string
+  utente: string
+}
+
+// ─── Catalogo Sibylla (acquisto di nuovi totem) ──────────────────────────────
+export interface ModelloCatalogo {
+  id: string
+  modello: string
+  descrizione: string
+  prezzo: number
+  /** Canone mensile di assistenza, aggiornamenti e connettività di riserva. */
+  canone: number
+  icona: string
+  punti: string[]
+}
+export const CATALOGO_TOTEM: ModelloCatalogo[] = [
+  { id: 'v55', modello: 'Sibylla Vertical 55" 4K', descrizione: 'Per hall e ingressi molto frequentati', prezzo: 4290, canone: 39, icona: 'display',
+    punti: ['Schermo 55" 4K da 700 nit, leggibile anche in pieno sole', 'Sensore di presenze e luce ambiente', 'Fibra o Wi-Fi + 4G di riserva'] },
+  { id: 'v43', modello: 'Sibylla Vertical 43" FHD', descrizione: 'Per reception, ristoranti e spazi comuni', prezzo: 2890, canone: 29, icona: 'tv',
+    punti: ['Schermo 43" Full HD da 500 nit', 'Sensore di presenze', 'Wi-Fi + 4G di riserva'] },
+  { id: 'k32', modello: 'Sibylla Kiosk 32" touch', descrizione: 'Interattivo: info, mappe e prenotazioni', prezzo: 3490, canone: 35, icona: 'hand-pointer',
+    punti: ['Touch capacitivo 10 punti', 'Spot con azioni al tocco (prenota, mappa, chiama)', 'Lettore QR e NFC integrati'] },
+]
+export type StatoOrdine = 'Ricevuto' | 'In preparazione' | 'In consegna' | 'Installato'
+export interface OrdineTotem {
+  id: string
+  /** Profilo che ha ordinato (chiave di `profiloTotem`). */
+  profilo: string
+  modelloId: string
+  quantita: number
+  struttura: string
+  indirizzo: string
+  citta: string
+  posizione: string
+  stato: StatoOrdine
+  createdAt: string
+}
+
 interface TotemState {
   totem: Totem[]
   progetti: Progetto[]
@@ -717,9 +780,27 @@ interface TotemState {
   acquistaSpazi: (righe: Omit<Acquisto, 'id' | 'createdAt' | 'stato'>[]) => string[]
   aggiornaAcquisto: (id: string, patch: Partial<Acquisto>) => void
   annullaAcquisto: (id: string) => void
+
+  /** Registro dei comandi inviati da remoto ai totem. */
+  comandi: ComandoRemoto[]
+  inviaComando: (c: Omit<ComandoRemoto, 'id' | 'at' | 'stato' | 'output'> & { output?: string[] }) => string
+  aggiornaComando: (id: string, patch: Partial<ComandoRemoto>) => void
+
+  /** Ordini di nuovi totem a Sibylla. */
+  ordini: OrdineTotem[]
+  ordinaTotem: (o: Omit<OrdineTotem, 'id' | 'createdAt' | 'stato'>) => void
 }
 
-const seed = () => ({ totem: seedTotem(), progetti: seedProgetti(), trasmissioni: seedTrasmissioni(), inserzioni: seedInserzioni(), rete: seedRete(), acquisti: seedAcquisti() })
+const seed = () => ({ totem: seedTotem(), progetti: seedProgetti(), trasmissioni: seedTrasmissioni(), inserzioni: seedInserzioni(), rete: seedRete(), acquisti: seedAcquisti(), comandi: seedComandi(), ordini: [] as OrdineTotem[] })
+
+function seedComandi(): ComandoRemoto[] {
+  const fa = (min: number) => new Date(Date.now() - min * 60000).toISOString()
+  return [
+    { id: 'cm-s1', totemId: 'tm-9', tipo: 'manutenzione-on', label: 'Modalità manutenzione attivata', stato: 'Completato', esito: 'Schermo in manutenzione, palinsesto sospeso', output: ['> maintenance --on', 'player: palinsesto sospeso', 'ok'], at: fa(190), utente: 'Supporto tecnico Sibylla' },
+    { id: 'cm-s2', totemId: 'tm-5', tipo: 'riavvia', label: 'Riavvio completo', stato: 'Errore', esito: 'Totem non raggiungibile', output: ['> reboot --full', 'timeout dopo 30 s: nessuna risposta dal dispositivo'], at: fa(260), utente: 'Sistema' },
+    { id: 'cm-s3', totemId: 'tm-1', tipo: 'sincronizza', label: 'Sincronizza palinsesto', stato: 'Completato', esito: '3 spot aggiornati', output: ['> schedule --sync', 'scaricati 3 spot (48 MB)', 'ok'], at: fa(42), utente: 'Sistema' },
+  ]
+}
 
 export const useTotemStore = create<TotemState>()(persist((set, get) => ({
   ...seed(),
@@ -774,10 +855,23 @@ export const useTotemStore = create<TotemState>()(persist((set, get) => ({
   },
   aggiornaAcquisto: (id, patch) => set(st => ({ acquisti: st.acquisti.map(a => a.id === id ? { ...a, ...patch } : a) })),
   annullaAcquisto: (id) => set(st => ({ acquisti: st.acquisti.filter(a => a.id !== id) })),
+
+  inviaComando: (c) => {
+    const id = uid('cm')
+    set(st => ({ comandi: [{ output: [], ...c, id, at: new Date().toISOString(), stato: 'In corso' as const }, ...st.comandi].slice(0, 200) }))
+    return id
+  },
+  aggiornaComando: (id, patch) => set(st => ({ comandi: st.comandi.map(c => c.id === id ? { ...c, ...patch } : c) })),
+
+  ordinaTotem: (o) => set(st => ({ ordini: [{ ...o, id: uid('ord'), stato: 'Ricevuto' as const, createdAt: new Date().toISOString() }, ...st.ordini] })),
 }), {
-  name: 'sibylla.totem', version: 3,
-  // v3: rete Sibylla e acquisti di spazi; si conservano spot, totem e trasmissioni già salvati.
-  migrate: (stato, v) => (v < 2 || !stato ? seed() : { ...(stato as object), rete: seedRete(), acquisti: seedAcquisti() }) as unknown as TotemState,
+  name: 'sibylla.totem', version: 4,
+  // v3: rete Sibylla e acquisti di spazi; v4: comandi remoti e ordini. Si conservano spot, totem e trasmissioni già salvati.
+  migrate: (stato, v) => {
+    if (v < 2 || !stato) return seed() as unknown as TotemState
+    const st = stato as Partial<TotemState>
+    return { ...st, ...(v < 3 ? { rete: seedRete(), acquisti: seedAcquisti() } : {}), comandi: st.comandi ?? seedComandi(), ordini: st.ordini ?? [] } as TotemState
+  },
 }))
 
 // ─── Helper ──────────────────────────────────────────────────────────────────

@@ -79,6 +79,7 @@ export const PAGE_SUBTITLES: Record<string, string> = {
   "i-miei-preventivi": "Visualizza e gesitisci i tuoi preventivi di vendita",
   "i-miei-ristoranti": "Dashboard integrata di sintesi per le performace d'impresa",
   "i-miei-servizi": "Visualizza e gestisci i tuoi servizi disponibili",
+  "totem-gestione": "Diagnostica in tempo reale e amministrazione da remoto dei tuoi totem",
   "i-miei-totem": "La rete dei tuoi totem: stato, programmazione e configurazione",
   "imposta-dist": "Analizza le strutture del network e individua opportunità per mercato e tipologia",
   "incoming-analysis": "Analisi dei flussi in entrata per monitorare incassi e previsioni di cassa",

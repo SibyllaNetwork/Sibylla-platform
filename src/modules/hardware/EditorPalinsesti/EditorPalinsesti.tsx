@@ -19,6 +19,7 @@ import {
 import PannelloProprieta, { type TabSlide } from './PannelloProprieta'
 import TimelineSpot, { fmtTempo } from './TimelineSpot'
 import ModaleNuovoSpot from './ModaleNuovoSpot'
+import { useProfiloTotem } from '../_shared/possesso'
 import './EditorPalinsesti.sass'
 
 /**
@@ -54,6 +55,7 @@ const inizioDi = (p: Progetto, id: string) => { let a = 0; for (const s of p.sli
  * `ritorno = 'acquista'`: aperto da Acquista spazi, il pulsante di uscita torna alla campagna.
  */
 export default function EditorPalinsesti({ navigate, progettoIniziale, ritorno }: { navigate: (p: string) => void; progettoIniziale?: string; ritorno?: string }) {
+  const { senzaTotem } = useProfiloTotem()
   const { progetti, totem, salvaProgetto, nuovoProgetto, duplicaProgetto, eliminaProgetto, ripristinaVersione } = useTotemStore()
   const confirm = useConfirmStore(s => s.confirm)
 
@@ -442,7 +444,9 @@ export default function EditorPalinsesti({ navigate, progettoIniziale, ritorno }
             <button type="button" className="sib-btn sib-btn--secondary" onClick={() => setModale('anteprima')} disabled={!bozza}><i className="fa-solid fa-tv" aria-hidden="true" /> Anteprima</button>
             {ritorno === 'acquista'
               ? <button type="button" className="sib-btn sib-btn--secondary" onClick={() => { if (sporco) salva(); navigate(`acquista-spazi:campagna${bozza ? `:${bozza.id}` : ''}`) }}><i className="fa-solid fa-cart-shopping" aria-hidden="true" /> Torna all'acquisto</button>
-              : <button type="button" className="sib-btn sib-btn--secondary" onClick={() => { if (sporco) salva(); navigate('gest-advertising') }} disabled={!bozza}><i className="fa-solid fa-calendar-plus" aria-hidden="true" /> Pianifica</button>}
+              : senzaTotem
+                ? <button type="button" className="sib-btn sib-btn--secondary" onClick={() => { if (sporco) salva(); navigate(`acquista-spazi:campagna${bozza ? `:${bozza.id}` : ''}`) }} disabled={!bozza}><i className="fa-solid fa-cart-shopping" aria-hidden="true" /> Acquista spazi</button>
+                : <button type="button" className="sib-btn sib-btn--secondary" onClick={() => { if (sporco) salva(); navigate('gest-advertising') }} disabled={!bozza}><i className="fa-solid fa-calendar-plus" aria-hidden="true" /> Pianifica</button>}
             <button type="button" className="sib-btn sib-btn--primary" onClick={salva} disabled={!sporco}><i className="fa-solid fa-floppy-disk" aria-hidden="true" /> {sporco ? 'Salva' : 'Salvato'}</button>
           </div>
         }

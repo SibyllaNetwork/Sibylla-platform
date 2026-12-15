@@ -81,7 +81,7 @@ export default function SchedaTotem({ navigate, totemId, tabIniziale }: { naviga
             { id: 'palinsesto', label: 'Palinsesto' },
             { id: 'spazi', label: 'Spazi in vendita' },
           ]} />
-          {tab === 'panoramica' && <Panoramica t={t} />}
+          {tab === 'panoramica' && <Panoramica t={t} onDiagnostica={() => navigate(`totem-gestione:${t.id}`)} />}
           {tab === 'configurazione' && <Configurazione t={t} onSave={c => { aggiornaConfig(t.id, c); toast.success('Configurazione inviata al totem: attiva entro pochi secondi.', 'Totem') }} />}
           {tab === 'palinsesto' && <Palinsesto t={t} navigate={navigate} />}
           {tab === 'spazi' && <Spazi t={t} onToggle={v => aggiornaTotem(t.id, { inVendita: v })}
@@ -104,7 +104,7 @@ export default function SchedaTotem({ navigate, totemId, tabIniziale }: { naviga
 }
 
 // ─── Panoramica e diagnostica ────────────────────────────────────────────────
-function Panoramica({ t }: { t: Totem }) {
+function Panoramica({ t, onDiagnostica }: { t: Totem; onDiagnostica: () => void }) {
   const s = SPECS[t.modello] ?? SPECS['Sibylla Vertical 55" 4K']
   const online = t.stato === 'online'
   // Passaggi stimati per fascia (curva tipica di una hall: picco serale).
@@ -134,8 +134,8 @@ function Panoramica({ t }: { t: Totem }) {
             <span>{online ? `Connessione ${t.connessione}, ultimo contatto pochi secondi fa` : 'Prova a riavviarlo da remoto o richiedi assistenza'}</span>
           </span>
         </div>
-        <button type="button" className="sib-btn sib-btn--secondary stm__assist" onClick={() => toast.info('Richiesta inviata al supporto tecnico Sibylla: ti contatteremo entro 4 ore lavorative.', 'Assistenza')}>
-          <i className="fa-solid fa-screwdriver-wrench" aria-hidden="true" /> Richiedi assistenza
+        <button type="button" className="sib-btn sib-btn--secondary stm__assist" onClick={onDiagnostica}>
+          <i className="fa-solid fa-stethoscope" aria-hidden="true" /> Diagnostica completa e comandi remoti
         </button>
         {meter('Temperatura', t.temperatura, ' °C', 55, 'Oltre 55 °C lo schermo riduce la luminosità')}
         {meter('Memoria usata', t.spazioDisco, '%', 85, `${Math.round((100 - t.spazioDisco) * 1.28)} GB liberi per gli spot`)}

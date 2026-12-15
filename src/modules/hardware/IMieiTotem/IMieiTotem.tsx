@@ -7,6 +7,7 @@ import ThLabel from '../../../core/components/ThLabel'
 import { SelectField, SearchField, ToggleSwitch } from '../../../core/components/form'
 import { toast } from '../../../core/components/Toast/useToast'
 import ItaliaTotem, { type PuntoTotem } from '../_shared/ItaliaTotem'
+import CatalogoTotem, { OrdiniTotem } from '../_shared/CatalogoTotem'
 import SpotPlayer, { CreativitaView, TotemFrame } from '../_shared/SpotPlayer'
 import {
   useTotemStore, FASCE, fasciaOra, oggiT, trasmissioniDi, inserzioniDi, etichettaTotem, eurT, giornoT,
@@ -32,11 +33,12 @@ const fraFa = (iso: string) => {
 }
 
 export default function IMieiTotem({ navigate }: { navigate: (p: string) => void }) {
-  const { totem, progetti, trasmissioni, inserzioni, aggiornaTotem, riavvia } = useTotemStore()
+  const { totem, progetti, trasmissioni, inserzioni, aggiornaTotem } = useTotemStore()
   const [cerca, setCerca] = useState('')
   const [regione, setRegione] = useState('')
   const [stato, setStato] = useState('')
   const [sel, setSel] = useState<string>(() => totem[0]?.id ?? '')
+  const [catalogo, setCatalogo] = useState(false)
 
   const oggi = oggiT()
   const fascia = fasciaOra()
@@ -104,6 +106,12 @@ export default function IMieiTotem({ navigate }: { navigate: (p: string) => void
         subtitle="La tua rete di totem in Italia: stato in tempo reale, cosa va in onda e spazi in vendita"
         actions={
           <div className="imt__head-acts">
+            <button type="button" className="sib-btn sib-btn--secondary" onClick={() => setCatalogo(true)}>
+              <i className="fa-solid fa-cart-plus" aria-hidden="true" /> Acquista un totem
+            </button>
+            <button type="button" className="sib-btn sib-btn--secondary" onClick={() => navigate('totem-gestione')}>
+              <i className="fa-solid fa-stethoscope" aria-hidden="true" /> Gestisci e diagnostica
+            </button>
             <button type="button" className="sib-btn sib-btn--secondary" onClick={() => navigate('totem-editor')}>
               <i className="fa-solid fa-pen-ruler" aria-hidden="true" /> Editor palinsesti
             </button>
@@ -125,8 +133,8 @@ export default function IMieiTotem({ navigate }: { navigate: (p: string) => void
               </React.Fragment>
             ))}
           </span>
-          <button type="button" className="imt__alert-btn" onClick={() => { problemi.filter(t => t.stato === 'offline').forEach(t => riavvia(t.id)); toast.success('Comando di riavvio inviato ai totem offline.', 'Totem') }}>
-            <i className="fa-solid fa-power-off" aria-hidden="true" /> Riavvia da remoto
+          <button type="button" className="imt__alert-btn" onClick={() => navigate(`totem-gestione:${problemi[0].id}`)}>
+            <i className="fa-solid fa-stethoscope" aria-hidden="true" /> Apri la diagnostica
           </button>
         </div>
       )}
@@ -199,7 +207,8 @@ export default function IMieiTotem({ navigate }: { navigate: (p: string) => void
                       <td className="imt__c" onClick={e => e.stopPropagation()}>
                         <span className="imt__acts">
                           {act('Guarda in anteprima', 'eye', () => setSel(t.id))}
-                          {act('Gestisci e configura', 'sliders', () => navigate(`totem-scheda:${t.id}`))}
+                          {act('Diagnostica e comandi remoti', 'stethoscope', () => navigate(`totem-gestione:${t.id}`))}
+                          {act('Configura', 'sliders', () => navigate(`totem-scheda:${t.id}`))}
                         </span>
                       </td>
                     </tr>
@@ -233,12 +242,14 @@ export default function IMieiTotem({ navigate }: { navigate: (p: string) => void
                 {prossima ? <>Dopo, in fascia {prossima.fascia.label.toLowerCase()}: <strong>{prossima.prog?.nome}</strong></> : 'Nessun\'altra trasmissione in programma oggi'}
               </span>
             </div>
-            <button type="button" className="sib-btn sib-btn--secondary imt__manage" onClick={() => navigate(`totem-scheda:${totemSel.id}`)}>
-              <i className="fa-solid fa-sliders" aria-hidden="true" /> Gestisci il totem
+            <button type="button" className="sib-btn sib-btn--secondary imt__manage" onClick={() => navigate(`totem-gestione:${totemSel.id}`)}>
+              <i className="fa-solid fa-stethoscope" aria-hidden="true" /> Gestisci e diagnostica
             </button>
           </aside>
         )}
       </div>
+      <OrdiniTotem />
+      <CatalogoTotem open={catalogo} onClose={() => setCatalogo(false)} />
     </div>
   )
 }

@@ -227,6 +227,8 @@ import RiepilogoBacheche           from '../modules/impostazioni/RiepilogoBachec
 import Forniture                   from '../modules/purchasing/Forniture/Forniture';
 import IMieiTotem                  from '../modules/hardware/IMieiTotem/IMieiTotem';
 import SchedaTotem                 from '../modules/hardware/SchedaTotem/SchedaTotem';
+import GestioneDiagnostica         from '../modules/hardware/GestioneDiagnostica/GestioneDiagnostica';
+import RichiedeTotem               from '../modules/hardware/_shared/RichiedeTotem';
 import EditorPalinsesti            from '../modules/hardware/EditorPalinsesti/EditorPalinsesti';
 import PianificaTrasmissioni       from '../modules/hardware/PianificaTrasmissioni/PianificaTrasmissioni';
 import SpaziPubblicitari           from '../modules/hardware/SpaziPubblicitari/SpaziPubblicitari';
@@ -576,13 +578,15 @@ export default function PageContent({ page, navigate }: Props) {
   if (page === 'forniture')             return <Forniture navigate={navigate}/>;
   if (page === 'inventario-stanze')     return <Inventario navigate={navigate}/>;
   // Dispositivi › Totem (le vecchie pagine totem/pianifica/riepilogo portano alle nuove).
-  if (page === 'i-miei-totem' || page === 'totem' || page === 'totem-adv') return <IMieiTotem navigate={navigate}/>;
-  if (page.startsWith('totem-scheda:')) { const [id, tab] = page.slice('totem-scheda:'.length).split(':'); return <SchedaTotem navigate={navigate} totemId={id} tabIniziale={tab} key={page}/>; }
+  // Pianificazione, spazi in vendita e diagnostica solo per chi possiede totem; Editor e Acquista spazi per tutti.
+  if (page === 'i-miei-totem' || page === 'totem' || page === 'totem-adv') return <RichiedeTotem navigate={navigate} titolo="I miei totem"><IMieiTotem navigate={navigate}/></RichiedeTotem>;
+  if (page.startsWith('totem-scheda:')) { const [id, tab] = page.slice('totem-scheda:'.length).split(':'); return <RichiedeTotem navigate={navigate} titolo="Scheda totem"><SchedaTotem navigate={navigate} totemId={id} tabIniziale={tab} key={page}/></RichiedeTotem>; }
+  if (page === 'totem-gestione' || page.startsWith('totem-gestione:')) return <RichiedeTotem navigate={navigate} titolo="Gestisci e diagnostica"><GestioneDiagnostica navigate={navigate} totemId={page.split(':')[1]} key={page}/></RichiedeTotem>;
   if (page === 'totem-editor')          return <EditorPalinsesti navigate={navigate}/>;
   if (page.startsWith('totem-editor:')) { const [id, rit] = page.slice('totem-editor:'.length).split(':'); return <EditorPalinsesti navigate={navigate} progettoIniziale={id} ritorno={rit} key={page}/>; }
-  if (page === 'gest-advertising' || page === 'pianifica-campagna' || page === 'riepilogo-campagna') return <PianificaTrasmissioni navigate={navigate}/>;
-  if (page.startsWith('gest-advertising:')) return <PianificaTrasmissioni navigate={navigate} totemId={page.slice('gest-advertising:'.length)} key={page}/>;
-  if (page === 'noleggia-spazi')        return <SpaziPubblicitari navigate={navigate}/>;
+  if (page === 'gest-advertising' || page === 'pianifica-campagna' || page === 'riepilogo-campagna') return <RichiedeTotem navigate={navigate} titolo="Pianifica trasmissioni"><PianificaTrasmissioni navigate={navigate}/></RichiedeTotem>;
+  if (page.startsWith('gest-advertising:')) return <RichiedeTotem navigate={navigate} titolo="Pianifica trasmissioni"><PianificaTrasmissioni navigate={navigate} totemId={page.slice('gest-advertising:'.length)} key={page}/></RichiedeTotem>;
+  if (page === 'noleggia-spazi')        return <RichiedeTotem navigate={navigate} titolo="Spazi pubblicitari"><SpaziPubblicitari navigate={navigate}/></RichiedeTotem>;
   if (page === 'acquista-spazi' || page.startsWith('acquista-spazi:')) { const [vista, spot] = page.split(':').slice(1); return <AcquistaSpazi navigate={navigate} vistaIniziale={vista} spotIniziale={spot} key={page}/>; }
   // ── Food & Beverage ──
   // Tutte native: operative, configurazione e amministrazione della sezione.

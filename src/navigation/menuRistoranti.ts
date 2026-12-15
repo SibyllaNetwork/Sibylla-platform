@@ -300,6 +300,7 @@ const MENU_RISTORANTI:any[]=[
     {id:"dispositivi",label:"Dispositivi",children:[
       {id:"totem",label:"Totem",children:[
         {id:"i-miei-totem",label:"I miei totem",page:"i-miei-totem"},
+        {id:"totem-gestione",label:"Gestisci e diagnostica",page:"totem-gestione"},
         {id:"totem-editor",label:"Editor palinsesti",page:"totem-editor"},
         {id:"gest-advertising",label:"Pianifica trasmissioni",page:"gest-advertising"},
         {id:"noleggia-spazi",label:"Spazi pubblicitari",page:"noleggia-spazi"},

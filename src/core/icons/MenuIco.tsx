@@ -300,6 +300,7 @@ const MENU_MAP: Record<string, string> = {
   // Impostazioni — Dispositivi
   'totem':                      'fa-display',
   'i-miei-totem':               'fa-display',
+  'totem-gestione':             'fa-stethoscope',
   'gest-advertising':           'fa-tower-broadcast',
   'totem-editor':               'fa-pen-ruler',
   'noleggia-spazi':             'fa-hand-holding-dollar',
