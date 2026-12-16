@@ -660,3 +660,127 @@
 // Le sovrimpressioni (test, cortesia, messaggio) si appoggiano allo schermo.
 .gdt .totem-frame__screen, .gdt-shot .totem-frame__screen
   position: relative
+
+// ── Totem reali (agente Windows) ──
+.gdt__side-head
+  display: flex
+  align-items: center
+  justify-content: space-between
+
+.gdt__side-title--sep
+  margin-top: 6px
+  padding-top: 12px
+  border-top: 1px solid $border
+
+.gdt__add
+  width: 28px
+  height: 28px
+  display: grid
+  place-items: center
+  border: 1px solid $border
+  border-radius: $radius-md
+  background: var(--color-surface)
+  color: $primary
+  font-size: 13px
+  cursor: pointer
+
+  &:hover
+    border-color: $primary-300
+    background: $primary-50
+
+.gdt__list--reali
+  max-height: 220px
+
+.gdt__item-ico
+  width: 14px
+  font-size: 13px
+  color: $primary
+  text-align: center
+
+.gdt__link
+  padding: 0
+  border: 0
+  background: none
+  color: $link
+  font-size: 12px
+  cursor: pointer
+  text-decoration: underline
+
+.gdt-real__tag
+  margin-left: 6px
+  font-size: 11px
+  font-weight: 600
+  color: $success
+
+.gdt-real__rimuovi
+  width: auto
+  align-self: flex-start
+
+.gdt-real__shot
+  padding: 0
+  border: 1px solid $border
+  border-radius: $radius-md
+  background: #000
+  cursor: zoom-in
+  overflow: hidden
+
+  img
+    display: block
+    width: 100%
+    max-height: 320px
+    object-fit: contain
+
+.gdt-real__big
+  display: flex
+  flex-direction: column
+  align-items: center
+  gap: 8px
+
+  img
+    max-width: 100%
+    max-height: 70vh
+    border-radius: $radius-md
+
+.gdt-real__form
+  display: grid
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto
+  align-items: end
+  gap: 12px
+
+.gdt-pair__body
+  display: grid
+  grid-template-columns: 260px minmax(0, 1fr)
+  gap: 20px
+  align-items: center
+
+.gdt-pair__codice
+  display: flex
+  flex-direction: column
+  align-items: flex-start
+  gap: 8px
+  padding: 14px
+  border: 1px dashed $primary-300
+  border-radius: $radius-lg
+  background: $primary-50
+
+  strong
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace
+    font-size: 28px
+    letter-spacing: .12em
+    color: $primary
+
+  .gdt-cmd
+    width: auto
+
+.gdt-pair__passi
+  margin: 0
+  padding-left: 18px
+  display: flex
+  flex-direction: column
+  gap: 8px
+  color: $text-active
+  line-height: 1.45
+
+  a
+    color: $link
+    font-weight: 600

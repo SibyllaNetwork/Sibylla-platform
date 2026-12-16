@@ -750,6 +750,17 @@ export interface OrdineTotem {
   createdAt: string
 }
 
+/** Totem fisico collegato con l'agente (Op.Api › /totem-adv): la chiave di gestione resta su questo browser. */
+export interface TotemReale {
+  id: string
+  chiave: string
+  nome: string
+  creatoIl: string
+  /** Ultimo codice di abbinamento mostrato (finché il totem non si abbina). */
+  codice?: string
+  codiceScade?: string
+}
+
 interface TotemState {
   totem: Totem[]
   progetti: Progetto[]
@@ -789,9 +800,15 @@ interface TotemState {
   /** Ordini di nuovi totem a Sibylla. */
   ordini: OrdineTotem[]
   ordinaTotem: (o: Omit<OrdineTotem, 'id' | 'createdAt' | 'stato'>) => void
+
+  /** Totem fisici collegati (agente Windows). */
+  reali: TotemReale[]
+  aggiungiReale: (t: TotemReale) => void
+  aggiornaReale: (id: string, patch: Partial<TotemReale>) => void
+  rimuoviReale: (id: string) => void
 }
 
-const seed = () => ({ totem: seedTotem(), progetti: seedProgetti(), trasmissioni: seedTrasmissioni(), inserzioni: seedInserzioni(), rete: seedRete(), acquisti: seedAcquisti(), comandi: seedComandi(), ordini: [] as OrdineTotem[] })
+const seed = () => ({ totem: seedTotem(), progetti: seedProgetti(), trasmissioni: seedTrasmissioni(), inserzioni: seedInserzioni(), rete: seedRete(), acquisti: seedAcquisti(), comandi: seedComandi(), ordini: [] as OrdineTotem[], reali: [] as TotemReale[] })
 
 function seedComandi(): ComandoRemoto[] {
   const fa = (min: number) => new Date(Date.now() - min * 60000).toISOString()
@@ -864,13 +881,17 @@ export const useTotemStore = create<TotemState>()(persist((set, get) => ({
   aggiornaComando: (id, patch) => set(st => ({ comandi: st.comandi.map(c => c.id === id ? { ...c, ...patch } : c) })),
 
   ordinaTotem: (o) => set(st => ({ ordini: [{ ...o, id: uid('ord'), stato: 'Ricevuto' as const, createdAt: new Date().toISOString() }, ...st.ordini] })),
+
+  aggiungiReale: (t) => set(st => ({ reali: [...st.reali.filter(x => x.id !== t.id), t] })),
+  aggiornaReale: (id, patch) => set(st => ({ reali: st.reali.map(x => x.id === id ? { ...x, ...patch } : x) })),
+  rimuoviReale: (id) => set(st => ({ reali: st.reali.filter(x => x.id !== id) })),
 }), {
-  name: 'sibylla.totem', version: 4,
-  // v3: rete Sibylla e acquisti di spazi; v4: comandi remoti e ordini. Si conservano spot, totem e trasmissioni già salvati.
+  name: 'sibylla.totem', version: 5,
+  // v3: rete Sibylla e acquisti di spazi; v4: comandi remoti e ordini; v5: totem reali collegati. Si conservano spot, totem e trasmissioni già salvati.
   migrate: (stato, v) => {
     if (v < 2 || !stato) return seed() as unknown as TotemState
     const st = stato as Partial<TotemState>
-    return { ...st, ...(v < 3 ? { rete: seedRete(), acquisti: seedAcquisti() } : {}), comandi: st.comandi ?? seedComandi(), ordini: st.ordini ?? [] } as TotemState
+    return { ...st, ...(v < 3 ? { rete: seedRete(), acquisti: seedAcquisti() } : {}), comandi: st.comandi ?? seedComandi(), ordini: st.ordini ?? [], reali: st.reali ?? [] } as TotemState
   },
 }))
 
