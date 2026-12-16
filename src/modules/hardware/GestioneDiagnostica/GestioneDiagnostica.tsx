@@ -14,7 +14,7 @@ import {
   useTotemStore, fasciaOra, oggiT, trasmissioniDi, inserzioniDi, etichettaTotem, firmwareDi, FIRMWARE_ULTIMO,
   type Totem, type TipoComando, type ComandoRemoto,
 } from '../../../store/useTotemStore'
-import PannelloTotemReale, { CollegaTotem } from './PannelloTotemReale'
+import { SIBYLLA_TOTEM_URL } from '../_shared/sibyllaTotem'
 import './GestioneDiagnostica.sass'
 
 /**
@@ -81,10 +81,7 @@ const COMANDI: Record<TipoComando, SpecComando> = {
 
 export default function GestioneDiagnostica({ navigate, totemId }: { navigate: (p: string) => void; totemId?: string }) {
   const miei = useTotemMiei()
-  const { progetti, trasmissioni, inserzioni, comandi, inviaComando, aggiornaComando, aggiornaTotem, aggiornaConfig, riavvia, reali } = useTotemStore()
-  const [selReale, setSelReale] = useState<string | null>(null)
-  const [collega, setCollega] = useState(false)
-  const reale = reali.find(r => r.id === selReale)
+  const { progetti, trasmissioni, inserzioni, comandi, inviaComando, aggiornaComando, aggiornaTotem, aggiornaConfig, riavvia } = useTotemStore()
   const confirm = useConfirmStore(s => s.confirm)
   const [cerca, setCerca] = useState('')
   const [sel, setSel] = useState(() => (totemId && miei.some(t => t.id === totemId) ? totemId : miei[0]?.id) ?? '')
@@ -214,34 +211,19 @@ export default function GestioneDiagnostica({ navigate, totemId }: { navigate: (
       <div className="gdt__layout">
         {/* ── I miei totem ── */}
         <aside className="gdt__side">
-          <div className="gdt__side-head">
-            <h2 className="gdt__side-title">Totem collegati <span>{reali.length}</span></h2>
-            <Tooltip text="Collega un totem reale con l'agente Windows">
-              <button type="button" className="gdt__add" aria-label="Collega un totem" onClick={() => setCollega(true)}><i className="fa-solid fa-plus" aria-hidden="true" /></button>
-            </Tooltip>
-          </div>
-          <ul className="gdt__list gdt__list--reali">
-            {reali.map(r => (
-              <li key={r.id}>
-                <button type="button" className={clsx('gdt__item', r.id === selReale && 'gdt__item--sel')} onClick={() => setSelReale(r.id)} aria-pressed={r.id === selReale}>
-                  <i className="fa-solid fa-plug gdt__item-ico" aria-hidden="true" />
-                  <span className="gdt__item-txt">
-                    <TruncatedText text={r.nome} className="gdt__strong" />
-                    <span className="gdt__sub">Totem reale</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-            {!reali.length && <li className="gdt__muted">Nessun totem reale. <button type="button" className="gdt__link" onClick={() => setCollega(true)}>Collegane uno</button> per provarlo dal vivo.</li>}
-          </ul>
-          <h2 className="gdt__side-title gdt__side-title--sep">I miei totem <span>{miei.length}</span></h2>
+          <a className="gdt__esterna" href={SIBYLLA_TOTEM_URL} target="_blank" rel="noopener noreferrer">
+            <i className="fa-solid fa-display" aria-hidden="true" />
+            <span><strong>Totem fisici</strong><span className="gdt__sub">Collegali e gestiscili da Sibylla Totem</span></span>
+            <i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" />
+          </a>
+          <h2 className="gdt__side-title">I miei totem <span>{miei.length}</span></h2>
           <SearchField name="cerca-totem-diag" placeholder="Cerca totem, città, n. di serie…" value={cerca} onChange={e => setCerca(e.target.value)} onClear={() => setCerca('')} />
           <ul className="gdt__list">
             {elenco.map(x => {
               const lv = peggiore(x)
               return (
                 <li key={x.id}>
-                  <button type="button" className={clsx('gdt__item', !reale && x.id === t.id && 'gdt__item--sel')} onClick={() => { setSel(x.id); setSelReale(null) }} aria-pressed={!reale && x.id === t.id}>
+                  <button type="button" className={clsx('gdt__item', x.id === t.id && 'gdt__item--sel')} onClick={() => setSel(x.id)} aria-pressed={x.id === t.id}>
                     <span className={`gdt__dot gdt__dot--${x.stato}`} />
                     <span className="gdt__item-txt">
                       <TruncatedText text={etichettaTotem(x)} className="gdt__strong" />
@@ -260,7 +242,7 @@ export default function GestioneDiagnostica({ navigate, totemId }: { navigate: (
           </ul>
         </aside>
 
-        {reale ? <div className="gdt__main"><PannelloTotemReale key={reale.id} reale={reale} /></div> : <div className="gdt__main">
+        <div className="gdt__main">
           {/* ── Intestazione del totem ── */}
           <section className="gdt__card gdt__id">
             <span className={`gdt__id-ico gdt__id-ico--${t.stato}`}><i className="fa-solid fa-display" aria-hidden="true" /></span>
@@ -421,10 +403,9 @@ export default function GestioneDiagnostica({ navigate, totemId }: { navigate: (
               </ul>
             </section>
           </div>
-        </div>}
+        </div>
       </div>
 
-      <CollegaTotem open={collega} onClose={() => setCollega(false)} onCreato={id => setSelReale(id)} />
 
       <Modal open={modale === 'screenshot'} onClose={() => setModale(null)} title={`Schermata · ${etichettaTotem(t)}`} size="md">
         <div className="gdt-shot">
