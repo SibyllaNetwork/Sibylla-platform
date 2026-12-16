@@ -64,6 +64,18 @@ export interface TelemetriaReale {
   urlPlayer?: string | null
   sistema?: string | null
   versioneAgente?: string | null
+  /** Connessione usata per uscire su Internet. */
+  tipoRete?: 'wifi' | 'cavo' | '4g' | 'nessuna'
+  ssid?: string | null
+  bandaWifi?: string | null
+  canaleWifi?: string | null
+  operatore4g?: string | null
+  segnale4g?: number | null
+  retiSalvate?: string[]
+  retiVisibili?: { ssid: string; segnale: number; sicurezza: string }[]
+  scansioneIl?: string | null
+  /** Rete ospiti con pagina di accesso rilevata all'ultimo distacco. */
+  portaleAccesso?: boolean
 }
 
 export interface ComandoReale {
