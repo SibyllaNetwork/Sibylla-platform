@@ -47,6 +47,16 @@ export interface PersonalizzazioneCamera {
   layoutPredefinito?: string
   /** Layout assegnato alla singola camera: numero camera → id layout. */
   layoutCamere?: Record<string, string>
+  /** Minuti di pulizia della camera: in permanenza (rassetto giornaliero) e alla partenza. */
+  tempiPulizia?: { permanenza: number; partenza: number }
+  /** Kit di cortesia: uno per ospite al check-in, costo unitario in euro. */
+  kitCortesia?: KitCortesia
+}
+
+export interface KitCortesia {
+  descrizione: string
+  /** Costo di un kit in euro (IVA esclusa). */
+  costo: number
 }
 
 /** Elemento letto di un layout. */

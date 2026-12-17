@@ -6,7 +6,7 @@ import AlertBanner from '../../../core/components/AlertBanner'
 import { toast } from '../../../core/components/Toast/useToast'
 import { InputField, SelectField, ToggleSwitch } from '../../../core/components/form'
 import { useConfirmStore } from '../../../store/useConfirmStore'
-import { useTipologieCamereStore, type TipologiaCamera } from '../../../store/useTipologieCamereStore'
+import { useTipologieCamereStore, type KitCortesia, type TipologiaCamera } from '../../../store/useTipologieCamereStore'
 import RoomIllustration from './RoomIllustration'
 import ConfigurazioneCamera from './ConfigurazioneCamera'
 import PersonalizzaTipologia, { riassuntoCompleto, riassuntoPersonalizzazione } from './PersonalizzaTipologia'
@@ -199,6 +199,15 @@ export default function InventarioCamere(_props: { navigate?: (p: string) => voi
     document.getElementById(`invc-row-${vaiA}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     setVaiA(null)
   }, [vaiA, scheda_])
+  // Salva kit cortesia: registra subito solo il kit della tipologia, lasciando
+  // in bozza le altre modifiche non salvate dell'elenco.
+  const salvaKit = (id: string, kit: KitCortesia) => {
+    const conKit = (t: TipologiaCamera) => (t.id === id ? { ...t, personalizzazione: { ...personalizzazioneDi(t), kitCortesia: kit } } : t)
+    tieniBozza.current = true
+    salva(strutturaNome, iniziali.map(conKit))
+    setDraft((d) => d.map(conKit))
+    toast.success('Kit cortesia salvato.')
+  }
   const duplica = (id: string) => setDraft((d) => {
     const i = d.findIndex((t) => t.id === id)
     // La copia non eredita i numeri di camera né le assegnazioni di layout per camera.
@@ -285,6 +294,7 @@ export default function InventarioCamere(_props: { navigate?: (p: string) => voi
                 aperta={aperta === t.id} personalizza={personalizza === t.id} evidenziata={modificata(t)} errore={errori.has(t.id)}
                 dragging={dragId === t.id} over={overId === t.id && dragId !== t.id}
                 onChange={(p) => update(t.id, p)}
+                onSalvaKit={(k) => salvaKit(t.id, k)}
                 onToggleDettagli={() => { setPersonalizza(null); setAperta((a) => (a === t.id ? null : t.id)) }}
                 onTogglePersonalizza={() => { setAperta(null); setPersonalizza((a) => (a === t.id ? null : t.id)) }}
                 onScheda={() => setSchedaId(t.id)}
@@ -343,6 +353,7 @@ interface RowProps {
   dragging: boolean
   over: boolean
   onChange: (p: Partial<TipologiaCamera>) => void
+  onSalvaKit: (k: KitCortesia) => void
   onToggleDettagli: () => void
   onTogglePersonalizza: () => void
   onScheda: () => void
@@ -353,7 +364,7 @@ interface RowProps {
   onDragEnd: () => void
 }
 
-function TipologiaRow({ t, numeri, disabled, aperta, personalizza, evidenziata, errore, dragging, over, onChange, onToggleDettagli, onTogglePersonalizza, onScheda, onDuplica, onElimina, onDragStart, onDragEnter, onDragEnd }: RowProps) {
+function TipologiaRow({ t, numeri, disabled, aperta, personalizza, evidenziata, errore, dragging, over, onChange, onSalvaKit, onToggleDettagli, onTogglePersonalizza, onScheda, onDuplica, onElimina, onDragStart, onDragEnter, onDragEnd }: RowProps) {
   // La riga è trascinabile solo partendo dalla maniglia, così i campi restano selezionabili.
   const [armata, setArmata] = useState(false)
   const totale = t.capacita + t.lettiExtra
@@ -435,7 +446,7 @@ function TipologiaRow({ t, numeri, disabled, aperta, personalizza, evidenziata, 
         {aperta && <DettagliCamera t={t} numeri={numeri} disabled={disabled} onModifica={onScheda} onClose={onToggleDettagli} />}
         {personalizza && (
           <PersonalizzaTipologia t={t} numeri={numeri} disabled={disabled} onClose={onTogglePersonalizza}
-            onChange={(p) => onChange({ personalizzazione: p })} />
+            onChange={(p) => onChange({ personalizzazione: p })} onSalvaKit={onSalvaKit} />
         )}
       </div>
 

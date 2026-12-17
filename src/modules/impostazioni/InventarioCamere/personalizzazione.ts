@@ -1,4 +1,4 @@
-import type { ElementoLetto, LayoutCamera, PersonalizzazioneCamera, SegmentoOspite, TipologiaCamera } from '../../../store/useTipologieCamereStore'
+import type { ElementoLetto, KitCortesia, LayoutCamera, PersonalizzazioneCamera, SegmentoOspite, TipologiaCamera } from '../../../store/useTipologieCamereStore'
 
 // ─── Personalizzazione tipologia: regole di housekeeping ──────────────────────
 //  Cambio lenzuola: intervallo per segmento d'ospite, contato dall'arrivo del
@@ -16,6 +16,8 @@ export const PERSONALIZZAZIONE_DEFAULT: PersonalizzazioneCamera = {
   cambioLenzuola: { individuali: 3, corporate: 2, gruppi: 4 },
   modoLenzuola: 'segmento',
   cambioLenzuolaTutti: 3,
+  tempiPulizia: { permanenza: 10, partenza: 15 },
+  kitCortesia: { descrizione: 'Kit Classic · Sapone e docciaschiuma', costo: 2.5 },
 }
 
 export const personalizzazioneDi = (t: TipologiaCamera): PersonalizzazioneCamera => ({ ...PERSONALIZZAZIONE_DEFAULT, ...t.personalizzazione })
@@ -142,3 +144,17 @@ export function numerazioneCamere(tipologie: TipologiaCamera[], pianoIndice: (no
     return [t.id, numeri]
   }))
 }
+
+// ─── Tempi di pulizia e kit di cortesia ───────────────────────────────────────
+
+/** Minuti totali di pulizia di un soggiorno: `pulizie` rassetti in permanenza + una pulizia alla partenza. */
+export const minutiPulizia = (t: { permanenza: number; partenza: number }, pulizie: number) => ({
+  permanenza: t.permanenza * pulizie,
+  partenza: t.partenza,
+  totale: t.permanenza * pulizie + t.partenza,
+})
+
+/** Kit di cortesia di un soggiorno: uno per ospite al check-in, nessuno in permanenza né al check-out. */
+export const kitDelSoggiorno = (kit: KitCortesia, ospiti: number) => ({
+  checkIn: ospiti, permanenza: 0, checkOut: 0, costo: Math.round(kit.costo * ospiti * 100) / 100,
+})

@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react'
 import Tooltip from '../../../core/components/Tooltip'
 import { RadioGroup, SelectField } from '../../../core/components/form'
-import type { PersonalizzazioneCamera, SegmentoOspite, TipologiaCamera } from '../../../store/useTipologieCamereStore'
+import type { KitCortesia, PersonalizzazioneCamera, SegmentoOspite, TipologiaCamera } from '../../../store/useTipologieCamereStore'
 import {
   OPZIONI_INTERVALLO, PERSONALIZZAZIONE_DEFAULT, SEGMENTI, etichettaIntervallo, giorniCambioLenzuola, etichettaLayout, layoutPredefinitoDi, personalizzazioneDi,
 } from './personalizzazione'
 import LayoutTipologia from './LayoutTipologia'
+import TempiPuliziaTipologia from './TempiPuliziaTipologia'
+import KitCortesiaTipologia from './KitCortesiaTipologia'
 import './PersonalizzaTipologia.sass'
 
 // ─── Personalizza tipologia ───────────────────────────────────────────────────
@@ -13,6 +15,7 @@ import './PersonalizzaTipologia.sass'
 //  tipologia. Cambio lenzuola per segmento d'ospite con anteprima viva su un
 //  soggiorno simulato; il cambio alla partenza è fisso e non disattivabile.
 //  Layout: disposizione dei letti per singola camera (vedi LayoutTipologia).
+//  Seguono Tempi di pulizia e Kit cortesia (il kit si salva dal suo blocco).
 
 const MAX_NOTTI_SIM = 14
 const GIORNO_SETT = ['do', 'lu', 'ma', 'me', 'gi', 've', 'sa']
@@ -24,10 +27,12 @@ interface Props {
   numeri: string[]
   disabled: boolean
   onChange: (p: PersonalizzazioneCamera) => void
+  /** Registra subito il kit cortesia della tipologia. */
+  onSalvaKit: (k: KitCortesia) => void
   onClose: () => void
 }
 
-export default function PersonalizzaTipologia({ t, numeri, disabled, onChange, onClose }: Props) {
+export default function PersonalizzaTipologia({ t, numeri, disabled, onChange, onSalvaKit, onClose }: Props) {
   const pers = personalizzazioneDi(t)
   const [notti, setNotti] = useState(7)
   const predefinita = JSON.stringify(pers) === JSON.stringify(PERSONALIZZAZIONE_DEFAULT)
@@ -151,6 +156,8 @@ export default function PersonalizzaTipologia({ t, numeri, disabled, onChange, o
       </section>
 
       <LayoutTipologia t={t} numeri={numeri} pers={pers} disabled={disabled} onChange={onChange} />
+      <TempiPuliziaTipologia t={t} pers={pers} disabled={disabled} onChange={onChange} />
+      <KitCortesiaTipologia t={t} pers={pers} disabled={disabled} onSalva={onSalvaKit} />
     </div>
   )
 }
