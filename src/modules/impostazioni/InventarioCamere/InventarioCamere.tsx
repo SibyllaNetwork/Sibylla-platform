@@ -373,7 +373,7 @@ function TipologiaRow({ t, numeri, disabled, aperta, personalizza, evidenziata, 
   return (
     <li
       id={`invc-row-${t.id}`}
-      className={'invc__row' + (evidenziata ? ' invc__row--draft' : '') + (dragging ? ' invc__row--dragging' : '') + (over ? ' invc__row--over' : '') + (t.attiva ? '' : ' invc__row--off')}
+      className={'invc__row' + (evidenziata ? ' invc__row--draft' : '') + (dragging ? ' invc__row--dragging' : '') + (over ? ' invc__row--over' : '') + (t.attiva ? '' : ' invc__row--off') + (aperta || personalizza ? ' invc__row--open' : '')}
       draggable={armata && !disabled}
       onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; onDragStart() }}
       onDragEnter={onDragEnter}
@@ -443,12 +443,18 @@ function TipologiaRow({ t, numeri, disabled, aperta, personalizza, evidenziata, 
           </span>
         </div>
 
-        {aperta && <DettagliCamera t={t} numeri={numeri} disabled={disabled} onModifica={onScheda} onClose={onToggleDettagli} />}
-        {personalizza && (
-          <PersonalizzaTipologia t={t} numeri={numeri} disabled={disabled} onClose={onTogglePersonalizza}
-            onChange={(p) => onChange({ personalizzazione: p })} onSalvaKit={onSalvaKit} />
-        )}
       </div>
+
+      {/* Pannelli aperti: a tutta larghezza sotto la riga, così l'illustrazione resta della misura della scheda. */}
+      {(aperta || personalizza) && (
+        <div className="invc__expand">
+          {aperta && <DettagliCamera t={t} numeri={numeri} disabled={disabled} onModifica={onScheda} onClose={onToggleDettagli} />}
+          {personalizza && (
+            <PersonalizzaTipologia t={t} numeri={numeri} disabled={disabled} onClose={onTogglePersonalizza}
+              onChange={(p) => onChange({ personalizzazione: p })} onSalvaKit={onSalvaKit} />
+          )}
+        </div>
+      )}
 
     </li>
   )

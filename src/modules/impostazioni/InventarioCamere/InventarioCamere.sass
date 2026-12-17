@@ -136,6 +136,17 @@
       inset: 0
       display: block
 
+  // Riga con un pannello aperto: l'illustrazione resta in alto e chiude il suo
+  // angolo in basso, il pannello occupa tutta la larghezza sotto la riga.
+  &__row--open &__beds
+    border-radius: 9px 0 9px 0
+    border-bottom: 1px solid $border
+
+  &__expand
+    grid-column: 1 / -1
+    min-width: 0
+    padding: 0 0 16px 16px
+
   &__handle
     align-self: center
     color: $text-inactive
@@ -517,6 +528,9 @@
     &__row
       grid-template-columns: 18px minmax(0, 1fr)
       padding-left: 12px
+
+    &__expand
+      padding-left: 0
 
     &__beds
       display: none
