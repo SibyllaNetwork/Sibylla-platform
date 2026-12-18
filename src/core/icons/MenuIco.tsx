@@ -339,6 +339,7 @@ const MENU_MAP: Record<string, string> = {
   'agora-announcements-manage': 'fa-bullhorn',
   'crea-acquisto':              'fa-cart-plus',
   'agora-accommodations':       'fa-hotel',
+  'agora-elearning':            'fa-graduation-cap',
   'agora-home':                 'fa-house',
   'preliminare':                'fa-clipboard-check',
   'registro-chiusure':          'fa-rectangle-list',

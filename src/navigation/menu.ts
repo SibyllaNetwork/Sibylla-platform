@@ -194,6 +194,7 @@ const MENU:any[]=[
         {id:"agora-announcements-manage",label:"Componi annuncio",page:"agora-announcements-manage"},
         {id:"crea-acquisto",label:"Crea acquisto condiviso",page:"crea-acquisto"},
         {id:"agora-accommodations",label:"Strutture ricettive",page:"agora-accommodations"},
+        {id:"agora-elearning",label:"E-learning",page:"agora-elearning"},
         {id:"agora-home",label:"Landing Agorà",page:"agora-home"},
       ]},
       {id:"gest-magazzino",label:"Gestione del magazzino",children:[
