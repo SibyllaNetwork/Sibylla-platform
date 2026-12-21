@@ -291,7 +291,7 @@
 // ─── Modale "Dettaglio camere della riga" ───────────────────────────────────
 // Più larga della xl standard: ospita la tabellina a 12 colonne senza scroll-x
 .np-dett-modal
-  max-width: 980px
+  max-width: 1080px
 
 .np-dett
   display: flex
@@ -337,6 +337,106 @@
     font-size: 12px
     color: $text-inactive
 
+  // Prezzi statici: tabella dei prezzi per giorno sotto le camere
+  &__giorni
+    display: flex
+    flex-direction: column
+    gap: 6px
+    padding-top: 10px
+    border-top: 1px solid $border
+
+  &__giorni-head
+    display: flex
+    align-items: center
+    justify-content: space-between
+    gap: 12px
+
+    .np-link-add:disabled
+      color: $text-inactive
+      cursor: default
+
+  &__giorni-title
+    margin: 0
+    font-size: 13px
+    font-weight: 600
+    color: $primary
+
+  // Prezzo del giorno + ripristino del listino / avviso fuori stagionalità
+  &__prezzo-g
+    display: flex
+    align-items: center
+    gap: 4px
+
+    .np-cell-input
+      flex: 1
+      min-width: 0
+
+    .np-row-action
+      flex: none
+      padding: 2px
+
+      i
+        color: var(--color-primary)
+        font-size: 14px
+
+  &__info
+    flex: none
+    color: $text-inactive
+    font-size: 14px
+
+// Tabella dei prezzi per giorno (stessa base del dettaglio, larghezze in %)
+.np-table.np-table--giorni
+  table-layout: fixed
+  width: 100%
+
+  th, td
+    padding: 5px 5px
+
+  .np-g-giorno
+    width: 20%
+  .np-g-stag
+    width: 24%
+  .np-g-prezzo
+    width: 20%
+  .np-g-num
+    width: 11%
+  .np-g-tot
+    width: 14%
+
+// ─── Stagionalità in tabella: pallino colore + nome (niente sfondi) ─────────
+.np-stag
+  display: flex
+  align-items: center
+  gap: 4px
+  min-width: 0
+  height: 28px
+
+  &__dot
+    flex: none
+    width: 8px
+    height: 8px
+    border-radius: 50%
+    background: var(--color-border)
+
+    &--low-1
+      background: var(--chart-1)
+    &--low-2
+      background: var(--chart-5)
+    &--mid-1
+      background: var(--chart-4)
+    &--mid-2
+      background: var(--chart-2)
+    &--high-1
+      background: var(--chart-3)
+    &--high-2
+      background: var(--chart-7)
+    &--peak
+      background: var(--chart-6)
+
+  &__nome
+    min-width: 0
+    margin-left: 2px
+
 // Tabellina del dettaglio: una riga per camera, larghezze fisse in % (nessuno
 // scroll orizzontale); le celle sono di sola lettura, si assegna solo il numero
 // Due classi nel selettore: questo blocco precede `.np-table` nel file e a pari
@@ -349,23 +449,25 @@
     padding: 5px 5px
 
   .np-d-idx
-    width: 5.5%
+    width: 5%
   .np-d-tipo
-    width: 10%
+    width: 9%
   .np-d-num
-    width: 5.4%
+    width: 5%
   .np-d-prezzo
     width: 7%
   .np-d-arr
     width: 5.6%
   .np-d-data
-    width: 9%
+    width: 8.5%
+  .np-d-stag
+    width: 9.4%
   .np-d-note
-    width: 12%
+    width: 7.6%
   .np-d-tot
     width: 6.5%
   .np-d-sel
-    width: 9%
+    width: 8%
   .np-d-act
     width: 5%
 
@@ -791,21 +893,29 @@
 
 .np-table--gr
   .np-c-qta
-    width: 5.6%
+    width: 4.6%
   .np-c-tipo
-    width: 12%
+    width: 10%
   .np-c-num
-    width: 6.8%
-  .np-c-prezzo
-    width: 8.6%
-  .np-c-arr
-    width: 6.4%
-  .np-c-data
+    width: 6.2%
+  .np-c-mod
     width: 11%
+  .np-c-prezzo
+    width: 8%
+  .np-c-arr
+    width: 6%
+  .np-c-data
+    width: 9.8%
   .np-c-tot
-    width: 9%
-  .np-c-act
     width: 8.2%
+  .np-c-act
+    width: 7.8%
+
+  // Select della modalità prezzi: padding ridotto perché «Dinamici» entri intero
+  select.np-cell-input.np-cell-input--mod
+    padding-left: 4px
+    padding-right: 16px
+    background-position: right 2px center
 
 // ─── Toolbar interna al widget (es. Anagrafica ospiti) ──────────────────────
 .np-ospiti-toolbar

@@ -25,6 +25,11 @@ import {
 } from '../../../../store/useBlocchiFantasmaStore'
 import './NuovaPrenotazione.sass'
 import { useStrutturaCorrente, useStruttureCliente } from '../../../../hooks/useStrutturaCorrente'
+import {
+  MODALITA_PREZZI, giorniSoggiorno, stagioneDelGiorno, stagioniSoggiorno, prezzoListinoGiorno,
+  type ModalitaPrezzi,
+} from './prezziStagionali'
+import type { StagioneConfigurata } from '../../../impostazioni/Configuratore/panes/Stagionalita/stagionalitaData'
 
 const TODAY        = new Date().toISOString().split('T')[0]
 /** Data di oggi + n giorni, in yyyy-MM-dd. */
@@ -70,6 +75,10 @@ interface CameraRow {
   tipo: string; adulti: number; ragazzi: number; bambini: number; infanti: number; nCamera: string
   quantita: number; prezzoPersona: number; arrangiamento: string; dataIn: string; dataOut: string
   dettagli: DettCamera[]
+  /** Dinamici = prezzo a persona per il soggiorno (com'era); statici = prezzo per giorno alla stagionalità. */
+  modalitaPrezzi: ModalitaPrezzi
+  /** Prezzi statici a persona per notte modificati a mano (giorno → €); i mancanti sono di listino. */
+  prezziGiorno: Record<string, number>
 }
 interface NotaReparto { id: string; reparto: string; testo: string }
 interface NotaSemplice { id: string; testo: string }
@@ -82,6 +91,7 @@ const initRow = (n=''): CameraRow      => ({
   id: uid(),
   tipo: '53', adulti: 2, ragazzi: 0, bambini: 0, infanti: 0, nCamera: n,
   quantita: 1, prezzoPersona: 0, arrangiamento: 'RO', dataIn: '', dataOut: '', dettagli: [],
+  modalitaPrezzi: 'dinamici', prezziGiorno: {},
 })
 // Riga della lista camere gruppo: eredita periodo e arrangiamento dal soggiorno
 const initRowGr = (dal: string, al: string, arr: string): CameraRow =>
@@ -104,7 +114,8 @@ const dettCamera = (c: CameraRow): DettCamera => ({
 // Le camere non ancora materializzate clonano l'ultima definita (senza numero,
 // che è per forza diverso): così il totale della riga resta sempre
 // `quantità × valori mostrati` e lo specchietto non può divergere dalla lista
-const dettagliDi = (c: CameraRow): DettCamera[] => {
+// Valori memorizzati delle camere: è la base che si modifica (vedi dettagliDi)
+const dettagliRaw = (c: CameraRow): DettCamera[] => {
   const n = Math.max(1, c.quantita)
   // Riga appena creata: i totali di persone della riga si distribuiscono
   // sulle sue camere (il resto alle prime)
@@ -122,6 +133,38 @@ const dettagliDi = (c: CameraRow): DettCamera[] => {
   return Array.from({ length: n },
     (_, k) => c.dettagli[k] ?? { ...c.dettagli[c.dettagli.length - 1], numero: '', note: '' })
 }
+// ── Prezzi statici: prezzo a persona per notte, giorno per giorno ───────────
+// Modificato a mano → listino gruppi alla stagionalità del giorno → (giorno
+// fuori stagionalità) la quota per notte del prezzo dinamico della camera.
+const prezzoStaticoGiorno = (c: CameraRow, g: string): number => {
+  if (c.prezziGiorno[g] !== undefined) return c.prezziGiorno[g]
+  const listino = prezzoListinoGiorno(g)
+  if (listino !== null) return listino
+  const base = dettagliRaw(c)[0]
+  const n = base ? notti(base.dataIn, base.dataOut) : 0
+  return base && n ? Math.round((base.prezzoPersona / n) * 100) / 100 : 0
+}
+// Prezzo a persona per il soggiorno della camera in modalità statica: somma
+// dei prezzi per notte delle sue notti
+const prezzoStaticoCamera = (c: CameraRow, d: DettCamera) =>
+  giorniSoggiorno(d.dataIn, d.dataOut).reduce((a, g) => a + prezzoStaticoGiorno(c, g), 0)
+// Camere della riga come si leggono: in modalità statica il prezzo a persona
+// è derivato dai prezzi per giorno (non si scrive mai nei dati memorizzati,
+// così tornando ai dinamici resta il prezzo di prima)
+const dettagliDi = (c: CameraRow): DettCamera[] => {
+  const raw = dettagliRaw(c)
+  return c.modalitaPrezzi === 'statici'
+    ? raw.map(d => ({ ...d, prezzoPersona: Math.round(prezzoStaticoCamera(c, d) * 100) / 100 }))
+    : raw
+}
+// Notti dell'intera riga (dal primo arrivo all'ultima partenza delle sue camere)
+const giorniRiga = (c: CameraRow): string[] => {
+  const dd = dettagliRaw(c)
+  const dal = dd.reduce((a, d) => (d.dataIn && (!a || d.dataIn < a) ? d.dataIn : a), '')
+  const al  = dd.reduce((a, d) => (d.dataOut && (!a || d.dataOut > a) ? d.dataOut : a), '')
+  return giorniSoggiorno(dal, al)
+}
+
 // Costo della camera: le sue persone per il prezzo a persona del soggiorno
 const totaleDett = (d: DettCamera) => persone(d) * d.prezzoPersona
 const totaleRigaGr = (c: CameraRow) => dettagliDi(c).reduce((a, d) => a + totaleDett(d), 0)
@@ -402,7 +445,7 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
         const quote = Object.fromEntries(
           PERSONE.map(k => [k, ripartisci(personeRiga(r, k), n)]),
         ) as Record<CampoPersone, number[]>
-        const base = dettagliDi(r)
+        const base = dettagliRaw(r)
         const dettagli = Array.from({ length: n }, (_, k) => ({
           ...(base[k] ?? { ...base[base.length - 1], numero: '', note: '' }),
           adulti: quote.adulti[k], ragazzi: quote.ragazzi[k],
@@ -417,7 +460,7 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
           .map(k => [k, ripartisci((row as any)[k], Math.max(1, row.quantita))]),
       ) as Partial<Record<CampoPersone, number[]>>
       const comuni = chiavi.filter(k => !PERSONE.includes(k as CampoPersone))
-      const dettagli = dettagliDi(row).map((d, slot) => {
+      const dettagli = dettagliRaw(row).map((d, slot) => {
         const agg = comuni.reduce((acc, k) => ({ ...acc, [k]: (row as any)[k] }), { ...d })
         PERSONE.forEach(k => { if (quote[k]) (agg as any)[k] = quote[k]![slot] ?? 0 })
         return agg
@@ -431,9 +474,9 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
     const lista = ind ? camereInd : camereGr
     const riga = lista[i]
     if (!riga) return
-    const prev = dettagliDi(riga)[slot]
+    const prev = dettagliRaw(riga)[slot]
     const aggiorna = (list: CameraRow[]) => list.map((r, idx) => idx === i
-      ? { ...r, dettagli: dettagliDi(r).map((d, k) => k === slot ? { ...d, ...p } : d) }
+      ? { ...r, dettagli: dettagliRaw(r).map((d, k) => k === slot ? { ...d, ...p } : d) }
       : r)
     if (ind) setCamereInd(aggiorna)
     else setCamereGr(aggiorna)
@@ -441,6 +484,24 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
     const d = { ...prev, ...p }
     const b = bloccoPerCameraPeriodo(blocchiFantasma, d.numero, d.dataIn, d.dataOut)
     if (b) setGhostAlert({ scope: 'gr', idx: i, slot, prev: prev.numero, block: b })
+  }
+
+  // Prezzi statici per giorno della riga aperta nel dettaglio (null = torna al listino)
+  const setPrezzoGiorno = (i: number, g: string, v: number | null) => {
+    const agg = (list: CameraRow[]) => list.map((r, idx) => {
+      if (idx !== i) return r
+      const prezziGiorno = { ...r.prezziGiorno }
+      if (v === null) delete prezziGiorno[g]
+      else prezziGiorno[g] = v
+      return { ...r, prezziGiorno }
+    })
+    if (dettaglio?.scope === 'ind') setCamereInd(agg)
+    else setCamereGr(agg)
+  }
+  const ripristinaListino = (i: number) => {
+    const agg = (list: CameraRow[]) => list.map((r, idx) => idx === i ? { ...r, prezziGiorno: {} } : r)
+    if (dettaglio?.scope === 'ind') setCamereInd(agg)
+    else setCamereGr(agg)
   }
 
   // Conferma obbligatoria prima di eliminare una riga camera
@@ -474,7 +535,7 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
     const agg = (rows: CameraRow[]) => rows.map(r => ({
       ...r,
       ...(ereditata(r.dataIn, r.dataOut) ? { dataIn: dal, dataOut: al } : {}),
-      dettagli: dettagliDi(r).map(d =>
+      dettagli: dettagliRaw(r).map(d =>
         ereditata(d.dataIn, d.dataOut) ? { ...d, dataIn: dal, dataOut: al } : d),
     }))
     setCamereGrMap(m => Object.fromEntries(Object.entries(m).map(([h, rows]) => [h, agg(rows)])))
@@ -1092,7 +1153,7 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
                   <colgroup>
                     <col className="np-c-qta" /><col className="np-c-tipo" />
                     <col className="np-c-num" /><col className="np-c-num" /><col className="np-c-num" /><col className="np-c-num" />
-                    <col className="np-c-prezzo" /><col className="np-c-arr" />
+                    <col className="np-c-mod" /><col className="np-c-prezzo" /><col className="np-c-arr" />
                     <col className="np-c-data" /><col className="np-c-data" />
                     <col className="np-c-tot" /><col className="np-c-act" />
                   </colgroup>
@@ -1104,6 +1165,7 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
                       <th><TruncatedText text="Ragazzi" /></th>
                       <th><TruncatedText text="Bambini" /></th>
                       <th><TruncatedText text="Infanti" /></th>
+                      <th><TruncatedText text="Mod. prezzi" full="Modalità prezzi: dinamici (prezzo per il soggiorno) o statici (prezzo per giorno alla stagionalità)" /></th>
                       <th><TruncatedText text="Prezzo" full="Prezzo a persona per il soggiorno" /></th>
                       <th><TruncatedText text="Arrang." full="Arrangiamento" /></th>
                       <th><TruncatedText text="Data in" /></th>
@@ -1167,9 +1229,26 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
                         <td>{num('bambini')}</td>
                         <td>{num('infanti')}</td>
                         <td>
-                          {ed
-                            ? <NumCell className="sib-input np-cell-input np-cell-input--num" min={0} step={1} decimals={2} value={v.prezzoPersona} onChange={n=>updRigaGr(i,{prezzoPersona:n})}/>
-                            : ro('prezzoPersona', x => euro(x))}
+                          {/* Cambio modalità prezzi: sempre disponibile, anche a riga bloccata */}
+                          <select
+                            className="sib-input np-cell-input np-cell-input--mod"
+                            aria-label="Modalità prezzi della riga"
+                            value={c.modalitaPrezzi}
+                            onChange={e=>updCameraGr(i,{modalitaPrezzi:e.target.value as ModalitaPrezzi})}
+                          >
+                            {MODALITA_PREZZI.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+                          </select>
+                        </td>
+                        <td>
+                          {/* Statici: il prezzo è la somma dei prezzi per giorno,
+                              che si impostano dal dettaglio camere */}
+                          {c.modalitaPrezzi === 'statici'
+                            ? <Tooltip text="Prezzi statici: somma dei prezzi per giorno alla stagionalità, si modificano dal dettaglio camere">
+                                {ro('prezzoPersona', x => euro(x))}
+                              </Tooltip>
+                            : ed
+                              ? <NumCell className="sib-input np-cell-input np-cell-input--num" min={0} step={1} decimals={2} value={v.prezzoPersona} onChange={n=>updRigaGr(i,{prezzoPersona:n})}/>
+                              : ro('prezzoPersona', x => euro(x))}
                         </td>
                         <td>
                           {ed ? (
@@ -1245,6 +1324,7 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
                       <td>{recapGr.ragazzi}</td>
                       <td>{recapGr.bambini}</td>
                       <td>{recapGr.infanti}</td>
+                      <td />
                       <td className="np-amt">
                         <Tooltip text="Somma dei prezzi a persona delle righe">
                           <span>{euro(sommaPrezzi)}</span>
@@ -2011,12 +2091,29 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
           const c = rigaDett
           const dd = dettagliDi(c)
           const assegnate = dd.filter(d => d.numero).length
+          const statici = c.modalitaPrezzi === 'statici'
+          const segmento = dettaglio.scope === 'ind' ? 'b2b' : 'gruppi'
+          // Prezzi per giorno (solo statici): persone presenti quella notte
+          // per il prezzo a persona del giorno
+          const giorni = statici ? giorniRiga(c).map(g => {
+            const presenti = dettagliRaw(c).filter(d => d.dataIn <= g && g < d.dataOut)
+            const pers = presenti.reduce((a, d) => a + persone(d), 0)
+            const prezzo = prezzoStaticoGiorno(c, g)
+            return {
+              g, prezzo, pers, camere: presenti.length,
+              stagione: stagioneDelGiorno(g, 'gruppi'),
+              manuale: c.prezziGiorno[g] !== undefined,
+              listino: prezzoListinoGiorno(g),
+            }
+          }) : []
+          const totGiorni = giorni.reduce((a, x) => a + x.pers * x.prezzo, 0)
           return (
             <div className="np-dett">
               <div className="np-dett__head">
                 <span className="np-dett__hotel">{dettaglio.scope === 'ind' ? 'Soggiorno' : grForm.hotel}</span>
                 <span className="np-dett__sub">
                   {c.quantita} {c.quantita === 1 ? 'camera' : 'camere'} · totale riga {euro(totaleRigaGr(c))}
+                  {' '}· prezzi {statici ? 'statici (per giorno alla stagionalità)' : 'dinamici'}
                   {' '}· i parametri si modificano camera per camera con la matita
                 </span>
               </div>
@@ -2027,7 +2124,7 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
                   <col className="np-d-num" /><col className="np-d-num" /><col className="np-d-num" /><col className="np-d-num" />
                   <col className="np-d-prezzo" /><col className="np-d-arr" />
                   <col className="np-d-data" /><col className="np-d-data" />
-                  <col className="np-d-note" />
+                  <col className="np-d-stag" /><col className="np-d-note" />
                   <col className="np-d-tot" /><col className="np-d-sel" /><col className="np-d-act" />
                 </colgroup>
                 <thead>
@@ -2042,6 +2139,7 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
                     <th><TruncatedText text="Arrang." full="Arrangiamento" /></th>
                     <th><TruncatedText text="Data in" /></th>
                     <th><TruncatedText text="Data out" /></th>
+                    <th><TruncatedText text="Stagionalità" /></th>
                     <th><TruncatedText text="Note" /></th>
                     <th className="np-amt">Totale</th>
                     <th><TruncatedText text="N. camera" /></th>
@@ -2073,9 +2171,11 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
                         <td>{num('bambini')}</td>
                         <td>{num('infanti')}</td>
                         <td>
-                          {ed
-                            ? <NumCell className="sib-input np-cell-input np-cell-input--num" min={0} step={1} decimals={2} value={d.prezzoPersona} onChange={n=>updDettaglioGr(i,k,{prezzoPersona:n})}/>
-                            : <span className="np-cell-ro">{euro(d.prezzoPersona)}</span>}
+                          {statici
+                            ? <Tooltip text="Prezzi statici: somma dei prezzi per giorno qui sotto"><span className="np-cell-ro">{euro(d.prezzoPersona)}</span></Tooltip>
+                            : ed
+                              ? <NumCell className="sib-input np-cell-input np-cell-input--num" min={0} step={1} decimals={2} value={d.prezzoPersona} onChange={n=>updDettaglioGr(i,k,{prezzoPersona:n})}/>
+                              : <span className="np-cell-ro">{euro(d.prezzoPersona)}</span>}
                         </td>
                         <td>
                           {ed ? (
@@ -2094,6 +2194,7 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
                             ? <input type="date" className="sib-input np-cell-input np-cell-input--data" value={d.dataOut} onChange={e=>updDettaglioGr(i,k,{dataOut:e.target.value})}/>
                             : <span className="np-cell-ro">{fmtData(d.dataOut) || '—'}</span>}
                         </td>
+                        <td><StagioniCell stagioni={stagioniSoggiorno(d.dataIn, d.dataOut, segmento)} /></td>
                         <td>
                           {/* La nota è della singola camera: si legge dal tooltip
                               anche a riga bloccata, si scrive con la matita */}
@@ -2150,6 +2251,77 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
                 </tbody>
               </table>
 
+              {/* Prezzi statici: una riga per notte con la sua stagionalità e
+                  il prezzo a persona (di listino, modificabile) */}
+              {statici && (
+                <div className="np-dett__giorni">
+                  <div className="np-dett__giorni-head">
+                    <h4 className="np-dett__giorni-title">Dettaglio prezzi per giorno</h4>
+                    <button type="button" className="np-link-add" onClick={()=>ripristinaListino(i)} disabled={!Object.keys(c.prezziGiorno).length}>
+                      <i className="fa-solid fa-rotate-left" aria-hidden="true" /> Ripristina listino
+                    </button>
+                  </div>
+                  <table className="np-table np-table--edit np-table--giorni">
+                    <colgroup>
+                      <col className="np-g-giorno" /><col className="np-g-stag" /><col className="np-g-prezzo" />
+                      <col className="np-g-num" /><col className="np-g-num" /><col className="np-g-tot" />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th><TruncatedText text="Giorno" /></th>
+                        <th><TruncatedText text="Stagionalità" /></th>
+                        <th><TruncatedText text="Prezzo p.p. a notte" full="Prezzo a persona per la notte" /></th>
+                        <th><TruncatedText text="Camere" /></th>
+                        <th><TruncatedText text="Persone" /></th>
+                        <th className="np-amt">Totale</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {giorni.map(x => (
+                        <tr key={x.g}>
+                          <td><span className="np-cell-ro">{new Date(`${x.g}T12:00:00`).toLocaleDateString('it-IT', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })}</span></td>
+                          <td><StagioniCell stagioni={[x.stagione]} /></td>
+                          <td>
+                            <div className="np-dett__prezzo-g">
+                              <NumCell
+                                className="sib-input np-cell-input np-cell-input--num"
+                                min={0} step={1} decimals={2}
+                                value={x.prezzo}
+                                onChange={n=>setPrezzoGiorno(i, x.g, n)}
+                              />
+                              {x.manuale ? (
+                                <button type="button" className="np-row-action" aria-label="Torna al prezzo di listino" onClick={()=>setPrezzoGiorno(i, x.g, null)}>
+                                  <Tooltip text={x.listino !== null ? `Modificato a mano · listino ${euro(x.listino)}: clicca per ripristinarlo` : 'Modificato a mano: clicca per tornare al prezzo calcolato'}>
+                                    <i className="fa-solid fa-rotate-left" />
+                                  </Tooltip>
+                                </button>
+                              ) : x.listino === null && (
+                                <Tooltip text="Giorno fuori stagionalità: nessun listino, vale la quota per notte del prezzo dinamico">
+                                  <i className="fa-solid fa-circle-info np-dett__info" />
+                                </Tooltip>
+                              )}
+                            </div>
+                          </td>
+                          <td><span className="np-cell-ro">{x.camere}</span></td>
+                          <td><span className="np-cell-ro">{x.pers}</span></td>
+                          <td className="np-amt">{euro(x.pers * x.prezzo)}</td>
+                        </tr>
+                      ))}
+                      {giorni.length === 0 && (
+                        <tr><td colSpan={6} className="sib-empty">Imposta le date delle camere per vedere i prezzi per giorno.</td></tr>
+                      )}
+                    </tbody>
+                    <tfoot>
+                      <tr className="np-tot-row">
+                        <td colSpan={2}><TruncatedText text={`${giorni.length} ${giorni.length === 1 ? 'notte' : 'notti'}`} /></td>
+                        <td colSpan={3} />
+                        <td className="np-amt">{euro(totGiorni)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
+
               <div className="np-dett__foot">
                 <span className="np-dett__count">Assegnate {assegnate} di {c.quantita}</span>
                 <button type="button" className="sib-btn sib-btn--primary" onClick={()=>setDettaglio(null)}>Chiudi</button>
@@ -2175,5 +2347,19 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
       </Modal>
 
     </div>
+  )
+}
+
+// ─── Stagionalità in tabella: pallino del colore di stagione + nome ─────────
+// Più stagionalità nello stesso soggiorno: un pallino ciascuna e i nomi in
+// fila (troncati, il tooltip li dà per intero). Nessuna = fuori stagionalità.
+function StagioniCell({ stagioni }: { stagioni: (StagioneConfigurata | null)[] }) {
+  if (!stagioni.length) return <span className="np-cell-ro np-cell-ro--misto">—</span>
+  const nomi = stagioni.map(s => s?.nome ?? 'Fuori stagionalità').join(' · ')
+  return (
+    <span className="np-stag">
+      {stagioni.map((s, k) => <i key={s?.id ?? `n${k}`} className={`np-stag__dot np-stag__dot--${s?.id ?? 'nessuna'}`} aria-hidden="true" />)}
+      <TruncatedText className="np-stag__nome" text={nomi} />
+    </span>
   )
 }
