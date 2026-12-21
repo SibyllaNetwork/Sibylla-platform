@@ -12,6 +12,8 @@ import EsterniTable from './EsterniTable'
 import { useCollaboratoriEsterniStore } from '../../../store/useCollaboratoriEsterniStore'
 import './ArchivioPersonale.sass'
 import TruncatedText from '../../../core/components/TruncatedText'
+import Pagination from '../../../core/components/Pagination'
+import { useStrutturaCorrente } from '../../../hooks/useStrutturaCorrente'
 import { toast } from '../../../core/components/Toast/useToast'
 import { useHrConfigStore, findById, oreSettimanaliOrario } from '../../../store/useHrConfigStore'
 import { useAnagraficaOpStore } from '../../../store/useAnagraficaOpStore'
@@ -91,18 +93,21 @@ const fascicoloMancanti = (p: PersonaleItem, hasContratto: boolean): { key: stri
 // la tabella è a layout fisso e non scorre mai in orizzontale.
 type Col = { key: string; label: string; short?: string; w: string; filter?: boolean }
 const COLS: Col[] = [
-  { key: 'matricola',     label: 'Matricola N°',        short: 'Matr.',  w: '7%' },
-  { key: 'nome',          label: 'Nome',                                 w: '9%',  filter: true },
+  { key: 'matricola',     label: 'Matricola N°',        short: 'Matr.',  w: '6%' },
+  { key: 'nome',          label: 'Nome',                                 w: '8%',  filter: true },
   { key: 'cognome',       label: 'Cognome',                              w: '8%',  filter: true },
-  { key: 'reparto',       label: 'Reparto',                              w: '10%', filter: true },
-  { key: 'telefono',      label: 'Contatto telefonico', short: 'Tel.',   w: '9%', filter: true },
-  { key: 'nato_il',       label: 'Nato il',                              w: '7%' },
-  { key: 'codice_fiscale',label: 'Codice Fiscale',      short: 'C.F.',   w: '10%', filter: true },
-  { key: 'indirizzo',     label: 'Indirizzo',                            w: '9%' },
-  { key: 'cap',           label: 'Cap',                                  w: '5%',  filter: true },
+  { key: 'struttura',     label: 'Struttura',                            w: '10%', filter: true },
+  { key: 'reparto',       label: 'Reparto',                              w: '9%',  filter: true },
+  { key: 'telefono',      label: 'Contatto telefonico', short: 'Tel.',   w: '8%',  filter: true },
+  { key: 'nato_il',       label: 'Nato il',                              w: '6%' },
+  { key: 'codice_fiscale',label: 'Codice Fiscale',      short: 'C.F.',   w: '8%',  filter: true },
+  { key: 'indirizzo',     label: 'Indirizzo',                            w: '7%' },
+  { key: 'cap',           label: 'Cap',                                  w: '6%',  filter: true },
   { key: 'provincia',     label: 'Provincia',           short: 'Prov.',  w: '6%',  filter: true },
   { key: 'nazione',       label: 'Nazione',             short: 'Naz.',   w: '5%',  filter: true },
 ]
+const PAGE_SIZE = 10
+
 const cella = (v?: string | number | null) =>
   v != null && String(v) !== '' ? <TruncatedText text={String(v)} /> : <span className="text-text-muted">-</span>
 
@@ -129,6 +134,16 @@ export default function ArchivioPersonale({ navigate, vista = 'dipendenti' }: { 
   const strutturaOp = useStrutturaOp()
   const [invito, setInvito] = useState<{ invito: InvitoOp; nome: string } | null>(null)
   const [invitando, setInvitando] = useState<number | null>(null)
+  const [page, setPage] = useState(1)
+  const { elenco: struttureElenco } = useStrutturaCorrente()
+
+  // Struttura abilitata della scheda. Nella demo (backend assente) i dati di
+  // esempio non la hanno: se ne assegna una fissa tra quelle del profilo.
+  const strutturaDi = (p: PersonaleItem) => {
+    if (p.strutture) return p.strutture
+    if (apiItems || struttureElenco.length === 0) return ''
+    return struttureElenco[Math.abs(Number(p.id ?? 0)) % struttureElenco.length]
+  }
 
   // Reparto dal contratto vigente (inquadramento del Configuratore HR)
   const repartoDi = (p: PersonaleItem) =>
@@ -221,12 +236,19 @@ export default function ArchivioPersonale({ navigate, vista = 'dipendenti' }: { 
   const filtered = useMemo(() => items.filter((p) => {
     for (const [k, v] of Object.entries(filters)) {
       if (!v) continue
-      const cell = String(k === 'reparto' ? repartoDi(p) : (p as any)[k] ?? '').toLowerCase()
+      const cell = String(k === 'reparto' ? repartoDi(p) : k === 'struttura' ? strutturaDi(p) : (p as any)[k] ?? '').toLowerCase()
       if (!cell.includes(v.toLowerCase())) return false
     }
     return true
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [items, filters, contratti])
+  }), [items, filters, contratti, struttureElenco])
+
+  // Paginazione a 10 righe: si torna alla prima pagina quando cambiano i filtri
+  // e si resta in un intervallo valido se l'elenco si accorcia (eliminazioni).
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  useEffect(() => { setPage(1) }, [filters])
+  useEffect(() => { if (page > totalPages) setPage(totalPages) }, [page, totalPages])
+  const visibili = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   return (
     <div className="arch-pers">
@@ -282,11 +304,11 @@ export default function ArchivioPersonale({ navigate, vista = 'dipendenti' }: { 
                   </span>
                 </th>
               ))}
-              <th>Azioni</th>
+              <th className="arch-pers__th-azioni">Azioni</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.map((p) => {
+            {visibili.map((p) => {
               const nCtr = contratti.filter((c) => c.anagraficaId === String(p.id)).length
               const mancanti = fascicoloMancanti(p, nCtr > 0)
               return (
@@ -313,6 +335,7 @@ export default function ArchivioPersonale({ navigate, vista = 'dipendenti' }: { 
                 </td>
                 <td>{cella(p.nome)}</td>
                 <td>{cella(p.cognome)}</td>
+                <td>{cella(strutturaDi(p))}</td>
                 <td>{cella(repartoDi(p))}</td>
                 <td>{cella(p.telefono)}</td>
                 <td>{cella(p.nato_il)}</td>
@@ -362,6 +385,12 @@ export default function ArchivioPersonale({ navigate, vista = 'dipendenti' }: { 
           </tbody>
         </table>
       </div>}
+
+      {tab === 'dipendenti' && (
+        <div className="arch-pers__pag">
+          <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+        </div>
+      )}
 
       <DocIdentitaModal persona={docPerson} onClose={() => setDocPerson(null)} />
       <ContrattiModal persona={contrattiPerson} onClose={() => setContrattiPerson(null)} />

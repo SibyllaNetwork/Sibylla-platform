@@ -4,7 +4,7 @@
 // ~1000px di contenuto si compatta con una container query sul root pagina.
 @use '../../../styles/tokens' as *
 
-$cols: (matricola: 7%, nome: 9%, cognome: 8%, reparto: 10%, telefono: 9%, nato_il: 7%, codice_fiscale: 10%, indirizzo: 9%, cap: 5%, provincia: 6%, nazione: 5%, azioni: 15%)
+$cols: (matricola: 6%, nome: 8%, cognome: 8%, struttura: 10%, reparto: 9%, telefono: 8%, nato_il: 6%, codice_fiscale: 8%, indirizzo: 7%, cap: 6%, provincia: 6%, nazione: 5%, azioni: 13%)
 
 .arch-pers
   container-type: inline-size
@@ -78,11 +78,22 @@ $cols: (matricola: 7%, nome: 9%, cognome: 8%, reparto: 10%, telefono: 9%, nato_i
     align-items: center
     gap: 6px
 
+  // Titolo e pulsanti della colonna Azioni centrati sullo stesso asse
+  // (due classi per battere l'allineamento di .sib-table th)
+  &__table th.arch-pers__th-azioni
+    text-align: center
+
   &__acts
     display: flex
     align-items: center
-    justify-content: flex-end
+    justify-content: center
     gap: 2px
+
+  // Paginazione sotto la tabella, centrata (standard piattaforma)
+  &__pag
+    display: flex
+    justify-content: center
+    margin-top: 16px
 
 // Container stretto (laptop con sidebar aperta): celle e icone più compatte
 @container (max-width: 1100px)
@@ -90,6 +101,17 @@ $cols: (matricola: 7%, nome: 9%, cognome: 8%, reparto: 10%, telefono: 9%, nato_i
     padding-left: 6px
     padding-right: 6px
     font-size: 12px
+
+  // Più spazio alla colonna Azioni (fino a 5 icone) tolto a colonne troncabili
+  .arch-pers .arch-pers__table
+    .arch-pers__col--azioni
+      width: 16%
+    .arch-pers__col--struttura
+      width: 9%
+    .arch-pers__col--nato_il
+      width: 5%
+    .arch-pers__col--codice_fiscale
+      width: 7%
 
   .arch-pers .arch-pers__acts .sib-btn--icon
     width: 22px
