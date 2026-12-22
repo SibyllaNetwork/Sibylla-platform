@@ -893,29 +893,34 @@
 
 .np-table--gr
   .np-c-qta
-    width: 4.6%
+    width: 5.6%
   .np-c-tipo
-    width: 10%
+    width: 12%
   .np-c-num
-    width: 6.2%
-  .np-c-mod
-    width: 11%
+    width: 6.8%
   .np-c-prezzo
-    width: 8%
+    width: 8.6%
   .np-c-arr
-    width: 6%
+    width: 6.4%
   .np-c-data
-    width: 9.8%
+    width: 11%
   .np-c-tot
-    width: 8.2%
+    width: 9%
   .np-c-act
-    width: 7.8%
+    width: 8.2%
 
-  // Select della modalità prezzi: padding ridotto perché «Dinamici» entri intero
-  select.np-cell-input.np-cell-input--mod
-    padding-left: 4px
-    padding-right: 16px
-    background-position: right 2px center
+// Modalità prezzi della lista camere gruppo, sopra la tabella
+.np-mod-prezzi
+  display: flex
+  align-items: center
+  gap: 14px
+  padding: 2px 0 4px
+
+  &__label
+    font-family: 'Poppins', sans-serif
+    font-size: 12px
+    font-weight: 600
+    color: $primary
 
 // ─── Toolbar interna al widget (es. Anagrafica ospiti) ──────────────────────
 .np-ospiti-toolbar

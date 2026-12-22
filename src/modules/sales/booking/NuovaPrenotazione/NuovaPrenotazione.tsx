@@ -11,7 +11,7 @@ import ToggleSwitch from '../../../../core/components/ToggleSwitch'
 import { Button } from '../../../../core/components'
 import FormActions from '../../../../core/components/FormActions'
 import Widget from '../../../../core/components/Widget/Widget'
-import { InputField, SelectField, DateRangeField, DatePickerField, TextareaField, NumCell } from '../../../../core/components/form'
+import { InputField, SelectField, DateRangeField, DatePickerField, TextareaField, NumCell, RadioGroup } from '../../../../core/components/form'
 import { useWidgetLayout } from '../../../../core/hooks/useWidgetLayout'
 import { useServiziStore } from '../../../../store/useServiziStore'
 import { useConfirmStore } from '../../../../store/useConfirmStore'
@@ -416,6 +416,12 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
 
   const updCameraGr = (i: number, p: Partial<CameraRow>) =>
     setCamereGr(prev => prev.map((r, idx) => idx === i ? { ...r, ...p } : r))
+
+  // Modalità prezzi della lista camere: una sola per tutta la tabella della
+  // struttura attiva (le righe nuove la ereditano)
+  const modalitaGr: ModalitaPrezzi = camereGr[0]?.modalitaPrezzi ?? 'dinamici'
+  const setModalitaGr = (m: ModalitaPrezzi) =>
+    setCamereGr(prev => prev.map(r => ({ ...r, modalitaPrezzi: m })))
 
   // Riga aperta nella modale "Dettaglio camere": vale per entrambi i tab, con
   // la lista di appartenenza (individuale o gruppo) e l'indice della riga
@@ -1148,12 +1154,28 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
                   <button key={h} type="button" className={`np-hotels-tab ${grForm.hotel===h?'np-hotels-tab--active':''}`} onClick={()=>setGrForm(f=>({...f,hotel:h}))}>{h}</button>
                 ))}
               </div>
+              {/* Modalità prezzi: vale per tutte le camere della tabella */}
+              <div className="np-mod-prezzi">
+                <span className="np-mod-prezzi__label">Modalità prezzi</span>
+                <RadioGroup
+                  name="np-modalita-prezzi-gr"
+                  value={modalitaGr}
+                  onChange={v=>setModalitaGr(v as ModalitaPrezzi)}
+                  options={MODALITA_PREZZI.map(m => ({
+                    value: m.value,
+                    label: m.label,
+                    tooltip: m.value === 'statici'
+                      ? 'Prezzo per giorno alla stagionalità, impostato dal dettaglio camere'
+                      : 'Prezzo a persona per il soggiorno, impostato nella riga',
+                  }))}
+                />
+              </div>
               <div className="np-table-scroll">
                 <table className="np-table np-table--edit np-table--gr">
                   <colgroup>
                     <col className="np-c-qta" /><col className="np-c-tipo" />
                     <col className="np-c-num" /><col className="np-c-num" /><col className="np-c-num" /><col className="np-c-num" />
-                    <col className="np-c-mod" /><col className="np-c-prezzo" /><col className="np-c-arr" />
+                    <col className="np-c-prezzo" /><col className="np-c-arr" />
                     <col className="np-c-data" /><col className="np-c-data" />
                     <col className="np-c-tot" /><col className="np-c-act" />
                   </colgroup>
@@ -1165,7 +1187,6 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
                       <th><TruncatedText text="Ragazzi" /></th>
                       <th><TruncatedText text="Bambini" /></th>
                       <th><TruncatedText text="Infanti" /></th>
-                      <th><TruncatedText text="Mod. prezzi" full="Modalità prezzi: dinamici (prezzo per il soggiorno) o statici (prezzo per giorno alla stagionalità)" /></th>
                       <th><TruncatedText text="Prezzo" full="Prezzo a persona per il soggiorno" /></th>
                       <th><TruncatedText text="Arrang." full="Arrangiamento" /></th>
                       <th><TruncatedText text="Data in" /></th>
@@ -1228,17 +1249,6 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
                         <td>{num('ragazzi')}</td>
                         <td>{num('bambini')}</td>
                         <td>{num('infanti')}</td>
-                        <td>
-                          {/* Cambio modalità prezzi: sempre disponibile, anche a riga bloccata */}
-                          <select
-                            className="sib-input np-cell-input np-cell-input--mod"
-                            aria-label="Modalità prezzi della riga"
-                            value={c.modalitaPrezzi}
-                            onChange={e=>updCameraGr(i,{modalitaPrezzi:e.target.value as ModalitaPrezzi})}
-                          >
-                            {MODALITA_PREZZI.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-                          </select>
-                        </td>
                         <td>
                           {/* Statici: il prezzo è la somma dei prezzi per giorno,
                               che si impostano dal dettaglio camere */}
@@ -1324,7 +1334,6 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
                       <td>{recapGr.ragazzi}</td>
                       <td>{recapGr.bambini}</td>
                       <td>{recapGr.infanti}</td>
-                      <td />
                       <td className="np-amt">
                         <Tooltip text="Somma dei prezzi a persona delle righe">
                           <span>{euro(sommaPrezzi)}</span>
@@ -1341,7 +1350,7 @@ export default function NuovaPrenotazione({ navigate }: { navigate: (p:string)=>
                 type="button"
                 className="np-add-row"
                 onClick={()=>{
-                  const riga = initRowGr(grForm.dal, grForm.al, grForm.arrangiamento)
+                  const riga = { ...initRowGr(grForm.dal, grForm.al, grForm.arrangiamento), modalitaPrezzi: modalitaGr }
                   setCamereGr(p=>[...p, riga])
                   apriModifica(riga.id)
                 }}
